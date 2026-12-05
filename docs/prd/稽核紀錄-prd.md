@@ -1,10 +1,10 @@
 ﻿# 稽核紀錄 PRD
 
-- 文件版本：1.37
+- 文件版本：1.38
 - 文件狀態：已實作
-- 現行系統版本：0.10.48
+- 現行系統版本：0.10.49
 - 首次實作版本：0.9.42
-- 最後核對日期：2026/11/27
+- 最後核對日期：2026/12/05
 
 ## 一、目標與範圍
 
@@ -185,16 +185,18 @@ Blazor 頁面權限拒絕、各頁匯出與維護、自動清理）見 [日誌�
 0.10.8 以前 Blazor Server circuit 由 `ApplicationCircuitHandler.OnConnectionUpAsync` 在連線建立與重連時寫入，0.10.9～0.10.21 工作流程執行登錄表以 `SetCircuitClientIp` 寫入（0.10.22 起隨工作流程移除）；
 排程作業沒有 HttpContext，存 null。IPv4-mapped IPv6 轉回 IPv4。部署在反向代理後面時必須設定 `ForwardedHeaders`，否則記到的是代理的 IP。
 
-**記錄範圍：可設定、預設關閉（0.9.174 起）**。0.9.131～0.9.173 一律記錄下表的瀏覽類事件與修改前後差異；0.9.174 起由 `AuditLogSettings` 兩個開關決定，**預設都關**，可在「系統參數」頁「資料保留」分類即時切換（改了寫 `SystemParameter.Update`）：
+**記錄範圍：可設定（0.9.174 起）**。0.9.131～0.9.173 一律記錄下表的瀏覽類事件與修改前後差異；0.9.174 起由 `AuditLogSettings` 兩個開關決定，可在「系統參數」頁「資料保留」分類即時切換（改了寫 `SystemParameter.Update`）。出廠設定：**記錄瀏覽開啟**（0.10.49 起；0.9.174～0.10.48 出廠關閉）、記錄差異關閉：
 
 | 設定鍵 | 預設 | 系統參數名稱 | 生效 | 關閉時 |
 | --- | --- | --- | --- | --- |
-| `AuditLogSettings:RecordBrowsing` | false | 稽核：記錄瀏覽類事件 | 下一次換頁或搜尋起 | 瀏覽類（`Page.View`、`*.Search`、`*.View`，**含 `Audit.Search`／`Audit.View`＝誰看過稽核紀錄**）整筆不寫：不寫資料列、不寫內容檔，也不記 NLog Debug 行 |
+| `AuditLogSettings:RecordBrowsing` | true（0.10.49 起） | 稽核：記錄瀏覽類事件 | 下一次換頁或搜尋起 | 瀏覽類（`Page.View`、`*.Search`、`*.View`，**含 `Audit.Search`／`Audit.View`＝誰看過稽核紀錄**）整筆不寫：不寫資料列、不寫內容檔，也不記 NLog Debug 行 |
 | `AuditLogSettings:RecordFieldChanges` | false | 稽核：記錄修改前後差異 | 下一次修改起 | `*.Update` 與 `User.ProfileUpdate`（`AuditActions.CarriesFieldDiff`）照寫資料列，只丟掉內容檔（差異）；其他動作帶的內容（例如 `AiCallLog.Export` 匯出了哪些 Id）不受影響 |
 
 - 登入、權限拒絕、新增、修改、刪除等安全與異動事件**永遠照記**。
 - 判斷只在 `AuditLogService.WriteAsync` 一處，呼叫端照常傳 `content`；每次寫入讀 `IOptionsMonitor<AuditLogSettings>.CurrentValue`，切換立即生效；讀設定失敗時當作全關，但異動事件照寫。設定類別 `MyProject.Models/Systems/AuditLogSettings.cs`，已註冊 `ValidateOnStart`。
-- 預設關閉的理由：瀏覽類是稽核表膨脹的主因，差異可能含個人資料；兩者都屬「需要時再開」。
+- 記錄差異出廠關閉：差異可能含個人資料，屬「需要時再開」。記錄瀏覽 0.10.49 起出廠開啟：改成前後端分離後，「誰開了哪些頁面」除了日誌檔只剩這裡查得到，資安追查、排查與了解使用情況都要用；代價是瀏覽類是稽核表膨脹的主因（保留天數較短，預設 90 天）。程式內的保底值仍是關（沒設定、讀設定失敗時）。
+- ⚠️ **換頁紀錄是瀏覽器回報的**（0.10.9 起）：換頁發生在使用者的瀏覽器裡，伺服器只收到前端送來的 `page-view` 通知。懂技術的人可以不送或亂送（伺服器只接受合法的頁面路徑、每人每分鐘 60 筆），關分頁、斷線那一下也可能漏記。當成證據時要以**伺服器自己記的**紀錄為準（搜尋、查看單筆、異動、匯出、下載），`Page.View` 只當輔助。日誌檔另有不受開關影響的 `User navigated.` 一行（0.10.49 起，見[日誌與例外處理 PRD](日誌與例外處理-prd.md) §3.4）。
+- 記錄員工看了哪些頁面屬於行為紀錄，建議在內部規範中告知；系統不記輸入內容（查詢條件只在詳細內容檔，明細窗才讀）。
 - ⚠️ 瀏覽開關關閉時，資料頁「異動歷程」的打開與點選、系統管理助理查稽核，也都不會留下紀錄。
 
 開關開啟時，除了改變狀態的動作與安全事件，也記使用者**開了哪些頁、查了什麼、看了哪一筆、改了什麼**：
@@ -284,7 +286,7 @@ Debug 預設不寫進檔案，要到「日誌等級設定」調到 Debug 才看�
 
 **0.9.174 新增**
 
-- 記錄範圍開關 `AuditLogSettings:RecordFieldChanges`／`RecordBrowsing`（預設都關，§六）與瀏覽類保留天數 `LogRetentionSettings:AuditBrowsingLogDays`（預設 90，§五）；三者都在「系統參數」。
+- 記錄範圍開關 `AuditLogSettings:RecordFieldChanges`／`RecordBrowsing`（出廠：差異關、瀏覽開，§六）與瀏覽類保留天數 `LogRetentionSettings:AuditBrowsingLogDays`（預設 90，§五）；三者都在「系統參數」。
 - ⚠️ 升級影響：(1) 升級後立刻停止記錄修改前後差異與瀏覽類事件，需要時到「系統參數」打開；(2) 升級後第一次排程（03:00）會刪掉超過 90 天的舊瀏覽類紀錄；(3) 瀏覽開關關閉時，誰看過稽核紀錄、異動歷程的打開與點選、系統管理助理的查詢稽核都不會留下紀錄。
 - 已知限制：開關打開前的瀏覽與差異不會補記；瀏覽類與異動類靠動作代碼區分，常數取錯名字會被歸錯類（`AuditConventionTests` 守門）。
 

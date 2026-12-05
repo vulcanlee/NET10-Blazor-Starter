@@ -170,8 +170,9 @@ public sealed class ShellController : ControllerBase
     }
 
     /// <summary>
-    /// 開頁稽核：由前端路由在換頁時呼叫（<c>Page.View</c>，路徑去掉 query string）。
-    /// 只接受 WASM 的頁面路徑（<see cref="MyProject.Web.Client.ClientRouteTable"/>），並有每分鐘上限。
+    /// 開頁紀錄：由前端路由在換頁時呼叫（路徑去掉 query string）。日誌檔一律記一行 <c>User navigated.</c>（0.10.49 起），
+    /// <c>Page.View</c> 稽核則由「記錄瀏覽」開關決定。
+    /// 只接受 WASM 的頁面路徑（<see cref="MyProject.Web.Client.ClientRouteTable"/>），並有每分鐘上限（日誌與稽核共用）。
     /// </summary>
     [HttpPost("page-view")]
     public async Task<ActionResult<ApiResult<object>>> PageView([FromBody] PageViewRequestDto request)
@@ -183,9 +184,17 @@ public sealed class ShellController : ControllerBase
             && rateLimiter.TryAcquire("page-view", user.Id, PageViewsPerMinute))
         {
             var from = NormalizePath(request.From);
+            var previous = from.Length > 0 ? from : "entry";
+
+            // 日誌檔的換頁軌跡（0.10.49 起）：不受「記錄瀏覽」開關影響，排查時能和錯誤、API 請求排在同一條時間線上。
+            // 0.10.8 以前由舊版伺服器端畫面的換頁事件記同一行，0.10.9 移除時一起消失。
+            logger.LogInformation(
+                "User navigated. Path={Path}, PreviousPath={PreviousPath}, Account={Account}, UserId={UserId}",
+                path, previous, user.Account, user.Id);
+
             await auditLogService.WriteAsync(
                 AuditActions.Page.View, success: true, actorUserId: user.Id, actorAccount: user.Account,
-                targetType: "Page", targetId: path, detail: $"from={(from.Length > 0 ? from : "entry")}");
+                targetType: "Page", targetId: path, detail: $"from={previous}");
 
             // 沒有權限的人打開頁面（0.10.2 起）：再記一筆權限拒絕。
             // 由伺服器依選單的權限鍵判斷，不採信瀏覽器的說法；畫面本身只顯示「沒有權限」。

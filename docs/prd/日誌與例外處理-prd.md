@@ -1,10 +1,10 @@
 ﻿# 日誌與例外處理 PRD
 
-- 文件版本：1.22
+- 文件版本：1.23
 - 文件狀態：已實作
-- 現行系統版本：0.10.43
+- 現行系統版本：0.10.49
 - 首次實作版本：0.9.11（例外自動記錄管線上線）
-- 最後核對日期：2026/11/26
+- 最後核對日期：2026/12/05
 
 > 本文件是**全系統共用**的需求規範，不是單一頁面。往後**任何功能的開發與驗收**，凡涉及日誌、例外處理、稽核、
 > 告警，一律以本文件為準。§三、§四 是「每個功能都必須遵守」的開發規範；§六 列出已實作的基線與尚待實作的缺口
@@ -115,7 +115,7 @@
 
 | 事件 | 等級 | 記在哪 |
 |---|---|---|
-| 畫面切換 | Information | 0.10.9 起：WASM 前端換頁時呼叫 `POST api/v1/shell/page-view`，由 `ShellController` 集中處理（該請求本身有一筆 HTTP 請求完成日誌），**頁面不需自己寫**；0.10.8 以前由 `ApplicationCircuitHandler` 記錄 |
+| 畫面切換 | Information | 0.10.9 起：WASM 前端換頁時呼叫 `POST api/v1/shell/page-view`，由 `ShellController` 集中處理，**頁面不需自己寫**；0.10.49 起記 `User navigated. Path=…, PreviousPath=…, Account=…, UserId=…`（不受稽核開關影響；0.10.9～0.10.48 只有 page-view 的 HTTP 請求行，看不出開了哪一頁）；0.10.8 以前由 `ApplicationCircuitHandler` 記錄 |
 | 改變狀態的按鈕（新增／修改／刪除／匯出／套用／登入登出） | Information | 各事件處理方法；**意圖與結果各記一筆** |
 | 純查詢的按鈕（搜尋／重新整理／分頁／排序） | Debug | 各事件處理方法；0.10.38 起由 `LoggingConventionTests.PureQueryAndUiEvents_ShouldBeDebugOrLower` 守門 |
 | 開關視窗（開啟新增／修改／複製視窗、取消） | Debug | 各事件處理方法（0.10.38 起明訂；之前前端記成 Information） |
@@ -123,7 +123,7 @@
 | circuit 開啟／關閉 | Information | `ApplicationCircuitHandler`（0.10.8 以前；0.10.9 起沒有 Blazor Server circuit，已移除） |
 | circuit 斷線 | Warning | `ApplicationCircuitHandler`（0.10.8 以前；同上） |
 | 權限拒絕、登入失敗、帳號鎖定 | Warning | 各自的處理方法 |
-| HTTP 請求完成 | Information（靜態資源〔0.10.10 起含 `/images`〕、`/health`、`/swagger` 為 Debug，0.10.9 以前另有 `_blazor`；狀態碼 ≥ 400 一律 Information 以上） | `UseHttpRequestLogging` |
+| HTTP 請求完成 | Information（靜態資源〔0.10.10 起含 `/images`〕、`/health`、`/swagger` 為 Debug，0.10.9 以前另有 `_blazor`；狀態碼 ≥ 400 一律 Information 以上；0.10.49 起每行帶 `Account`、`UserId`，未登入留空） | `UseHttpRequestLogging` |
 
 **WASM 前端**（0.10.38 起明訂）：前端日誌平常只在瀏覽器主控台（Information 以上），等級規則與伺服器相同；
 管理員開啟「前端診斷記錄」（LOG-24）時，那位使用者 Debug 或 Trace 以上的前端日誌依原等級寫到伺服器的 `MyProject.Browser.*`。

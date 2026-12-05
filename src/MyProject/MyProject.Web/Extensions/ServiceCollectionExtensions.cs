@@ -421,7 +421,7 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // 稽核紀錄的記錄範圍（0.9.174 起）：兩個開關預設都關，AuditLogService 每次寫入讀 CurrentValue。
+        // 稽核紀錄的記錄範圍（0.9.174 起）：程式預設兩個開關都關（出廠設定 0.10.49 起打開記錄瀏覽），AuditLogService 每次寫入讀 CurrentValue。
         services.AddOptions<AuditLogSettings>()
             .Bind(configuration.GetSection(AuditLogSettings.SectionName))
             .ValidateDataAnnotations()
