@@ -310,13 +310,17 @@ public static class ApplicationBuilderExtensions
                 var isLowValue = IsLowValueRequest(context.Request.Path)
                     && context.Response.StatusCode < 400;
 
+                // 帶上呼叫者（0.10.49 起）：用帳號就能在日誌檔篩出某一個人的換頁與 API 時間線。走到這裡時驗證已跑過；未登入留空。
+                var (account, userId) = RequestActorResolver.Resolve(context.User);
                 requestLogger.Log(
                     isLowValue ? LogLevel.Debug : LogLevel.Information,
-                    "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMilliseconds} ms",
+                    "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMilliseconds} ms, Account={Account}, UserId={UserId}",
                     context.Request.Method,
                     context.Request.Path.Value,
                     context.Response.StatusCode,
-                    stopwatch.ElapsedMilliseconds);
+                    stopwatch.ElapsedMilliseconds,
+                    account ?? string.Empty,
+                    (object?)userId ?? string.Empty);
 
                 LogIfSlowRequest(context, requestLogger, stopwatch.Elapsed);
             }
@@ -328,12 +332,15 @@ public static class ApplicationBuilderExtensions
                 // 不會流回外層，所以記錄前在這裡補上，否則例外紀錄的帳號欄永遠是空的。
                 EnrichExceptionContextUser(context);
 
+                var (account, userId) = RequestActorResolver.Resolve(context.User);
                 requestLogger.LogError(
                     ex,
-                    "HTTP {Method} {Path} failed after {ElapsedMilliseconds} ms",
+                    "HTTP {Method} {Path} failed after {ElapsedMilliseconds} ms, Account={Account}, UserId={UserId}",
                     context.Request.Method,
                     context.Request.Path.Value,
-                    stopwatch.ElapsedMilliseconds);
+                    stopwatch.ElapsedMilliseconds,
+                    account ?? string.Empty,
+                    (object?)userId ?? string.Empty);
                 throw;
             }
         });

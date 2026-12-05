@@ -1,10 +1,10 @@
 ﻿# Web API 端點目錄
 
-- 文件版本：1.29
+- 文件版本：1.30
 - 文件狀態：已實作
-- 現行系統版本：0.10.43
+- 現行系統版本：0.10.49
 - 首次實作版本：0.1.61
-- 最後核對日期：2026/11/26
+- 最後核對日期：2026/12/05
 
 本文件彙整 `MyProject.Web/Controllers/` 下所有 Web API 端點的實際路由、HTTP 動詞、授權與回傳型別，作為《[Web API 設計慣例](Web%20API%20設計慣例.md)》（樣板與慣例）之外的**端點清單參照**。慣例細節（`ApiResult<T>`、`PagedResult<T>`、Search DTO、動作級授權）見設計慣例文件。
 
@@ -467,7 +467,7 @@ DTO 在 `MyProject.Dtos/Admins/SystemReportDtos.cs`（舊版巡檢報告沿用 `
 | `ShellController` | 系統資訊 | `GET shell/info` | `ShellInfoDto`：系統名稱、描述、版本、環境、啟動時間、各頁說明主題（路由、標題）；0.10.7 起多 `NotificationPushEnabled`（`NotificationSettings:PushEnabled`，外框依它決定要不要連推播）|
 | | 選單 | `GET shell/menu` | `ShellMenuDto`：依目前使用者權限過濾後的選單（`SidebarMenuService` 以 `PermissionRules.CanAccessPage` 過濾），以及全部選單網址 |
 | | 操作說明 | `GET shell/help?route=` | `HelpDocumentDto`：Markdown 已在伺服器端以 `HelpMarkdownRenderer`（停用 HTML）轉成 HTML，相關頁面已依權限過濾；沒有說明回 404 |
-| | 開頁稽核 | `POST shell/page-view` | 寫 `Page.View`（路徑去掉 query string；只有 `AuditLogSettings:RecordBrowsing` 開啟才會留下）。只接受 WASM 的頁面路徑（`ClientRouteTable`；0.10.8 起即全部頁面），每位使用者每分鐘最多 60 筆，超過的不記。0.10.2 起使用者沒有該頁權限時（依選單的權限鍵，`SidebarMenuService.FindPagePermissionAsync`）改寫「沒有權限開頁」稽核 `Permission.Denied`（detail `via=WASM`），WASM 頁面不自己寫 |
+| | 開頁稽核 | `POST shell/page-view` | 日誌檔一律記一行 `User navigated.`（0.10.49 起，含路徑、上一頁、帳號、UserId），並寫 `Page.View`（路徑去掉 query string；只有 `AuditLogSettings:RecordBrowsing` 開啟才會留下，出廠開啟）。只接受 WASM 的頁面路徑（`ClientRouteTable`；0.10.8 起即全部頁面），每位使用者每分鐘最多 60 筆，超過的不記。0.10.2 起使用者沒有該頁權限時（依選單的權限鍵，`SidebarMenuService.FindPagePermissionAsync`）改寫「沒有權限開頁」稽核 `Permission.Denied`（detail `via=WASM`），WASM 頁面不自己寫 |
 | | 日期時間格式 | `GET shell/culture` | 0.10.2 起，**不需登入**（`[AllowAnonymous]`）。`DateTimeFormatDto`：伺服器（zh-TW）的日期時間格式；WASM 在啟動前讀一次（`ClientCulture`），讓清單的時間顯示與伺服器的格式一致。內容只有格式字串 |
 | | 瀏覽器回報批次（0.10.36 起） | `POST shell/client-reports` | `ClientReportBatchDto{Items,Dropped}` → `ClientReportBatchResultDto{DoneIds,RetryAfterSeconds}`；每批最多 20 筆、本體 256KB。錯誤交給 `BrowserErrorReporter`（Error、系統例外紀錄；瀏覽器產生的追蹤碼格式正確時沿用；登入前發生的另一個樣板），連線中斷、資源載入、CSP 交給 `BrowserEventReporter`（只寫日誌檔）。錯誤沿用 `ClientErrorReporting:MaxPerCircuitPerMinute`、事件每分鐘 30 筆；被限流的不在 `DoneIds`，回 `RetryAfterSeconds=60`；回報關閉時全部當成完成、不記錄 |
 | | 前端診斷記錄的日誌（0.10.37 起） | `POST shell/diagnostic-logs` | `ClientLogBatchDto{Items,Dropped}` → `ClientLogBatchResultDto{Active}`；本體 512KB、每批 200 筆、每位使用者每分鐘 30 批。沒開著回 `Active=false` 不寫；開著時 `BrowserLogForwarder` 以原等級寫到 `MyProject.Browser.*`，不帶例外物件 |
