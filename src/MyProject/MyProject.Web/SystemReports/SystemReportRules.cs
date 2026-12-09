@@ -324,27 +324,14 @@ public static class SystemReportRules
         }
 
         var databaseRoot = facts.Capacity?.Database?.VolumeRoot;
-        // 有異地複製、而且最新一份已經複製過去時（0.10.52 起），同一顆磁碟壞掉也還有一份，不再提醒。
-        if (backupFolder?.VolumeRoot is { } backupRoot && databaseRoot is not null && string.Equals(backupRoot, databaseRoot, StringComparison.OrdinalIgnoreCase)
-            && facts.OffsiteCopy != OffsiteCopyStates.Copied)
+        if (backupFolder?.VolumeRoot is { } backupRoot && databaseRoot is not null && string.Equals(backupRoot, databaseRoot, StringComparison.OrdinalIgnoreCase))
         {
             findings.Add(Finding("BKP-SAMEVOL", SystemReportSections.Backup, SystemReportLevels.Yellow,
                 "備份和資料庫放在同一顆磁碟",
                 $"備份與資料庫都在 {backupRoot}。",
                 "這顆磁碟壞掉時，資料庫和備份會一起不見。",
-                "在設定檔設定 BackupSettings:OffsiteCopyPath（另一顆磁碟或網路位置），或把 BackupPath 改到另一顆磁碟。",
-                "備份與資料庫在不同的磁碟，或最新的備份已複製到異地。",
-                "/backups"));
-        }
-
-        if (facts.OffsiteCopy == OffsiteCopyStates.Missing)
-        {
-            findings.Add(Finding("BKP-OFFSITE", SystemReportSections.Backup, SystemReportLevels.Yellow,
-                "最新的備份沒有複製到異地",
-                "已設定異地複製，但異地位置找不到最新的一份備份（或大小不同）。",
-                "主機磁碟壞掉時，只能從異地較舊的備份還原，會遺失之後的資料。",
-                "到「排程作業」頁看「系統備份」最近一次的訊息；確認網路位置在線、集區帳號有寫入權限，再到「系統備份」頁按「立即備份」。",
-                "異地位置有最新的一份備份。",
+                "把設定檔的 BackupPath 改到另一顆磁碟或網路位置，或定期把備份複製到別處。",
+                "備份與資料庫在不同的磁碟。",
                 "/backups"));
         }
 
@@ -431,18 +418,6 @@ public static class SystemReportRules
                 fullDate));
         }
 
-        // 週報、月報：運作中的資料庫 quick_check（0.10.52 起）。
-        if (facts.DatabaseQuickCheckPassed == false)
-        {
-            findings.Add(Finding("CAP-INTEGRITY", SystemReportSections.Capacity, SystemReportLevels.Red,
-                "資料庫的快速完整性檢查沒有通過",
-                "對正在使用的資料庫執行 SQLite 快速檢查（quick_check），結果不是 ok，資料庫可能有損毀的頁面。",
-                "損毀的資料可能讀不出來或越來越多，之後的備份也會因為檢查不通過而失敗。",
-                "盡快交給開發人員處理：安排停站，依備份與還原操作手冊從最近一份通過驗證的備份還原。",
-                "下一份週報的快速檢查通過。",
-                "/backups"));
-        }
-
         if (facts.Capacity?.Database is { } db)
         {
             if (db.WalBytes > Math.Max(256 * Mb, db.MainBytes / 2))
@@ -483,17 +458,6 @@ public static class SystemReportRules
                 "測試信收得到，報告也會寄到管理員信箱。",
                 "/system-health"));
             return;
-        }
-
-        if (facts.ExceptionAlertsEnabled == false)
-        {
-            findings.Add(Finding("MAIL-NOALERT", SystemReportSections.Email, SystemReportLevels.Yellow,
-                "例外告警信沒有收件人",
-                "設定檔的 ExceptionAlertSettings:Recipients 是空的，系統錯誤不會寄告警信。",
-                "新的錯誤類型、嚴重錯誤或錯誤爆量都只寫進日誌，要等有人來看或使用者回報才會知道。",
-                "在設定檔的 ExceptionAlertSettings:Recipients 填入客戶管理員與維護者的信箱，重新啟動網站。",
-                "發生新的錯誤類型時，收件人會收到告警信。",
-                "/system-health"));
         }
 
         if (facts.Metrics is not { } metrics)

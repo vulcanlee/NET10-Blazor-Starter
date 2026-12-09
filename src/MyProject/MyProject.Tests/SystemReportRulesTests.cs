@@ -150,32 +150,6 @@ public sealed class SystemReportRulesTests
             database: new CapacityDatabaseUsage("C:\\", Gb, 0, 0));
 
         Assert.Equal(SystemReportLevels.Yellow, Rules(Facts(capacity: capacity)).Single(x => x.RuleId == "BKP-SAMEVOL").Level);
-        Assert.Equal(SystemReportLevels.Yellow, Rules(Facts(capacity: capacity, offsiteCopy: OffsiteCopyStates.Missing)).Single(x => x.RuleId == "BKP-SAMEVOL").Level);
-        // 0.10.52：最新一份已複製到異地時，同一顆磁碟壞掉也還有一份，不再提醒。
-        Assert.DoesNotContain(Rules(Facts(capacity: capacity, offsiteCopy: OffsiteCopyStates.Copied)), x => x.RuleId == "BKP-SAMEVOL");
-    }
-
-    [Theory]
-    [InlineData(null, false)]
-    [InlineData(OffsiteCopyStates.Off, false)]
-    [InlineData(OffsiteCopyStates.Copied, false)]
-    [InlineData(OffsiteCopyStates.Missing, true)]
-    public void Backup_OffsiteCopyMissing_IsYellow(string? state, bool expected)
-    {
-        var findings = Rules(Facts(offsiteCopy: state));
-
-        Assert.Equal(expected, findings.Any(x => x.RuleId == "BKP-OFFSITE" && x.Level == SystemReportLevels.Yellow));
-    }
-
-    [Theory]
-    [InlineData(null, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void Capacity_LiveDatabaseFailingQuickCheck_IsRed(bool? passed, bool expected)
-    {
-        var findings = Rules(Facts(quickCheckPassed: passed));
-
-        Assert.Equal(expected, findings.Any(x => x.RuleId == "CAP-INTEGRITY" && x.Level == SystemReportLevels.Red));
     }
 
     // ───────────── 錯誤、排程、寄信、AI、安全 ─────────────
@@ -251,19 +225,6 @@ public sealed class SystemReportRulesTests
     {
         Assert.Equal(SystemReportLevels.Yellow, Rules(Facts(emailProvider: "None")).Single(x => x.RuleId == "MAIL-OFF").Level);
         Assert.Equal(SystemReportLevels.Red, Rules(Facts(metrics: Metrics(m => m with { EmailsStuckPending = 1 }))).Single(x => x.RuleId == "MAIL-STUCK").Level);
-    }
-
-    /// <summary>0.10.52：例外告警沒有收件人是黃燈；寄信整個關掉時由 MAIL-OFF 涵蓋，不重複。</summary>
-    [Theory]
-    [InlineData("Smtp", false, true)]
-    [InlineData("Smtp", true, false)]
-    [InlineData("Smtp", null, false)]
-    [InlineData("None", false, false)]
-    public void Email_ExceptionAlertsWithoutRecipients_IsYellow(string provider, bool? alertsEnabled, bool expected)
-    {
-        var findings = Rules(Facts(emailProvider: provider, alertsEnabled: alertsEnabled));
-
-        Assert.Equal(expected, findings.Any(x => x.RuleId == "MAIL-NOALERT" && x.Level == SystemReportLevels.Yellow));
     }
 
     [Fact]
@@ -571,10 +532,7 @@ public sealed class SystemReportRulesTests
         string emailProvider = "Smtp",
         bool aiConfigured = false,
         IReadOnlyList<AiQuotaLimitStatus>? quota = null,
-        IReadOnlyList<SystemHealthItem>? health = null,
-        string? offsiteCopy = null,
-        bool? quickCheckPassed = null,
-        bool? alertsEnabled = true)
+        IReadOnlyList<SystemHealthItem>? health = null)
         => new()
         {
             Period = new SystemReportPeriod(SystemReportFrequencies.Daily, Now.Date.AddDays(-1), Now.Date),
@@ -591,9 +549,6 @@ public sealed class SystemReportRulesTests
             EmailProvider = emailProvider,
             AiConfigured = aiConfigured,
             Quota = quota,
-            OffsiteCopy = offsiteCopy,
-            DatabaseQuickCheckPassed = quickCheckPassed,
-            ExceptionAlertsEnabled = alertsEnabled,
         };
 
     /// <summary><see cref="SystemReportMetrics"/> 只有 init 屬性；用 record 的 with 方便每個測試只改需要的欄位。</summary>

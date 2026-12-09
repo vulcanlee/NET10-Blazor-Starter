@@ -127,15 +127,6 @@ public sealed class SystemReportFacts
     /// <summary>最新一份備份的可還原驗證（週報、月報）；沒有備份或沒有驗證時為 null。</summary>
     public BackupVerificationResult? BackupVerification { get; init; }
 
-    /// <summary>異地複製的現況（0.10.52 起，見 <see cref="OffsiteCopyStates"/>）；讀不到時為 null。</summary>
-    public string? OffsiteCopy { get; init; }
-
-    /// <summary>運作中資料庫的 <c>PRAGMA quick_check</c> 是否通過（0.10.52 起，週報、月報）；沒有檢查或讀不到時為 null。</summary>
-    public bool? DatabaseQuickCheckPassed { get; init; }
-
-    /// <summary>例外告警信是否有收件人（0.10.52 起，<c>ExceptionAlertSettings.IsEnabled</c>）；null＝不判斷。</summary>
-    public bool? ExceptionAlertsEnabled { get; init; }
-
     /// <summary>AI 費用（月報）。</summary>
     public SystemReportAiCost? AiCost { get; init; }
 

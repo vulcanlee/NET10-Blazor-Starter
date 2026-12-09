@@ -26,7 +26,7 @@
 
     [switch]$Force,
 
-    # 預設會清掉腳手架自己的開發史（docs/changelog 的紀錄與 docs/reviews 的評估報告，各留 README.md），
+    # 預設會清掉腳手架自己的開發史（docs/changelog 內容），
     # 那些對衍生專案沒有用處。要原封不動整份複製時加這個開關。
     [switch]$KeepStarterHistory,
 
@@ -590,7 +590,7 @@ if (Test-Path -LiteralPath $migrationsDirectory) {
 
 # 這些測試寫死了腳手架的舊 migration 名稱（驗證腳手架自己的升級路徑），重建後在新專案必定失效。
 # 新增這類測試時請獨立成檔並加進這份清單，否則衍生專案一複刻就有測試失敗（ScaffoldScriptConventionTests 守門）。
-$starterMigrationTests = @("AccountRoleUniqueIndexMigrationTests.cs", "AgentPagesDataCleanupMigrationTests.cs", "CategoryTeamUniqueIndexMigrationTests.cs", "PreMigrationBackupMigrationTests.cs", "TeamTreeMigrationTests.cs")
+$starterMigrationTests = @("AccountRoleUniqueIndexMigrationTests.cs", "AgentPagesDataCleanupMigrationTests.cs", "CategoryTeamUniqueIndexMigrationTests.cs", "TeamTreeMigrationTests.cs")
 foreach ($testFile in $starterMigrationTests) {
     $starterMigrationTest = Join-Path $projectRoot "$ProjectName.Tests/$testFile"
     if (Test-Path -LiteralPath $starterMigrationTest) {
@@ -655,8 +655,7 @@ if ($KeepStarterHistory) {
 else {
     # 只清內容、保留 README.md：docs/operations/維護規範.md 要求每一次異動寫一篇 changelog，
     # 新專案要從自己的第一篇開始，所以目錄與索引骨架必須留著。
-    # reviews 是對腳手架某個版本的評估報告（行號、版本、缺口都是腳手架的），留著會被誤當成新專案自己的評估。
-    $emptiedDocDirectories = @("changelog", "reviews")
+    $emptiedDocDirectories = @("changelog")
     $historyDirectories = $emptiedDocDirectories
 
     $docsRoot = Join-Path $destinationFullPath "docs"
@@ -730,7 +729,7 @@ else {
         }
     }
 
-    Write-Host "Pruned $removedFiles starter history doc files (docs/changelog entries and docs/reviews reports)."
+    Write-Host "Pruned $removedFiles starter history doc files (docs/changelog entries)."
     Write-Host "Removed $removedLines stale index lines and downgraded $downgradedLinks stale links. Use -KeepStarterHistory to keep them."
 }
 

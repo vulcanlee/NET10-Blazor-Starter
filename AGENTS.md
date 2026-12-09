@@ -100,7 +100,6 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - Blazor 檢視編輯前 `Clone()`。不需要手動清除 EF 追蹤：資料服務注入 `IDbContextFactory<BackendDBContext>`，每個方法用完即棄。
 - 新增頁面權限採**宣告式**：`Menu.json`（每項唯一 `id`）＋ `SidebarMenuService.MenuPermissionMap`（`id→權限鍵`）＋ `MagicObjectHelper` 權限鍵常數；以 id 對應，重排 `Menu.json` 不錯位。
 - 單一版本來源 `SystemSettings.SystemInformation.SystemVersion`（有建置內容〔程式、設定、會隨網站發佈的檔案，例如 `Datas/Help` 的操作說明〕才 Patch +1，例：`0.4.0 → 0.4.1`；只改 `docs/` 或根目錄文件不升版；格式 `Major.Minor.Patch (YYYY/MM/DD)`）。
-- 每篇 `docs/changelog/` 開頭資訊要有一行「衍生專案：必須搬／建議搬／僅範本」（判準見 `docs/operations/維護規範.md` §2.1）；Data Protection 金鑰環是**明文**（沒有 `ProtectKeysWith…`），不要寫成 DPAPI 加密，保護方式定為「收緊目錄權限＋備份加密」（速查表 §6.33 第 163 點）。
 - **全站色票的唯一來源是 `src/MyProject/MyProject.Web.Client/wwwroot/theme.css` 的 `:root`**；`--ov-*`（浮層）與
   `--login-*`（登入頁）只是別名層。樣式要寫哪裡的判準是 **DOM 位置**不是元件名稱：AntDesign 渲染在
   `AntContainer` 底下的浮層 → `OverlayStyles.razor`；渲染在頁面內的（Table／Pagination／Input／Tag）→

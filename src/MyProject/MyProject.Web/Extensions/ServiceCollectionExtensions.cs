@@ -192,7 +192,6 @@ public static class ServiceCollectionExtensions
         // 系統備份（0.9.99 起）：檔案清單與建立備份。建立備份只由排程作業 SystemBackup 呼叫（含「立即備份」）。
         services.AddSingleton<BackupStore>();
         services.AddSingleton<BackupVerifier>();
-        services.AddSingleton<OffsiteBackupCopier>();
         services.AddScoped<SystemBackupService>();
         services.AddScoped<ProjectService>();
         // 依保留天數永久刪除已軟刪除的資料（0.9.97 起，系統層級、不套團隊範圍；由排程作業呼叫）。
@@ -470,12 +469,10 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // 異地複製路徑（0.10.52 起）要和 SystemSettings 的資料目錄比對，跨區段規則在 BackupSettingsValidator。
         services.AddOptions<BackupSettings>()
             .Bind(configuration.GetSection(BackupSettings.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<BackupSettings>, BackupSettingsValidator>();
 
         services.AddOptions<PasswordPolicySettings>()
             .Bind(configuration.GetSection(PasswordPolicySettings.SectionName))
@@ -566,10 +563,8 @@ public static class ServiceCollectionExtensions
     /// <para>⚠️ <c>SetApplicationName</c> 同樣不可省略：不設定時判別子取自 content root
     /// 路徑，**換一個部署目錄就等於換一組金鑰用途**，既有 Cookie 一樣失效。</para>
     ///
-    /// <para>⚠️ 這裡沒有呼叫任何 <c>ProtectKeysWith…</c>，因此**金鑰檔是明文**（Windows 也一樣，
-    /// 框架只在預設位置才自動套用 DPAPI）：換主機或換應用程式集區身分仍讀得到，但拿到金鑰目錄
-    /// 或備份 zip 的人也能解開兩步驟驗證密鑰與「記住這台裝置」Token。金鑰目錄與備份目錄都要
-    /// 收緊權限，部署注意事項見正式部署與安全檢查清單。</para>
+    /// <para>⚠️ Windows 上金鑰檔預設以 DPAPI 加密，因此 **IIS 應用程式集區的識別身分
+    /// 換掉之後，金鑰檔一樣會解不開**。部署注意事項見正式部署與安全檢查清單。</para>
     /// </summary>
     public static IServiceCollection AddConfiguredDataProtection(
         this IServiceCollection services, SystemSettings systemSettings)
@@ -856,24 +851,12 @@ public static class ServiceCollectionExtensions
         return ip is null ? "anonymous" : $"ip:{ip}";
     }
 
-    /// <summary>
-    /// <c>/health/ready</c> 的檢查：database、logs 不通過回 503（Unhealthy）；
-    /// scheduler、disk 不通過回 200＋Degraded（網站仍可服務）。外部看門狗 <c>scripts/Watch-SiteHealth.ps1</c> 依此分成停機與警告。
-    /// </summary>
     public static IServiceCollection AddConfiguredHealthChecks(this IServiceCollection services)
     {
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<SchedulerHeartbeat>();
-        // 單例才能讓 30 秒快取跨請求生效（AddCheck<T> 會優先取容器裡註冊的實例）。
-        services.AddSingleton<LogDirectoryHealthCheck>();
-
         services
             .AddHealthChecks()
             .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: ["live"])
-            .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
-            .AddCheck<LogDirectoryHealthCheck>("logs", tags: ["ready"])
-            .AddCheck<SchedulerHeartbeatHealthCheck>("scheduler", tags: ["ready"])
-            .AddCheck<DataDiskHealthCheck>("disk", tags: ["ready"]);
+            .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
         return services;
     }

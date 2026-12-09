@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using MyProject.Business.Services.DataAccess;
 using MyProject.Models.Systems;
 using MyProject.Web.Configuration;
-using MyProject.Web.Health;
 
 namespace MyProject.Web.Scheduling;
 
@@ -33,7 +32,6 @@ public sealed class JobSchedulerWorker : BackgroundService
     private readonly TimeProvider timeProvider;
     private readonly ILogger<JobSchedulerWorker> logger;
     private readonly IReadOnlyList<IScheduledJobCronOverride> cronOverrides;
-    private readonly SchedulerHeartbeat? heartbeat;
 
     private readonly Dictionary<string, PendingSlot> pendingSlots = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Task> manualRuns = [];
@@ -49,10 +47,8 @@ public sealed class JobSchedulerWorker : BackgroundService
         IOptionsMonitor<ScheduledJobSettings> options,
         TimeProvider timeProvider,
         ILogger<JobSchedulerWorker> logger,
-        IEnumerable<IScheduledJobCronOverride>? cronOverrides = null,
-        SchedulerHeartbeat? heartbeat = null)
+        IEnumerable<IScheduledJobCronOverride>? cronOverrides = null)
     {
-        this.heartbeat = heartbeat;
         this.descriptors = descriptors.ToList();
         this.runner = runner;
         this.runService = runService;
@@ -72,15 +68,12 @@ public sealed class JobSchedulerWorker : BackgroundService
 
         try
         {
-            heartbeat?.Beat();
             await StartupAsync(UtcNow(), stoppingToken);
             await Task.Delay(WarmUp, timeProvider, stoppingToken);
             await CatchUpAsync(UtcNow(), stoppingToken);
 
             while (!stoppingToken.IsCancellationRequested)
             {
-                // /health/ready 的 scheduler 檢查靠這個心跳判斷迴圈是否還活著。
-                heartbeat?.Beat();
                 await TickAsync(UtcNow(), stoppingToken);
                 await Task.Delay(ComputeDelay(UtcNow()), timeProvider, stoppingToken);
             }
@@ -242,13 +235,6 @@ public sealed class JobSchedulerWorker : BackgroundService
 
     private async Task RunSafelyAsync(ScheduledJobDescriptor descriptor, string trigger, DateTime? slotUtc, CancellationToken cancellationToken, string? account = null, int? userId = null, string? arguments = null)
     {
-        // 排程迴圈裡同步執行的作業（手動執行另有自己的工作）期間，心跳檢查不算停擺。
-        var inLoop = heartbeat is not null && trigger != JobRunTriggers.Manual;
-        if (inLoop)
-        {
-            heartbeat!.JobStarted();
-        }
-
         try
         {
             await runner.RunAsync(descriptor, trigger, slotUtc, account, cancellationToken, userId, arguments);
@@ -261,13 +247,6 @@ public sealed class JobSchedulerWorker : BackgroundService
         {
             // 執行器自己的錯誤（例如資料庫暫時無法寫入）不可以讓排程停掉；下一個時段再試。
             logger.LogError(ex, "Scheduled job dispatch failed. JobName={JobName}, Trigger={Trigger}", descriptor.Name, trigger);
-        }
-        finally
-        {
-            if (inLoop)
-            {
-                heartbeat!.JobFinished();
-            }
         }
     }
 

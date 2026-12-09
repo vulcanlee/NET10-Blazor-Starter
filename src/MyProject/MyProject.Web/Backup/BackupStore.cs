@@ -40,9 +40,6 @@ public sealed partial class BackupStore
     [GeneratedRegex(@"^backup-(?<stamp>\d{8}-\d{6})(?:-(?<seq>\d{1,4}))?\.zip$", RegexOptions.CultureInvariant)]
     private static partial Regex FileNamePattern();
 
-    /// <summary>檔名是否符合備份檔格式（異地複製輪替時共用，0.10.52 起）。</summary>
-    internal static bool IsBackupFileName(string fileName) => FileNamePattern().IsMatch(fileName);
-
     /// <summary>依本地時間產生新的檔名；同一秒已有檔案時加上 <c>-2</c>、<c>-3</c>…。</summary>
     public string NewFileName(DateTime createdAtLocal)
     {

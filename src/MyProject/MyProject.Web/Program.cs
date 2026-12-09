@@ -468,11 +468,9 @@ namespace MyProject.Web
                 {
                     Predicate = check => check.Tags.Contains("live")
                 });
-                // 匿名回應只放各項狀態（JSON），外部看門狗 scripts/Watch-SiteHealth.ps1 依此分停機（503）與警告（Degraded）。
                 app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
                 {
-                    Predicate = check => check.Tags.Contains("ready"),
-                    ResponseWriter = MyProject.Web.Health.ReadinessResponseWriter.WriteAsync
+                    Predicate = check => check.Tags.Contains("ready")
                 });
                 #endregion
 
