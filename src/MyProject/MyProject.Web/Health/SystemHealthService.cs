@@ -242,7 +242,7 @@ public sealed class SystemHealthService : ISystemHealthService
         var logDirectory = string.IsNullOrWhiteSpace(logTail.FilePath)
             ? string.Empty
             : Path.GetDirectoryName(logTail.FilePath) ?? string.Empty;
-        var directoryWritable = DirectoryProbe.IsWritable(logDirectory);
+        var directoryWritable = DirectoryIsWritable(logDirectory);
         var status = logTail.Status;
 
         if (!directoryWritable)
@@ -312,7 +312,7 @@ public sealed class SystemHealthService : ISystemHealthService
         var paths = FileSystemPaths(systemSettingsOptions.Value.ExternalFileSystem);
 
         var failures = paths
-            .Where(path => string.IsNullOrWhiteSpace(path.Value) || !Directory.Exists(path.Value) || !DirectoryProbe.IsWritable(path.Value))
+            .Where(path => string.IsNullOrWhiteSpace(path.Value) || !Directory.Exists(path.Value) || !DirectoryIsWritable(path.Value))
             .Select(path => path.Key)
             .ToList();
         var status = failures.Count == 0 ? SystemHealthStatus.Healthy : SystemHealthStatus.Unhealthy;
@@ -823,5 +823,25 @@ public sealed class SystemHealthService : ISystemHealthService
     private static string MaskPresence(string value)
     {
         return string.IsNullOrWhiteSpace(value) ? "未設定" : "已設定";
+    }
+
+    private static bool DirectoryIsWritable(string directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath) || !Directory.Exists(directoryPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var testFile = Path.Combine(directoryPath, $".health-write-{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(testFile, "ok");
+            File.Delete(testFile);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

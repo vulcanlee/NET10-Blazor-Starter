@@ -55,8 +55,6 @@ public sealed class DatabaseInitializerTests : IDisposable
         Assert.Equal(PasswordVerificationOutcome.Success, SecurePasswordHasher.VerifyPassword(SupportPassword, support.Password, support.Salt));
 
         Assert.Equal("wal", await JournalModeAsync(db));
-        // 全新資料庫沒有東西要保護，不做升級前快照（0.10.52）。
-        Assert.False(Directory.Exists(Path.Combine(directory, PreMigrationBackup.DirectoryName)));
     }
 
     [Fact]
@@ -69,8 +67,6 @@ public sealed class DatabaseInitializerTests : IDisposable
         await host.InitializeAsync();
 
         Assert.Equal(before, await CountsAsync(host));
-        // 第二次啟動沒有待執行的 migration，不做升級前快照（0.10.52）。
-        Assert.False(Directory.Exists(Path.Combine(directory, PreMigrationBackup.DirectoryName)));
     }
 
     [Fact]

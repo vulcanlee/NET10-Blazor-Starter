@@ -66,9 +66,6 @@ public sealed class SystemBackupService
     /// <summary>測試用：每加入一個 zip entry 之後呼叫（用來在打包途中取消）。</summary>
     internal Action<string>? EntryAdded { get; set; }
 
-    /// <summary>測試用：壓縮檔寫完、驗證之前呼叫（參數是暫存檔路徑，用來模擬寫壞）。</summary>
-    internal Action<string>? PackageWritten { get; set; }
-
     public async Task<BackupRunResult> CreateAsync(string trigger, CancellationToken cancellationToken)
     {
         var paths = systemSettings.Value.ExternalFileSystem;
@@ -99,10 +96,10 @@ public sealed class SystemBackupService
         try
         {
             var snapshot = Path.Combine(workDirectory, "BackendDB.db");
-            await SqliteSnapshot.CreateAsync(databaseFile, snapshot, cancellationToken);
+            await SnapshotDatabaseAsync(databaseFile, snapshot, cancellationToken);
 
-            var check = await SqliteSnapshot.QuickCheckAsync(snapshot, cancellationToken);
-            if (!SqliteSnapshot.IsOk(check))
+            var check = await QuickCheckAsync(snapshot);
+            if (!string.Equals(check, "ok", StringComparison.OrdinalIgnoreCase))
             {
                 logger.LogError("Backup snapshot failed the integrity check. Result={Result}", check);
                 return new(false, $"資料庫快照沒有通過完整性檢查（{check}），沒有產生備份。");
@@ -131,14 +128,6 @@ public sealed class SystemBackupService
                 var manifestEntry = zip.CreateEntry(BackupStore.ManifestEntryName, CompressionLevel.Optimal);
                 await using var manifestStream = manifestEntry.Open();
                 await JsonSerializer.SerializeAsync(manifestStream, manifest, BackupManifest.JsonOptions, cancellationToken);
-            }
-
-            // 改成正式檔名之前先重讀一遍（0.10.52 起）：壞掉的檔案不進清單，也不會讓排程把較舊的好備份輪掉。
-            PackageWritten?.Invoke(partialPath);
-            if (await BackupVerifier.CheckArchiveAsync(partialPath, manifest, cancellationToken) is { } problem)
-            {
-                logger.LogError("Backup archive failed verification after it was written. Problem={Problem}", problem);
-                return new(false, $"備份檔寫完後重讀驗證沒有通過（{problem}），沒有產生備份。");
             }
 
             File.Move(partialPath, finalPath);
@@ -190,9 +179,41 @@ public sealed class SystemBackupService
         return CrossProcessFileLock.ResolveDatabaseFile(dataSource);
     }
 
+    /// <summary>不經連線池（快照檔不能被池子裡的連線鎖著）、不設逾時（大資料庫超過預設 30 秒）。</summary>
+    private static SqliteConnection OpenRawConnection(string file, SqliteOpenMode mode)
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = file,
+            Mode = mode,
+            Pooling = false,
+        }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private static async Task SnapshotDatabaseAsync(string databaseFile, string snapshot, CancellationToken cancellationToken)
+    {
+        await using var connection = OpenRawConnection(databaseFile, SqliteOpenMode.ReadOnly);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "VACUUM INTO $target";
+        command.Parameters.AddWithValue("$target", snapshot);
+        command.CommandTimeout = 0;
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task<string> QuickCheckAsync(string snapshot)
+    {
+        await using var connection = OpenRawConnection(snapshot, SqliteOpenMode.ReadOnly);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA quick_check";
+        command.CommandTimeout = 0;
+        return Convert.ToString(await command.ExecuteScalarAsync()) ?? string.Empty;
+    }
+
     private static async Task<(string? Last, int Count)> ReadMigrationsAsync(string snapshot)
     {
-        await using var connection = SqliteSnapshot.OpenRawConnection(snapshot, SqliteOpenMode.ReadOnly);
+        await using var connection = OpenRawConnection(snapshot, SqliteOpenMode.ReadOnly);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT MAX(MigrationId), COUNT(*) FROM __EFMigrationsHistory";
         await using var reader = await command.ExecuteReaderAsync();

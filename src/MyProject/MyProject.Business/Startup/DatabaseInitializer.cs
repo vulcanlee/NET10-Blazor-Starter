@@ -1,19 +1,15 @@
-using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MyProject.AccessDatas;
-using MyProject.Business.Helpers;
 
 namespace MyProject.Business.Startup;
 
 /// <summary>
 /// 啟動時的資料庫準備流程（0.9.91 起，取代 Program.cs 原本約 130 行的 migrate 與 seed）：
-/// 取得跨行程鎖 →（有待執行的 migration 時）升級前快照 → 套用 migration → 設定 WAL → 依序執行 <see cref="IDatabaseSeeder"/> → 釋放鎖。
-///
-/// 升級前快照（0.10.52 起，見 <see cref="PreMigrationBackup"/>）失敗時不套用 migration、中止啟動：升級出錯卻沒有退路，比停站更糟。
+/// 取得跨行程鎖 → 套用 migration → 設定 WAL → 依序執行 <see cref="IDatabaseSeeder"/> → 釋放鎖。
 ///
 /// 任何一步丟出例外都會中止啟動（與原本相同）；只有 RBAC 回填自己吞掉例外（見 <see cref="RbacBackfillSeeder"/>）。
 /// </summary>
@@ -22,18 +18,15 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
     private readonly IServiceScopeFactory scopeFactory;
     private readonly DatabaseInitializerOptions options;
     private readonly ILogger<DatabaseInitializer> logger;
-    private readonly TimeProvider timeProvider;
 
     public DatabaseInitializer(
         IServiceScopeFactory scopeFactory,
         IOptions<DatabaseInitializerOptions> options,
-        ILogger<DatabaseInitializer> logger,
-        TimeProvider? timeProvider = null)
+        ILogger<DatabaseInitializer> logger)
     {
         this.scopeFactory = scopeFactory;
         this.options = options.Value;
         this.logger = logger;
-        this.timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
@@ -48,7 +41,6 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
             databasePath, options.LockTimeout, logger, cancellationToken);
 
         logger.LogInformation("Ensuring database is ready.");
-        await BackupBeforeMigrationAsync(dbContext, databasePath, cancellationToken);
         await dbContext.Database.MigrateAsync(cancellationToken);
         logger.LogInformation("Database migrations applied successfully.");
 
@@ -67,51 +59,6 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
             // 所有 seeder 共用同一個 DbContext；清掉追蹤狀態，避免某個 seeder 失敗後殘留的變更
             // 被下一個 seeder 的 SaveChanges 一併寫進資料庫。
             dbContext.ChangeTracker.Clear();
-        }
-    }
-
-    /// <summary>
-    /// 只有「既有的資料庫、而且有待執行的 migration」才快照：全新資料庫沒有東西要保護，沒有待執行的 migration 就不會改結構。
-    /// </summary>
-    private async Task BackupBeforeMigrationAsync(BackendDBContext dbContext, string? databasePath, CancellationToken cancellationToken)
-    {
-        var databaseFile = CrossProcessFileLock.ResolveDatabaseFile(databasePath);
-        if (databaseFile is null || !File.Exists(databaseFile))
-        {
-            return;
-        }
-
-        var applied = (await dbContext.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
-        if (applied.Count == 0 || !(await dbContext.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
-        {
-            return;
-        }
-
-        var stopwatch = Stopwatch.StartNew();
-        string snapshot;
-        try
-        {
-            snapshot = await PreMigrationBackup.CreateAsync(databaseFile, applied[^1], timeProvider.GetLocalNow().DateTime, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            throw new InvalidOperationException(
-                "升級前無法建立資料庫快照，已停止套用 migration（資料庫沒有被修改）。"
-                + "請確認資料庫所在目錄可寫入、磁碟空間足夠，排除後重新啟動網站；詳見備份與還原操作手冊。", ex);
-        }
-
-        logger.LogInformation(
-            "Database snapshot created before applying migrations. FileName={FileName}, SizeBytes={SizeBytes}, ElapsedMs={ElapsedMs}",
-            Path.GetFileName(snapshot), new FileInfo(snapshot).Length, stopwatch.ElapsedMilliseconds);
-
-        try
-        {
-            PreMigrationBackup.Prune(Path.GetDirectoryName(snapshot)!);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // 舊快照刪不掉不影響升級：下一次升級時再刪。
-            logger.LogWarning(ex, "Old pre-migration snapshots could not be deleted; they will be retried on the next upgrade.");
         }
     }
 
