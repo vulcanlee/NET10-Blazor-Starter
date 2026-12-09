@@ -1,4 +1,8 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MyProject.AccessDatas;
+using MyProject.Business.Helpers;
 using MyProject.Business.Services.DataAccess;
 using MyProject.Business.Services.Other;
 using MyProject.Models.Systems;
@@ -29,6 +33,9 @@ public sealed class SystemReportCollector
     private readonly CapacitySnapshotService snapshotService;
     private readonly IAiQuotaService quotaService;
     private readonly BackupVerifier backupVerifier;
+    private readonly OffsiteBackupCopier offsiteCopier;
+    private readonly IDbContextFactory<BackendDBContext> contextFactory;
+    private readonly IOptionsMonitor<ExceptionAlertSettings> alertOptions;
     private readonly IOptionsMonitor<EmailSettings> emailOptions;
     private readonly IOptionsMonitor<AiSettings> aiOptions;
     private readonly TimeProvider timeProvider;
@@ -44,6 +51,9 @@ public sealed class SystemReportCollector
         CapacitySnapshotService snapshotService,
         IAiQuotaService quotaService,
         BackupVerifier backupVerifier,
+        OffsiteBackupCopier offsiteCopier,
+        IDbContextFactory<BackendDBContext> contextFactory,
+        IOptionsMonitor<ExceptionAlertSettings> alertOptions,
         IOptionsMonitor<EmailSettings> emailOptions,
         IOptionsMonitor<AiSettings> aiOptions,
         TimeProvider timeProvider,
@@ -58,6 +68,9 @@ public sealed class SystemReportCollector
         this.snapshotService = snapshotService;
         this.quotaService = quotaService;
         this.backupVerifier = backupVerifier;
+        this.offsiteCopier = offsiteCopier;
+        this.contextFactory = contextFactory;
+        this.alertOptions = alertOptions;
         this.emailOptions = emailOptions;
         this.aiOptions = aiOptions;
         this.timeProvider = timeProvider;
@@ -146,6 +159,21 @@ public sealed class SystemReportCollector
             ? await TryAsync(SystemReportSections.Backup, "備份可還原驗證", failures, () => backupVerifier.VerifyAsync(backups.MaxBy(x => x.CreatedAtLocal)!, cancellationToken))
             : null;
 
+        // 異地複製（0.10.52 起）：直接比對異地目錄裡有沒有最新一份，不另外存狀態。
+        var offsite = backups is null ? null : offsiteCopier.Inspect(backups.MaxBy(x => x.CreatedAtLocal));
+
+        // 週報、月報：運作中的資料庫做 PRAGMA quick_check（0.10.52 起；唯讀、不經 EF）。記憶體資料庫不檢查。
+        bool? quickCheckPassed = null;
+        if (period.IsPeriodic
+            && await TryAsync(SystemReportSections.Capacity, "資料庫快速檢查", failures, () => QuickCheckLiveDatabaseAsync(cancellationToken)) is { } quickCheck)
+        {
+            quickCheckPassed = quickCheck == NotChecked ? null : SqliteSnapshot.IsOk(quickCheck);
+            if (quickCheckPassed == false)
+            {
+                logger.LogError("The live database failed PRAGMA quick_check. Result={Result}", quickCheck);
+            }
+        }
+
         // 月報：AI 費用（和上個月比）；季末那個月的月報：帳號與權限清查（涵蓋整季）。
         var aiCost = period.IncludesAiCost
             ? await TryAsync(SystemReportSections.Ai, "AI 費用", failures,
@@ -179,6 +207,9 @@ public sealed class SystemReportCollector
             PreviousMetrics = previousMetrics,
             CapacityHistory = history,
             BackupVerification = verification,
+            OffsiteCopy = offsite,
+            DatabaseQuickCheckPassed = quickCheckPassed,
+            ExceptionAlertsEnabled = alertOptions.CurrentValue.IsEnabled,
             AiCost = aiCost,
             AccountReview = review,
             Failures = failures,
@@ -226,6 +257,20 @@ public sealed class SystemReportCollector
             failures.Add(new SystemReportSourceFailure(SystemReportSections.Errors, "日誌檔"));
             return (null, false);
         }
+    }
+
+    private const string NotChecked = "not-checked";
+
+    /// <summary>運作中資料庫的 quick_check 結果；記憶體資料庫回 <see cref="NotChecked"/>（不檢查）。</summary>
+    private async Task<string> QuickCheckLiveDatabaseAsync(CancellationToken cancellationToken)
+    {
+        string? databaseFile;
+        await using (var context = await contextFactory.CreateDbContextAsync(cancellationToken))
+        {
+            databaseFile = CrossProcessFileLock.ResolveDatabaseFile(new SqliteConnectionStringBuilder(context.Database.GetConnectionString()).DataSource);
+        }
+
+        return databaseFile is null || !File.Exists(databaseFile) ? NotChecked : await SqliteSnapshot.QuickCheckAsync(databaseFile, cancellationToken);
     }
 
     private async Task<T?> TryAsync<T>(string section, string source, List<SystemReportSourceFailure> failures, Func<Task<T>> read)

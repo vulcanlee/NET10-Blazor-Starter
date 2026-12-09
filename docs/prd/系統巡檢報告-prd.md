@@ -1,10 +1,10 @@
 ﻿# 系統巡檢報告 PRD
 
-- 文件版本：1.3
+- 文件版本：1.4
 - 文件狀態：已實作（里程碑 M1～M4 已實作；候選需求見第九章）
-- 現行系統版本：0.10.42
+- 現行系統版本：0.10.52
 - 首次實作版本：0.10.39
-- 最後核對日期：2026/11/23
+- 最後核對日期：2026/12/09
 
 ## 一、目標與範圍
 
@@ -104,12 +104,15 @@
 | 備份 | `BKP-AGE` | 最新備份比 1 個備份週期＋2 小時舊；比 2 個週期＋2 小時舊 | 黃燈；紅燈 | `/backups` |
 | 備份 | `BKP-DISABLED` | 「系統備份」排程停用（期限＝最新備份＋1 個週期） | 橙燈 | `/scheduled-jobs` |
 | 備份 | `BKP-SPACE` | 備份磁碟放不下下一份備份（最新備份大小＋資料庫 1.1 倍；期限＝下一次備份） | 橙燈 | `/backups` |
-| 備份 | `BKP-SAMEVOL` | 備份與資料庫在同一顆磁碟 | 黃燈 | `/backups` |
+| 備份 | `BKP-SAMEVOL` | 備份與資料庫在同一顆磁碟，而且最新一份備份沒有複製到異地（0.10.52 起，已複製時不亮） | 黃燈 | `/backups` |
+| 備份 | `BKP-OFFSITE` | 已設定異地複製（`BackupSettings:OffsiteCopyPath`），但異地位置沒有最新一份備份、大小不同或讀不到（0.10.52 起） | 黃燈 | `/backups` |
 | 備份 | `BKP-VERIFY` | 週報、月報的備份可還原驗證（0.10.41 起，見 5.6）：Failed「最新的備份無法還原」；Unverifiable「這次沒有完成備份可還原驗證」（空間不夠、備份檔剛好被清掉或讀取錯誤） | 紅燈；黃燈 | `/backups` |
 | 容量 | `CAP-VOLUME` | 每顆磁碟：可用低於紅燈百分比或紅燈 GB → 紅燈；低於橙燈百分比 → 橙燈；預估 ≤ 紅／橙／黃燈天數用完 → 紅／橙／黃燈（取較嚴重者，期限＝預估用完日） | 紅／橙／黃 | `/data-retention` |
 | 容量 | `CAP-WAL` | 資料庫 -wal 檔 > max(256 MB, 主檔的 50%) | 黃燈 | `/database-usage` |
 | 容量 | `CAP-FREELIST` | 可回收空間 > 500 MB 且 > 主檔的 30% | 黃燈 | `/database-usage` |
+| 容量 | `CAP-INTEGRITY` | 週報、月報對運作中的資料庫執行 `PRAGMA quick_check`（唯讀、不經 EF），結果不是 ok（0.10.52 起） | 紅燈 | `/backups` |
 | 寄信 | `MAIL-OFF` | 寄信方式是 None | 黃燈 | `/system-health` |
+| 寄信 | `MAIL-NOALERT` | 寄信方式不是 None，但 `ExceptionAlertSettings:Recipients` 是空的（例外告警信寄不出去；0.10.52 起） | 黃燈 | `/system-health` |
 | 寄信 | `MAIL-STUCK` | 有信等待寄出超過 2 小時 | 紅燈 | `/email-logs` |
 | 寄信 | `MAIL-FAILED` | 寄送失敗 ≥ 3 封或超過 20%；否則 ≥ 1 封 | 紅燈；黃燈 | `/email-logs` |
 | AI（有設定 AI 才判斷） | `AI-FAIL` | 失敗率 ≥ 50% 且呼叫 ≥ 5 次；失敗率 ≥ 10% | 紅燈；黃燈 | `/ai-call-logs` |
