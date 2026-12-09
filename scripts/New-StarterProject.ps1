@@ -26,7 +26,7 @@
 
     [switch]$Force,
 
-    # 預設會清掉腳手架自己的開發史（docs/changelog 內容），
+    # 預設會清掉腳手架自己的開發史（docs/changelog 的紀錄與 docs/reviews 的評估報告，各留 README.md），
     # 那些對衍生專案沒有用處。要原封不動整份複製時加這個開關。
     [switch]$KeepStarterHistory,
 
@@ -655,7 +655,8 @@ if ($KeepStarterHistory) {
 else {
     # 只清內容、保留 README.md：docs/operations/維護規範.md 要求每一次異動寫一篇 changelog，
     # 新專案要從自己的第一篇開始，所以目錄與索引骨架必須留著。
-    $emptiedDocDirectories = @("changelog")
+    # reviews 是對腳手架某個版本的評估報告（行號、版本、缺口都是腳手架的），留著會被誤當成新專案自己的評估。
+    $emptiedDocDirectories = @("changelog", "reviews")
     $historyDirectories = $emptiedDocDirectories
 
     $docsRoot = Join-Path $destinationFullPath "docs"
@@ -729,7 +730,7 @@ else {
         }
     }
 
-    Write-Host "Pruned $removedFiles starter history doc files (docs/changelog entries)."
+    Write-Host "Pruned $removedFiles starter history doc files (docs/changelog entries and docs/reviews reports)."
     Write-Host "Removed $removedLines stale index lines and downgraded $downgradedLinks stale links. Use -KeepStarterHistory to keep them."
 }
 
