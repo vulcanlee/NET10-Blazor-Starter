@@ -408,6 +408,10 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 - [WASM 遷移計畫](docs/migration/WASM遷移計畫.md) — 12 個里程碑的範圍、固定流程、實機情境、進度與各里程碑測試報告（0.10.11 起 12 個里程碑全部完成，0.10.12 完成最終驗收）。
 - [最終驗收報告](docs/migration/測試報告/最終驗收.md) — 依功能對照表逐項驗證，同站台與雙站台全部實機情境、真實模型 AI、離線與 PWA、看得到的瀏覽器巡檢全部通過；已知限制彙整。
 
+### 評估報告（reviews）
+
+- [系統維護性與可觀測性評估](docs/reviews/系統維護性與可觀測性評估.html) — 2026/12/09 以 0.10.49 為準的評估（HTML）：七個面向評分、20 個缺口（含金鑰環實際以明文存放）、六個改善階段與不建議做的事。
+
 ### 變更紀錄（changelog）
 
 - [docs/changelog/](docs/changelog/README.md) — 全部改版紀錄的單一索引（依版本新→舊）。
