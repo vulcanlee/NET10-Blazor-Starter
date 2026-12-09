@@ -1,0 +1,288 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>維護性與可觀測性評估</title>
+<meta name="claude:search" content="一份軟體系統的維護性、可觀測性與運作狀態評估報告，以計分列、缺口清單與分階段改善路線呈現。讀者可依嚴重度瀏覽 20 個缺口，並查看每個改善階段的成本、驗證方式與是否需要搬到衍生專案。版面像一份稽核報告：結論在前、表格在後。">
+<style>
+/* VOICE 工作文件：稽核報告，冷靜、密集、可掃讀
+   IDEA 像一份系統健檢報告：先給結論與計分，再列缺口、處方與不做的事
+   PICTURE 首屏的計分條（7 個面向）＋缺口嚴重度統計＋六個改善階段的成本帶
+   COLOUR 沿用專案 theme.css 的梅紅主色：白底、深梅墨色、重點梅紅；嚴重度紅／橘／黃並附文字
+   TYPE 系統中文字型（微軟正黑體／Noto Sans TC），標題加粗，內文 16px
+   LAYOUT 桌機：標題與結論一欄，下方計分與統計兩欄；手機：全部單欄、表格改堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170b11);--ink:light-dark(#51132f,#f6e4ec);--muted:light-dark(#704054,#c9a3b4);--accent:light-dark(#a52b59,#f7b6d0);--tint:light-dark(#fff3f8,#24121b);--line:light-dark(rgba(165,43,89,.18),rgba(247,182,208,.18));--hi:light-dark(#9a173a,#ff8fa8);--mid:light-dark(#a24a00,#ffb37a);--low:light-dark(#7a6200,#f2d36b);--bar:light-dark(#f3dbe5,#3a1d2b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Microsoft JhengHei","Noto Sans TC","PingFang TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.15;margin:.2em 0 .4em;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.25;margin:0 0 .6em;text-wrap:balance}
+h3{font-size:18px;margin:1.6em 0 .5em}
+p{margin:.5em 0 .9em;max-width:70ch}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:var(--tint);padding:.05em .35em;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+.top{background:var(--tint);border-bottom:1px solid var(--line)}
+.meta{color:var(--muted);font-size:14px;margin:0}
+.lead{font-size:18px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:20px}
+.panel h3{margin-top:0}
+.row{display:grid;grid-template-columns:10.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row b{font-weight:600;font-size:15px}
+.track{height:12px;background:var(--bar);border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--accent);border-radius:6px}
+.fill.w{background:var(--hi)}
+.num{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.note{grid-column:2/4;font-size:13.5px;color:var(--muted);margin-top:-4px}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.tally div{border-radius:8px;padding:12px;text-align:center;border:1px solid var(--line)}
+.tally strong{display:block;font-size:clamp(28px,4vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}
+.tally span{font-size:14px}
+.t-hi strong{color:var(--hi)}.t-mid strong{color:var(--mid)}.t-low strong{color:var(--low)}
+.phases{display:grid;gap:6px}
+.ph{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.6em;gap:8px;align-items:center;font-size:14px}
+.ph i{font-style:normal;font-weight:700;color:var(--accent)}
+.ph .track{height:10px}
+.ph em{font-style:normal;text-align:right;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+nav.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);font-size:15px}
+nav a{text-decoration:none;white-space:nowrap}
+nav a:hover,nav a:focus-visible{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:14px;white-space:nowrap}
+.sev{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap;border:1px solid currentColor}
+.sev.hi{color:var(--hi)}.sev.mid{color:var(--mid)}.sev.low{color:var(--low)}
+.alert{border-left:4px solid var(--hi);background:var(--tint);padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0}
+.alert p{margin:.3em 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+ul{padding-inline-start:1.2em;margin:.4em 0 1em}
+li{margin:.25em 0}
+.phase{border-top:2px solid var(--accent);padding-top:6px;margin-top:28px}
+.phase h3{margin:.2em 0 .3em}
+.phase .meta{margin-bottom:8px}
+.foot{color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:860px){.grid,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}.row{grid-template-columns:7.5em minmax(0,1fr) 2.4em}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:5.5em}.stack td::before{content:attr(data-l);float:inline-start;width:5em;margin-inline-start:-5.5em;color:var(--muted);font-size:13px}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<p class="meta">NET10-Blazor-Starter 維護性與可觀測性評估 · 評估版本 0.10.49 · 2026/12/09 · 只讀分析，未修改程式</p>
+<h1>系統內看得很清楚，系統一停就沒人知道</h1>
+<p class="lead">在系統內部，從健康監控、巡檢報告、例外日誌到排程歷程都做得很完整；缺口集中在三處：<strong>網站本身停掉時沒有任何外部告警</strong>、<strong>金鑰與備份的保護比文件寫的弱</strong>、<strong>範本改善沒有搬到衍生專案的路徑</strong>。建議先花半天到一天做階段 0（設定與文件更正），再依序做外部看門狗、備份與資安、範本升級路徑。</p>
+
+<div class="grid">
+<section class="panel" aria-labelledby="score-h">
+<h3 id="score-h">七個面向的評分（5 分滿分）</h3>
+<div id="score"></div>
+</section>
+<section class="panel" aria-labelledby="tally-h">
+<h3 id="tally-h">20 個缺口，依嚴重度</h3>
+<div class="tally">
+<div class="t-hi"><strong id="c-hi">–</strong><span>高</span></div>
+<div class="t-mid"><strong id="c-mid">–</strong><span>中</span></div>
+<div class="t-low"><strong id="c-low">–</strong><span>低</span></div>
+</div>
+<h3>六個改善階段（粗估人天，含 AI 協助）</h3>
+<div class="phases" id="phases"></div>
+</section>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="章節">
+<a href="#premise">評估前提</a><a href="#strengths">已經做得好的</a><a href="#gaps">缺口與風險</a><a href="#keyring">重要發現：金鑰環</a><a href="#roadmap">改善路線</a><a href="#avoid">不建議做的事</a><a href="#decide">待你決定</a>
+</nav>
+
+<main>
+<section class="band" id="premise">
+<div class="wrap">
+<h2>評估前提：一人維護的範本，衍生 2～5 個正式部署</h2>
+<p>以下條件來自討論時的回答，建議的取捨都以此為準：</p>
+<div class="two">
+<ul>
+<li><strong>定位</strong>：範本，以 <code>New-StarterProject.ps1</code> 衍生專案；一年內約 2～5 個正式運作。</li>
+<li><strong>同步方式</strong>：範本改善以手動挑選的方式搬到衍生專案。</li>
+<li><strong>維運人力</strong>：只有你一人（含 AI 協助）。</li>
+</ul>
+<ul>
+<li><strong>告警對象</strong>：客戶管理員看日常，嚴重問題同時通知你。</li>
+<li><strong>部署環境</strong>：客戶內網（不一定能上網）與可上網主機都有；正式環境幾乎都有設定寄信。</li>
+<li><strong>外部相依</strong>：以系統內自足為主，不強制另外架設監控平台。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="strengths" style="background:var(--tint)">
+<div class="wrap">
+<h2>已經做得好的：系統內的可觀測性在同類範本中少見</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>面向</th><th>現況</th><th>佐證</th></tr></thead>
+<tbody>
+<tr><td>健康總覽</td><td><code>/system-health</code> 14 項計分與燈號，含資料庫、磁碟、SMTP、AI、排程、日誌管線</td><td><code>Web/Health/SystemHealthService.cs</code></td></tr>
+<tr><td>巡檢報告</td><td>日／週／月報，約 40 條規則判燈號（AI 只寫說明），附 PDF、寄給管理員；週報與月報含容量預測與備份還原驗證</td><td><code>SystemReports/SystemReportRules.cs</code>、<code>Backup/BackupVerifier.cs</code></td></tr>
+<tr><td>錯誤追蹤</td><td>例外依簽章歸併、啟動崩潰標記、前端錯誤先存瀏覽器再批次回報；8 碼追蹤碼貫穿請求、回應標頭與錯誤頁</td><td><code>Diagnostics/*</code>、<code>wwwroot/js/client-error-reporter.js</code></td></tr>
+<tr><td>排程作業</td><td>17 個作業有執行歷程、停機補跑、跨程序鎖；失敗時通知＋寄信給管理員</td><td><code>Scheduling/ScheduledJobRunner.cs</code></td></tr>
+<tr><td>稽核</td><td>雜湊鏈防竄改、每天驗證；換頁與搜尋記錄（出廠開啟）</td><td><code>AuditIntegrity/*</code></td></tr>
+<tr><td>日誌</td><td>執行中可調等級、可對單一使用者限時開前端診斷記錄；慢請求／慢查詢／慢 AI 門檻可在系統參數頁調</td><td><code>Diagnostics/LogLevelRuntimeState.cs</code>、<code>SlowDbCommandInterceptor.cs</code></td></tr>
+<tr><td>程式品質</td><td>36 個慣例測試守住架構規則；覆蓋率門檻行 92%／分支 81%（另有約 15 個資安檔案個別門檻）；警告視為錯誤；套件集中管理；約 15 個設定驗證器；TODO 幾乎為零</td><td><code>scripts/Invoke-QualityGate.ps1</code>、<code>Test-CoverageThreshold.ps1</code></td></tr>
+<tr><td>管理助理</td><td>系統管理助理可查健康、日誌、例外、排程、備份，並產生指定區間的巡檢報告</td><td><code>Ai/Agents/AdminAssistant/*</code></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="gaps">
+<div class="wrap">
+<h2>缺口與風險：監控都在網站裡面，範本沒有升級路徑</h2>
+<p>依五個主題分組，標示嚴重度。「高」表示一旦發生就會有資料或停機損失、而且目前沒有任何機制會發現。</p>
+<div id="gap-tables"></div>
+
+<div class="alert" id="keyring">
+<p><strong>重要發現：Data Protection 金鑰環實際上是明文存放</strong></p>
+<p>程式註解（<code>ServiceCollectionExtensions.cs:566</code>）與六份文件（部署檢查清單、日誌與設定檔說明、備份與還原操作手冊、系統備份 PRD、腳手架開發指引、一篇變更紀錄）都寫「Windows 上金鑰檔以 DPAPI 加密」。但程式只呼叫 <code>PersistKeysToFileSystem</code>、沒有呼叫任何 <code>ProtectKeysWith…</code>，框架此時<strong>不加密</strong>。實際檢查開發機的金鑰檔，檔內就寫著「the key below is in an unencrypted form」。</p>
+<p>影響：拿到金鑰目錄或備份 zip 的人，可以解開兩步驟驗證的密鑰與「記住這台裝置」Token。另一方面，文件擔心的「換主機或換集區身分會解不開」其實不會發生。處理方式見階段 0（更正文件）與階段 2（決定金鑰保護方式）。</p>
+</div>
+</div>
+</section>
+
+<section class="band" id="roadmap" style="background:var(--tint)">
+<div class="wrap">
+<h2>改善路線：先做不用改程式的，再補上網站之外的眼睛</h2>
+<p>每項標示解決哪個缺口、粗估成本（人天，含 AI 協助）、如何驗證、衍生專案是否需要搬。順序依「花費少、風險降得多」排列；每一項都會先跟你確認細節再實作。</p>
+<div id="phase-detail"></div>
+</div>
+</section>
+
+<section class="band" id="avoid">
+<div class="wrap">
+<h2>不建議做的事：每多一個工具，負擔就乘上專案數</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>項目</th><th>為什麼不做</th><th>替代做法</th></tr></thead>
+<tbody>
+<tr><td>OpenTelemetry＋Seq／Grafana／Prometheus</td><td>要在每個客戶環境多架一套服務並維護升級；內網常無法連外</td><td>階段 5 的系統內指標快照，預留 Meter 掛鉤供將來匯出</td></tr>
+<tr><td>JSON 結構化日誌＋集中收集</td><td>單機部署、<code>/logs</code> 已能依追蹤碼與帳號查詢；改格式會連動 <code>LogQueryService</code> 解析與守門測試</td><td>維持現行格式</td></tr>
+<tr><td>Teams／LINE／Slack webhook 通道</td><td>正式環境幾乎都能寄信；多一個通道就多一組金鑰與設定要管</td><td>看門狗直接用 SMTP 寄信，不經網站</td></tr>
+<tr><td>多節點 Redis 部署</td><td>下載票證、Agent 鎖、推播連線都在記憶體，設計上就是單機；2～5 個客戶都不需要</td><td>維持單一工作者程序</td></tr>
+<tr><td>為拆大檔另開重構工作</td><td>大檔目前都有測試保護，專門重構的風險大於收益</td><td>修改到時順手拆</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="decide" style="background:var(--tint)">
+<div class="wrap">
+<h2>待你決定</h2>
+<ul>
+<li>各階段的先後與時程；建議順序為 0 → 1 → 2 → 3 → 4 → 5，其中階段 0 與 1 可以在同一個版本完成。</li>
+<li>金鑰環的保護方式（階段 2）：本機 DPAPI（換主機要重新產生金鑰）、憑證加密（需要管理憑證），或維持明文但收緊目錄權限並加密備份。</li>
+<li>是否在你自己的電腦也跑一支看門狗，一次巡所有可上網的客戶站台（內網的仍要各自在客戶主機跑）。</li>
+<li>速查表 §6.33 重整（階段 4）要不要做：它是 CLAUDE.md 與多份文件引用的錨點，重整需保留原點號。</li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer class="band foot">
+<div class="wrap">
+<p>方法：以唯讀方式閱讀原始碼、設定、腳本與 <code>docs/</code>；另檢查一次開發機金鑰檔的標記（只看標籤，未讀取金鑰內容）。行號以評估當時的 0.10.49 為準。成本為粗估，實作前會再細化。</p>
+</div>
+</footer>
+
+<script>
+{
+const scores=[
+["系統內可觀測性",4.5,"健康頁、巡檢、例外、前端回報、追蹤碼都有"],
+["程式碼維護性",4,"慣例測試、覆蓋率門檻、設定驗證；少數大檔"],
+["資安與備份維運",2.5,"金鑰環明文、備份未加密、升級前不備份",1],
+["維護流程",2.5,"沒有 CI，靠本機自律跑品質關卡",1],
+["效能指標與趨勢",2,"只有門檻式警告，沒有請求量與延遲趨勢",1],
+["停機時的可見度",1.5,"網站停掉時所有告警一起停",1],
+["範本可移植性",1.5,"衍生專案不記錄來源版本，無從知道漏搬什麼",1]];
+document.getElementById("score").innerHTML=scores.map(s=>`<div class="row"><b>${s[0]}</b><div class="track"><div class="fill${s[3]?" w":""}" style="width:${s[1]/5*100}%"></div></div><span class="num">${s[1]}</span><span class="note">${s[2]}</span></div>`).join("");
+
+const L={hi:"高",mid:"中",low:"低"};
+const groups=[
+["A. 外部監控與停機告警",[
+["hi","監控者與被監控者是同一個程序：健康檢查、巡檢、告警信都在網站裡執行","—","IIS 集區崩潰、主機關機或網路中斷時，沒有任何人收到通知；可能要等使用者來電才知道"],
+["hi","例外告警信出廠關閉（收件人為空），部署檢查清單也未列為必填","<code>ExceptionAlertSettings.cs:20</code>","新的例外類型、Critical 錯誤、錯誤爆量都只寫進日誌，沒人看到"],
+["mid","<code>/health/ready</code> 只檢查資料庫能否連線","<code>Program.cs:467-474</code>","磁碟滿、日誌寫不進去、排程停擺時仍回報健康"],
+["mid","沒有監控 TLS 憑證到期","—","憑證過期後全站無法連線，且系統內監控也看不到"],
+["low","告警只有 Email 與站內通知兩個通道","<code>Web/Email/</code>","寄信故障時，「寄信故障」本身也通知不出去（巡檢只能在下一份報告裡提）"]]],
+["B. 資安與備份維運",[
+["hi","Data Protection 金鑰環以明文存放，文件與註解卻寫成 DPAPI 加密","<code>ServiceCollectionExtensions.cs:580-582</code>","見下方「重要發現」"],
+["hi","備份 zip 未加密，內含資料庫（帳號雜湊、稽核、業務資料）與金鑰目錄","<code>SystemBackupService.cs:157</code>","備份檔一旦外流，等同資料與金鑰一起外流"],
+["hi","啟動時自動執行 Migration，執行前不先備份","<code>DatabaseInitializer.cs</code>","升級失敗或資料轉換錯誤時，只能回到前一天 02:00 的備份"],
+["mid","異地備份只有文件建議、靠手動","<code>備份與還原操作手冊.md</code>","巡檢的 BKP-SAMEVOL 只能提醒；硬碟故障時備份與資料一起消失"],
+["low","運作中的資料庫不做完整性檢查；沒有 VACUUM 操作程序","<code>CAP-FREELIST</code> 規則","損毀要到週報驗證備份時才可能發現"]]],
+["C. 維護成本與流程",[
+["mid","沒有 CI，品質關卡靠本機執行；pre-push 掛鉤為選用","<code>Install-GitHooks.ps1</code>","趕時間跳過一次，就可能把壞掉的範本帶進衍生專案"],
+["mid","E2E（41 支）與 CRUD 產生器完整測試不在關卡內","<code>scripts/e2e/</code>、<code>Test-CrudGenerator.ps1</code>","產生器曾經壞掉約兩週才被發現（0.9.133～0.9.152）"],
+["mid","AntDesign 使用預覽版 <code>1.6.3-dotnet11.rc3</code>，另有 <code>BlazorMaterialIcons 0.0.1</code>；沒有更新提醒","<code>Directory.Packages.props</code>","正式版發佈或弱點修補時不會被提醒"],
+["mid","文件膨脹：353 份 md、約 5.4 萬行；速查表 1,935 行，§6.33 有 162 點且依時間排列","<code>docs/architecture/開發慣例與限制速查.md</code>","速查表已難以速查；每次異動要同步的文件越來越多"],
+["low","覆蓋率只比門檻高約 0.8%","<code>Test-CoverageThreshold.ps1</code>","小改動就可能卡關，誘使為了數字補測試"],
+["low","大檔：<code>MyUserService</code> 1,140 行、兩個管理助理工具類別各 1,000 行以上、<code>ServiceCollectionExtensions</code> 863 行","—","修改時需要讀的範圍大，AI 協助時也較耗上下文"]]],
+["D. 範本特有",[
+["hi","衍生專案版本重設為 1.0.0、Migration 重建，沒有記錄來源範本的版本或 commit","<code>New-StarterProject.ps1</code>","無從判斷哪些範本修正（例如資安修正）還沒搬到哪個客戶"],
+["mid","變更紀錄沒有「衍生專案是否需要搬運」的標記","<code>docs/changelog/</code>","每次都要重讀整篇才能判斷，2～5 個專案下漏搬會越來越多"]]],
+["E. 效能指標與趨勢",[
+["mid","只有門檻式警告（慢請求 3 秒、慢查詢 1 秒、慢 AI 60 秒），沒有請求量、錯誤率、延遲百分位數","<code>SlowOperationSettings</code>","「最近變慢了」無法用數字回答，也看不出趨勢"],
+["low","日誌是本機純文字檔，保留 30 天","<code>nlog.config</code>","跨客戶比較困難；單機情境下影響有限"]]]];
+let n={hi:0,mid:0,low:0};
+document.getElementById("gap-tables").innerHTML=groups.map(g=>{g[1].forEach(r=>n[r[0]]++);return `<h3>${g[0]}</h3><div class="scroll"><table class="stack"><thead><tr><th>嚴重度</th><th>問題</th><th>證據</th><th>影響</th></tr></thead><tbody>${g[1].map(r=>`<tr><td><span class="sev ${r[0]}">${L[r[0]]}</span></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("")}</tbody></table></div>`}).join("");
+for(const k in n)document.getElementById("c-"+k).textContent=n[k];
+
+const phases=[
+["0","設定與文件更正（不改程式）","0.5～1",1,"A、B、D",[
+["部署檢查清單把 <code>ExceptionAlertSettings:Recipients</code> 列為 🔴 必填（客戶管理員＋你的信箱）","A","0.1","清單審閱；部署後用健康頁「測試寄信」","必須搬"],
+["更正金鑰環的 1 處註解與 6 份文件（明文存放、換主機可用、外流風險）","B","0.3","全文搜尋 DPAPI 無錯誤說法","必須搬"],
+["備份與還原手冊補上跨機還原演練與 VACUUM 操作程序","B","0.3","實際在另一台機器跑一次還原","建議搬"],
+["定義變更紀錄的「搬運標記」（僅範本／建議搬／必須搬），寫進維護規範","D","0.1","下一篇變更紀錄起套用","—"]]],
+["1","外部看門狗","1.5～2",2,"A",[
+["<code>scripts/Watch-SiteHealth.ps1</code>＋Windows 工作排程器每 5 分鐘：探測 <code>/health/ready</code> 與 HTTPS 憑證到期日；失敗時直接用 SMTP 寄信給客戶管理員與你；狀態檔避免重複，恢復時寄恢復通知","A","1","停掉 IIS 集區後 5 分鐘內收到信；恢復後收到恢復信；憑證剩 N 天時收到提醒","必須搬"],
+["強化 <code>/health/ready</code>：加入日誌資料夾可寫、排程心跳、資料磁碟剩餘空間；匿名回應只顯示各項狀態","A","0.5","整合測試模擬各項失敗，回應不洩漏細節","必須搬"],
+["可上網的主機可加 Uptime Kuma 或外部探測服務（只寫文件說明，不內建）","A","0.1","—","選用"]]],
+["2","備份與資安","3～4",3.5,"B",[
+["Migration 前自動備份：有待執行的 Migration 時先做一次 <code>VACUUM INTO</code>","B","0.5","整合測試：有待執行 Migration 時產生備份，無則不產生","必須搬"],
+["決定金鑰環保護方式並實作（見「待你決定」）","B","0.5～1","重新啟動後金鑰可讀、還原演練可登入兩步驟驗證帳號","必須搬"],
+["備份加密（密碼離線保存、與金鑰分開）＋還原腳本支援解密","B","1","還原腳本可還原加密備份；錯誤密碼明確失敗","必須搬"],
+["<code>BackupSettings:OffsiteCopyPath</code>（UNC）：每次備份後複製並比對雜湊；巡檢 BKP-SAMEVOL 可解除","B","0.5","指向另一磁碟或共用資料夾，比對雜湊相同","建議搬"],
+["每次備份後輕量驗證；運作中的資料庫每週 <code>PRAGMA quick_check</code>；巡檢新增「例外告警收件人未設定」黃燈","A、B","0.5","規則單元測試＋巡檢報告實機產生","建議搬"]]],
+["3","範本升級路徑","1～2",1.5,"D",[
+["<code>New-StarterProject.ps1</code> 在衍生專案寫入來源記錄（範本版本＋commit），健康頁或「關於」頁顯示","D","0.5","衍生一個測試專案，確認記錄與顯示","—（衍生時自動產生）"],
+["「範本異動搬運清單」文件：依搬運標記列出每個版本該搬的項目","D","0.5","用一個現有衍生專案實際對照一次","—"],
+["選用：腳本列出某來源版本之後所有標記「必須搬」的變更","D","0.5","對已知的兩個版本輸出正確清單","—"]]],
+["4","維護流程","2～3",2.5,"C",[
+["pre-push 品質關卡掛鉤列為必裝；<code>Test-CrudGenerator.ps1</code> 納入完整關卡（<code>-Quick</code> 時略過）","C","0.5","完整關卡多一步且通過","—"],
+["速查表 §6.33 依主題分節，保留原點號當錨點；評估 AGENTS.md 由 CLAUDE.md 自動產生","C","1～2","所有「§6.33 第 N 點」引用仍找得到","—"],
+["每月檢查一次預覽版與過時套件（寫進維護規範；可由排程提醒）","C","0.2","—","—"],
+["大檔隨修改順手拆，優先 <code>ServiceCollectionExtensions</code>（依功能分檔）","C","隨修改","建置與測試通過、DI 註冊不變","—"]]],
+["5","系統內輕量效能指標","3～4",3.5,"E",[
+["記憶體內每分鐘彙總請求量、錯誤數、P50／P95 延遲，每小時寫入 SQLite（含保留天數）","E","2","壓測腳本比對數字；保留作業清除舊資料","建議搬"],
+["健康頁顯示 7 天趨勢圖；週報與月報加入對應章節","E","1～1.5","巡檢報告實機產生、PDF 正常","建議搬"],
+["預留 <code>System.Diagnostics.Metrics</code> Meter 掛鉤（不加任何匯出套件）","E","0.3","單元測試讀得到計量","—"]]]];
+const mx=4;
+document.getElementById("phases").innerHTML=phases.map(p=>`<div class="ph"><i>階段 ${p[0]}</i><div><div style="font-size:13.5px">${p[1]}</div><div class="track"><div class="fill" style="width:${p[3]/mx*100}%"></div></div></div><em>${p[2]} 天</em></div>`).join("");
+document.getElementById("phase-detail").innerHTML=phases.map(p=>`<div class="phase"><h3>階段 ${p[0]}：${p[1]}</h3><p class="meta">解決缺口 ${p[4]} · 粗估 ${p[2]} 人天</p><div class="scroll"><table class="stack"><thead><tr><th>項目</th><th>缺口</th><th>人天</th><th>驗證方式</th><th>衍生專案</th></tr></thead><tbody>${p[5].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td style="white-space:nowrap">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join("")}</tbody></table></div></div>`).join("");
+
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,q=c;while(q=q.previousElementSibling)i+=q.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
+for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,q=c;while(q=q.previousElementSibling)i+=q.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}
+}
+</script>
+</body>
+</html>
