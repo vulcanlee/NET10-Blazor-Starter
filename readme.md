@@ -79,7 +79,7 @@ MyProject.Web ──► MyProject.Business ──► MyProject.AccessDatas
 - PWA 與離線（0.10.11 起）：可安裝成桌面或手機主畫面的 App；Service Worker 只快取前端程式檔（不快取 API 與資料），斷線時畫面底部出現離線提示、離線重新整理不登出、恢復連線自動復原；部署新版時畫面底部提示「系統已更新到新版本」，按「立即更新」才換（需要 HTTPS；開發模式不出現）
 - Web API（含 Swagger UI、`ApiResult<T>` 信封、分頁搜尋）
 - 平行 API 路由：保留 `/api/...`，新增 `/api/v1/...` 作為新用戶端標準入口
-- Health checks：`/health/live`、`/health/ready`
+- Health checks：`/health/live`、`/health/ready`（資料庫、日誌、排程、磁碟四項，JSON 只回狀態）；主機上以 `scripts/Watch-SiteHealth.ps1` 當外部看門狗，網站停掉時直接用 SMTP 寄信（0.10.51）
 - 系統健康監控頁：`/system-health`，管理員可查看健康百分比、紅黃綠燈號與最近 24 小時 WARN 以上日誌（0.9.111 起）；0.9.59 起含「寄信服務」檢查與寄信測試，
   0.9.79 起含「日誌管線」自我監控、0.9.96 起含「排程作業」（共 14 項）；0.9.122 起可「發送測試通知」給全體管理員
 - 寄信服務：`IEmailSender`（同步）與 `IEmailQueue`（背景佇列）兩個入口，`EmailSettings` 切換不寄／寫 `.eml` 檔（開發）／MailKit SMTP；出貨預設不寄信（0.9.59）
@@ -187,7 +187,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 │   ├── operations/                 ← 維護、部署、設定檔、品質檢查（含 CI 參考設計）
 │   ├── prd/                        ← 產品需求文件（能力覆蓋矩陣 + 各能力 PRD）
 │   └── changelog/                  ← 變更紀錄
-├── scripts/                        ← Invoke-QualityGate.ps1 / Install-GitHooks.ps1 / New-StarterProject.ps1 / New-CrudModule.ps1（樣板在 crud-templates/）/ Test-CrudGenerator.ps1 / Restore-Backup.ps1 / Test-DocsEncoding.ps1 / Test-CoverageThreshold.ps1
+├── scripts/                        ← Invoke-QualityGate.ps1 / Install-GitHooks.ps1 / New-StarterProject.ps1 / New-CrudModule.ps1（樣板在 crud-templates/）/ Test-CrudGenerator.ps1 / Restore-Backup.ps1 / Watch-SiteHealth.ps1（外部看門狗，範例設定 watchdog.example.json）/ Test-DocsEncoding.ps1 / Test-CoverageThreshold.ps1
 └── src/MyProject/
     ├── MyProject.slnx              ← 方案檔（新版 .slnx 格式）
     ├── Directory.Build.props       ← 共用建置屬性（Nullable、TreatWarningsAsErrors）
@@ -393,6 +393,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 - [正式部署與安全檢查清單](docs/operations/正式部署與安全檢查清單.md) — 上線前 JWT、預設帳號、Swagger、例外揭露等必查項目；前端同站台與雙站台兩種部署方式（0.10.10 起）。
 - [日誌與設定檔說明](docs/operations/日誌與設定檔說明.md) — NLog 配置、各層級用法、`appsettings.json` 全表。
 - [備份與還原操作手冊](docs/operations/備份與還原操作手冊.md) — 系統備份的範圍與理由、下載、停站後以 `scripts/Restore-Backup.ps1` 還原。
+- [外部看門狗操作手冊](docs/operations/外部看門狗操作手冊.md) — 網站之外的監控：`scripts/Watch-SiteHealth.ps1` 探測 `/health/ready` 與憑證到期，直接寄停機／警告／恢復信。
 - [Gmail 寄信設定指南](docs/operations/Gmail寄信設定指南.md) — 用 Gmail 帳號寄信：應用程式密碼、`EmailSettings` 逐值設定與疑難排解。
 - [AI 模型計費更新指南](docs/operations/AI模型計費更新指南.md) — 依 OpenAI 官方頁面更新 `AiPricingSettings` 的逐步流程（調價、新模型、Deprecated）。
 - [CI-CD 與品質檢查](docs/operations/CI-CD與品質檢查.md) — 提交前本機品質關卡（8 步，`Invoke-QualityGate.ps1`）、文件編碼檢查、弱點掃描；並保留已移除之 GitHub Actions 流程作為衍生專案自建 CI 的參考設計。
