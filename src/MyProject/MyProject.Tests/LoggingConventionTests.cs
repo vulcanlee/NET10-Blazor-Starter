@@ -431,6 +431,7 @@ public sealed class LoggingConventionTests
             "DataDiskHealthCheck.cs",       // 純判斷：依剩餘空間回狀態；同上，不記日誌（0.10.51 起）
             "DirectoryProbe.cs",            // 純探測：目錄可否寫入，結果由呼叫端判斷與記錄（0.10.51 起）
             "ReadinessResponseWriter.cs",   // 純格式化：把健康檢查結果寫成 JSON（0.10.51 起）
+            "PreMigrationBackup.cs",        // 純檔案操作：升級前快照與輪替，由 DatabaseInitializer 記錄結果（0.10.52 起）
             "ScheduledJobDescriptor.cs",    // 排程作業的描述（record），無行為
             "ScheduleCalculator.cs",        // 純函式：cron 的下次時段與補跑時段
             "ScheduledJobTriggerQueue.cs",  // 「立即執行」請求的佇列與去重，無 I/O

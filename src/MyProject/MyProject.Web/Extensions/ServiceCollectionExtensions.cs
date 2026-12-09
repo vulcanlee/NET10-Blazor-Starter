@@ -192,6 +192,7 @@ public static class ServiceCollectionExtensions
         // 系統備份（0.9.99 起）：檔案清單與建立備份。建立備份只由排程作業 SystemBackup 呼叫（含「立即備份」）。
         services.AddSingleton<BackupStore>();
         services.AddSingleton<BackupVerifier>();
+        services.AddSingleton<OffsiteBackupCopier>();
         services.AddScoped<SystemBackupService>();
         services.AddScoped<ProjectService>();
         // 依保留天數永久刪除已軟刪除的資料（0.9.97 起，系統層級、不套團隊範圍；由排程作業呼叫）。
@@ -469,10 +470,12 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        // 異地複製路徑（0.10.52 起）要和 SystemSettings 的資料目錄比對，跨區段規則在 BackupSettingsValidator。
         services.AddOptions<BackupSettings>()
             .Bind(configuration.GetSection(BackupSettings.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<BackupSettings>, BackupSettingsValidator>();
 
         services.AddOptions<PasswordPolicySettings>()
             .Bind(configuration.GetSection(PasswordPolicySettings.SectionName))

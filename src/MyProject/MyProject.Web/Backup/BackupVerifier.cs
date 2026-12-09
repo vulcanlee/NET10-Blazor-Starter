@@ -149,6 +149,31 @@ public sealed class BackupVerifier
         }
     }
 
+    /// <summary>
+    /// 備份後的輕量驗證（0.10.52 起，<see cref="SystemBackupService"/> 在改成正式檔名之前呼叫）：
+    /// 壓縮檔打得開、有說明檔、每個檔案的 CRC 正確、各資料夾檔數與 <paramref name="manifest"/> 相同；不解出資料庫。
+    /// 通過回 null，否則回第一個沒通過的項目說明（只有固定用語與數字）。
+    /// </summary>
+    public static async Task<string?> CheckArchiveAsync(string path, BackupManifest manifest, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(path);
+            if (zip.GetEntry(BackupStore.ManifestEntryName) is null || zip.GetEntry(manifest.DatabaseEntry) is null)
+            {
+                return "壓縮檔裡缺少說明檔或資料庫。";
+            }
+
+            var checks = new List<BackupVerificationCheck>();
+            await CheckEntriesAsync(zip, manifest, checks, cancellationToken);
+            return checks.FirstOrDefault(x => !x.Passed)?.Detail;
+        }
+        catch (InvalidDataException)
+        {
+            return "壓縮檔損毀，無法開啟。";
+        }
+    }
+
     /// <summary>每個檔案解壓縮一遍、比對 CRC；各資料夾的檔案數要和 manifest 相同。壓縮資料壞掉時回 false。</summary>
     private static async Task<bool> CheckEntriesAsync(ZipArchive zip, BackupManifest manifest, List<BackupVerificationCheck> checks, CancellationToken cancellationToken)
     {

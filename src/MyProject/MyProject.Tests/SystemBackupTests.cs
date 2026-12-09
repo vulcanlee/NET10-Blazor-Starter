@@ -158,6 +158,26 @@ public sealed class SystemBackupTests : IDisposable
         AssertNoLeftovers();
     }
 
+    /// <summary>0.10.52：寫完的壓縮檔先重讀驗證，壞掉就不產生備份（不進清單、排程也不會因此輪掉舊的好備份）。</summary>
+    [Fact]
+    public async Task ArchiveCorruptedAfterWriting_ShouldNotBecomeABackup()
+    {
+        var service = NewService();
+        service.PackageWritten = partial =>
+        {
+            using var stream = new FileStream(partial, FileMode.Open, FileAccess.ReadWrite);
+            stream.Position = 200;
+            stream.Write(Enumerable.Repeat((byte)0x5A, 512).ToArray());
+        };
+
+        var result = await service.CreateAsync(JobRunTriggers.Manual, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Contains("重讀驗證沒有通過", result.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFiles(settings.ExternalFileSystem.BackupPath, "backup-*"));
+        AssertNoLeftovers();
+    }
+
     [Fact]
     public async Task NotEnoughDiskSpace_ShouldFailBeforeWritingAnything()
     {
@@ -265,6 +285,85 @@ public sealed class SystemBackupTests : IDisposable
         Assert.True(succeeded.Succeeded, succeeded.Message);
         Assert.Single(Directory.EnumerateFiles(backupRoot, "backup-*.zip"));
         Assert.Equal(new[] { AuditActions.Backup.Create, AuditActions.Backup.AutoPurge }, audit.Actions);
+    }
+
+    // ---------- 異地複製（0.10.52 起） ----------
+
+    [Fact]
+    public async Task Job_WithOffsiteCopy_ShouldCopyWithTheSameHash_AndRotateOnlyBackupFilesThere()
+    {
+        var offsite = Path.Combine(root, "Offsite");
+        Directory.CreateDirectory(offsite);
+        foreach (var day in new[] { "01", "02" })
+        {
+            File.WriteAllText(Path.Combine(offsite, $"backup-202610{day}-020000.zip"), "old");
+        }
+
+        File.WriteAllText(Path.Combine(offsite, "someone-else.zip"), "keep me");
+        var backup = new BackupSettings { KeepCount = 2, OffsiteCopyPath = offsite };
+        var audit = new RecordingAudit();
+
+        var result = await NewJob(NewService(backup), backup, audit).ExecuteAsync(Context(), CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("已複製到異地", result.Message, StringComparison.Ordinal);
+        var local = Assert.Single(Directory.EnumerateFiles(settings.ExternalFileSystem.BackupPath, "backup-*.zip"));
+        var copy = Path.Combine(offsite, Path.GetFileName(local));
+        Assert.Equal(await BackupStore.Sha256Async(local, CancellationToken.None), await BackupStore.Sha256Async(copy, CancellationToken.None));
+        Assert.Equal(
+            new[] { "backup-20261002-020000.zip", Path.GetFileName(local), "someone-else.zip" }.Order(),
+            Directory.EnumerateFiles(offsite).Select(Path.GetFileName).Order());
+        Assert.Empty(Directory.EnumerateFiles(offsite, "*" + BackupStore.PartialExtension));
+        Assert.Equal(OffsiteCopyStates.Copied, NewCopier(backup).Inspect(new BackupStore(Options.Create(settings), NullLogger<BackupStore>.Instance).List()[0]));
+    }
+
+    [Fact]
+    public async Task Job_WhenOffsiteCopyFails_ShouldFailButKeepTheLocalBackup()
+    {
+        // 異地位置是一個「檔案」：建立目錄一定失敗，模擬網路位置離線或沒有權限。
+        var offsite = Path.Combine(root, "offsite-is-a-file");
+        File.WriteAllText(offsite, "x");
+        var backup = new BackupSettings { KeepCount = 7, OffsiteCopyPath = offsite };
+        var audit = new RecordingAudit();
+
+        var result = await NewJob(NewService(backup), backup, audit).ExecuteAsync(Context(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("異地複製失敗", result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(root, result.Message, StringComparison.OrdinalIgnoreCase);
+        var local = Assert.Single(new BackupStore(Options.Create(settings), NullLogger<BackupStore>.Instance).List());
+        Assert.Equal(new[] { AuditActions.Backup.Create }, audit.Actions);
+        Assert.Equal(OffsiteCopyStates.Missing, NewCopier(backup).Inspect(local));
+        Assert.Equal(OffsiteCopyStates.Off, NewCopier(new BackupSettings()).Inspect(local));
+    }
+
+    [Theory]
+    [InlineData(@"D:\offsite\app", true)]
+    [InlineData(@"\\nas\backup\app", true)]
+    [InlineData("", true)]
+    [InlineData(@"offsite", false)]
+    [InlineData(@"D:\backup\app", false)]
+    [InlineData(@"D:\backup\app\copy", false)]
+    [InlineData(@"D:\backup", false)]
+    [InlineData(@"C:\data\app\Keys\offsite", false)]
+    public void OffsiteCopyPath_MustBeFullAndOutsideEveryDataPath(string path, bool valid)
+    {
+        var validator = new BackupSettingsValidator(Options.Create(WithName(ValidPaths())));
+
+        var result = validator.Validate(null, new BackupSettings { OffsiteCopyPath = path });
+
+        Assert.Equal(valid, result.Succeeded);
+        if (!valid)
+        {
+            Assert.All(result.Failures!, x => Assert.StartsWith("BackupSettings:OffsiteCopyPath", x, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void OffsiteCopyPath_InsideTheSiteDirectory_ShouldFailValidation()
+    {
+        var validator = new BackupSettingsValidator(Options.Create(WithName(ValidPaths())));
+        Assert.True(validator.Validate(null, new BackupSettings { OffsiteCopyPath = Path.Combine(AppContext.BaseDirectory, "offsite") }).Failed);
     }
 
     // ---------- 備份目錄的位置 ----------
@@ -462,8 +561,14 @@ public sealed class SystemBackupTests : IDisposable
             NullLogger<SystemBackupService>.Instance);
 
     private SystemBackupJob NewJob(SystemBackupService service, BackupSettings backup, RecordingAudit audit)
-        => new(service, new BackupStore(Options.Create(settings), NullLogger<BackupStore>.Instance), audit,
-            new StaticOptionsMonitor<BackupSettings>(backup), NullLogger<SystemBackupJob>.Instance);
+    {
+        var store = new BackupStore(Options.Create(settings), NullLogger<BackupStore>.Instance);
+        var monitor = new StaticOptionsMonitor<BackupSettings>(backup);
+        return new(service, store, NewCopier(backup), audit, monitor, NullLogger<SystemBackupJob>.Instance);
+    }
+
+    private OffsiteBackupCopier NewCopier(BackupSettings backup)
+        => new(new BackupStore(Options.Create(settings), NullLogger<BackupStore>.Instance), new StaticOptionsMonitor<BackupSettings>(backup), NullLogger<OffsiteBackupCopier>.Instance);
 
     private static ScheduledJobContext Context() => new(1, JobRunTriggers.Schedule, DateTime.UtcNow, null);
 
