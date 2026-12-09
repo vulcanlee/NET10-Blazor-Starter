@@ -426,6 +426,11 @@ public sealed class LoggingConventionTests
             "SystemHealthModels.cs",        // 健康監控的模型
             "SystemHealthScoreCalculator.cs", // 純算術：由各項狀態算分數與燈號
             "SystemStartupState.cs",        // 只持有啟動時間，無行為
+            "SchedulerHeartbeat.cs",        // 只持有排程心跳時間，無行為（0.10.51 起）
+            "SchedulerHeartbeatHealthCheck.cs", // 純判斷：依心跳時間回狀態；/health/ready 會被頻繁輪詢，不記日誌（0.10.51 起）
+            "DataDiskHealthCheck.cs",       // 純判斷：依剩餘空間回狀態；同上，不記日誌（0.10.51 起）
+            "DirectoryProbe.cs",            // 純探測：目錄可否寫入，結果由呼叫端判斷與記錄（0.10.51 起）
+            "ReadinessResponseWriter.cs",   // 純格式化：把健康檢查結果寫成 JSON（0.10.51 起）
             "ScheduledJobDescriptor.cs",    // 排程作業的描述（record），無行為
             "ScheduleCalculator.cs",        // 純函式：cron 的下次時段與補跑時段
             "ScheduledJobTriggerQueue.cs",  // 「立即執行」請求的佇列與去重，無 I/O

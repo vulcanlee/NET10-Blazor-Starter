@@ -853,12 +853,24 @@ public static class ServiceCollectionExtensions
         return ip is null ? "anonymous" : $"ip:{ip}";
     }
 
+    /// <summary>
+    /// <c>/health/ready</c> 的檢查：database、logs 不通過回 503（Unhealthy）；
+    /// scheduler、disk 不通過回 200＋Degraded（網站仍可服務）。外部看門狗 <c>scripts/Watch-SiteHealth.ps1</c> 依此分成停機與警告。
+    /// </summary>
     public static IServiceCollection AddConfiguredHealthChecks(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<SchedulerHeartbeat>();
+        // 單例才能讓 30 秒快取跨請求生效（AddCheck<T> 會優先取容器裡註冊的實例）。
+        services.AddSingleton<LogDirectoryHealthCheck>();
+
         services
             .AddHealthChecks()
             .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), tags: ["live"])
-            .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+            .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
+            .AddCheck<LogDirectoryHealthCheck>("logs", tags: ["ready"])
+            .AddCheck<SchedulerHeartbeatHealthCheck>("scheduler", tags: ["ready"])
+            .AddCheck<DataDiskHealthCheck>("disk", tags: ["ready"]);
 
         return services;
     }

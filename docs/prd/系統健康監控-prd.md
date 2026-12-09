@@ -1,10 +1,10 @@
 ﻿# 系統健康監控 PRD
 
-- 文件版本：1.18
+- 文件版本：1.19
 - 文件狀態：已實作
-- 現行系統版本：0.10.43
+- 現行系統版本：0.10.51
 - 首次實作版本：既有腳手架核心功能
-- 最後核對日期：2026/11/26
+- 最後核對日期：2026/12/09
 
 ## 一、目標與範圍
 
@@ -66,7 +66,7 @@
 5. 日誌區：報告取得後，頁面另呼叫 `ILogQueryService.QueryAsync`（`StartTime = now − 24h`、`MinimumLevel = Warn`、`Take = LogQueryRequest.MaxTake`），結果反轉為新到舊。與報告分開，讀取失敗只影響本區。「日誌」檢查項目仍以 `IHealthLogReader.ReadLatestLines(100)` 判斷目錄可寫與今日檔狀態。
 5.1 寄信測試：`EmailTestService.SendAsync` 驗證收件者格式後以 `IEmailSender` 同步寄出（不走背景佇列），並寫稽核 `Email.Test`（detail 只有 provider 與成敗／例外型別，**不含收件者**）。
 5.2 站內通知測試：`NotificationTestService.SendAsync` 經 `INotificationSender` 發給 `NotificationTarget.AllAdmins()`（分類 `NotificationCategories.Test`），寫稽核 `Notification.Test`（detail 收件人數）；沒有管理員或發送失敗回失敗訊息。
-6. 探針：`/health/live` 對應 tag `live`（`self` 檢查恆 Healthy）；`/health/ready` 對應 tag `ready`（`DatabaseHealthCheck` 檢查資料庫連線）。
+6. 探針：`/health/live` 對應 tag `live`（`self` 檢查恆 Healthy）；`/health/ready` 對應 tag `ready`，0.10.51 起四項：`database`、`logs`（日誌資料夾可寫，快取 30 秒）不通過回 503；`scheduler`（排程迴圈 5 分鐘內有心跳，單一作業執行 6 小時內不算停擺）、`disk`（資料庫所在磁碟 ≥ 1 GB）不通過回 200＋Degraded。匿名回應是 JSON，只有整體與各項狀態，不含描述、路徑與例外。外部看門狗 `scripts/Watch-SiteHealth.ps1` 依此分停機與警告（[外部看門狗操作手冊](../operations/外部看門狗操作手冊.md)）。
 
 ## 五、權限與安全
 
@@ -95,6 +95,7 @@
 - `MyProject.Tests/LoggingPipelineHealthTests.cs`：`Evaluate_AllClear_ShouldBeHealthy`、`Evaluate_ClientErrorDropsOnly_ShouldStayHealthy`、`Evaluate_AnyPipelineProblem_ShouldDegrade`、`Evaluate_QueueFullOrDiskAlmostFull_ShouldBeUnhealthy`（日誌管線燈號）。
 - `MyProject.Tests/AiHealthProbeTests.cs`：未設定不呼叫、成功記 Token 用量與 AI 對話紀錄、失敗不拋例外且不外洩上游內容。
 - `MyProject.Tests/ApiIntegrationTests.cs`：`/health/ready`、`/health/live` 探針回應。
+- `MyProject.Tests/HealthReadinessTests.cs`（0.10.51 起）：`/health/ready` 的 JSON 只有四項狀態、不含路徑；日誌目錄不存在回 Unhealthy 且快取 30 秒；排程心跳的暖機、逾時與長作業；磁碟 1 GB 門檻。
 - `MyProject.Tests/EmailHealthProbeTests.cs`：SMTP 連不上時回報失敗、不拋例外、在上限內結束。
 - `MyProject.Tests/EmailTestServiceTests.cs`：None 拒絕、收件者無效拒絕、成功稽核不含收件者、失敗回型別名並稽核。
 - `MyProject.Tests/OpsDashboardApiTests.cs`（0.10.6 起）：報告含每個檢查項目與寄信設定、警告日誌以伺服器時間描述最近 24 小時且不帶時差、寄信測試寫進 Pickup 並稽核一筆（地址不合法不寫稽核、過長 400）、通知測試發給每位管理員並稽核一筆、非管理員每個端點 403。
