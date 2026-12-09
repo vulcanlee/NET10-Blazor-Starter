@@ -563,8 +563,10 @@ public static class ServiceCollectionExtensions
     /// <para>⚠️ <c>SetApplicationName</c> 同樣不可省略：不設定時判別子取自 content root
     /// 路徑，**換一個部署目錄就等於換一組金鑰用途**，既有 Cookie 一樣失效。</para>
     ///
-    /// <para>⚠️ Windows 上金鑰檔預設以 DPAPI 加密，因此 **IIS 應用程式集區的識別身分
-    /// 換掉之後，金鑰檔一樣會解不開**。部署注意事項見正式部署與安全檢查清單。</para>
+    /// <para>⚠️ 這裡沒有呼叫任何 <c>ProtectKeysWith…</c>，因此**金鑰檔是明文**（Windows 也一樣，
+    /// 框架只在預設位置才自動套用 DPAPI）：換主機或換應用程式集區身分仍讀得到，但拿到金鑰目錄
+    /// 或備份 zip 的人也能解開兩步驟驗證密鑰與「記住這台裝置」Token。金鑰目錄與備份目錄都要
+    /// 收緊權限，部署注意事項見正式部署與安全檢查清單。</para>
     /// </summary>
     public static IServiceCollection AddConfiguredDataProtection(
         this IServiceCollection services, SystemSettings systemSettings)
