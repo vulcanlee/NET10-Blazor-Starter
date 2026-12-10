@@ -1,10 +1,10 @@
 ﻿# MAF AI 呼叫架構
 
-- 文件版本：1.18
+- 文件版本：1.19
 - 文件狀態：第一～三階段已實作（第四階段多 Agent 工作流程 0.10.22 起已移除）
-- 現行系統版本：0.10.43
+- 現行系統版本：0.10.58
 - 首次實作版本：0.9.140
-- 最後核對日期：2026/11/26
+- 最後核對日期：2026/12/10
 
 > 系統內**所有** LLM 呼叫都經由 Microsoft Agent Framework（MAF）建立的 agent 送出（0.9.140 起）。
 > 本文件說明管線怎麼組、記帳點在哪裡、為什麼這樣決定、Agent 骨架怎麼用（§6）、模型怎麼選（含快速模型，§6.5）、對話怎麼保存與接續（§6.7）、系統管理助理的每輪規劃（§6.9），以及各階段的範圍（多 Agent 工作流程已移除，見 §6.8）。
@@ -222,7 +222,7 @@ Agent 的對話（現行是系統管理助理）會自動保存，左側「我�
 - **過期**：`AiAgentConversationSettings:RetentionDays`（預設 90，1～3650，沒有不清除；系統參數「資料保留」），排程作業「Agent 對話清理」（`AiAgentConversationRetention`，每天 03:00）刪除 `UpdatedAt` 早於「今天 0 點減 N 天」的對話（全體使用者，先刪列再刪檔），稽核 `AiAgentConversation.AutoPurge`；資料保留頁「Agent 對話」列可立即清理或自訂清除（`AiAgentConversation.Purge`）。⚠️ 月份目錄是建立時間、過期看最後一次對話，所以只逐檔刪、最後收掉空的月份目錄，不整個刪舊月份。
 - **接續**：`IAiAgentRunner.ResumeAsync(定義, ConversationId)` 讀回本人的對話 → 重新建立 agent（模型與提示詞用**目前**的設定）→ `DeserializeSessionAsync` → 還原畫面紀錄與待核准。沿用同一個 `ConversationId`，AI 對話紀錄裡前後串成同一段。找不到、不是本人的、不是這個 Agent 的、內容檔不見、`SchemaVersion` 不認得或 session 讀不回來，一律回 null，畫面提示「這段對話無法接續…可以刪除它後開新對話」。
 - **停在核准的對話**：接續時重新跳核准窗。權限**不在還原時檢查**，使用者核准後工具外殼（§6.2）在真正執行前以**現在**的權限再檢查一次。存下來的待核准工具若已不在這個 Agent 上，改成自動拒絕，隨下一則訊息一起送回給模型。
-- **備份**：內容檔預設不備份（`BackupSettings:IncludeAiAgentConversations`，系統參數「備份 Agent 對話」）；不備份時還原後清單仍在、點開提示無法接續。
+- **備份**：0.10.58 起內容檔一律跟著系統備份（備份打包資料根目錄 `ExternalFileSystem:DataRootPath` 底下全部，設在根目錄外的 Agent 對話目錄另外打包）；0.9.143～0.10.57 預設不備份（`BackupSettings:IncludeAiAgentConversations`，系統參數「備份 Agent 對話」，0.10.58 移除），用那時的備份還原後清單仍在、點開提示無法接續。
 - **Web API（0.10.7 起，WASM 遷移 M8）**：系統管理助理（0.10.21 以前還有 Agent 測試台）改在 WASM，`AgentConversationEndpoint` 讓**每個請求接續一次**——送訊息與回覆核准都是「讀存檔 → `ResumeAsync` → 執行 → 存檔」，伺服器不把 `AiAgentChat` 留在記憶體，所以每個請求用當下系統參數的模型。更新以 NDJSON 逐行送出（`AgentStreamFrameDto`：start、entry、delta、tool、label、approvals、result，閒置 15 秒 ping）；中斷連線就取消這次執行，已收到的照樣存檔。
   - 同一段對話一把鎖（`AiAgentConversationLocks`，行程內）：兩個分頁同時操作時後到的排隊，接續時才讀得到前一個存下的內容（Server 版沒有鎖，可能互相覆蓋、同一筆待核准被核准兩次）。
   - 核准以 `AiAgentConversationService.TryClaimPendingApprovalAsync`（以 `HasPendingApproval` 為條件的更新）搶占，跨行程也只執行一次；核准編號必須在目前待核准裡，所以同一個核准送兩次只執行一次。

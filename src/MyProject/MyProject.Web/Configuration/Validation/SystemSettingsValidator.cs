@@ -30,8 +30,10 @@ public sealed class SystemSettingsValidator : IValidateOptions<SystemSettings>
         RequirePath(errors, nameof(paths.DataProtectionKeyPath), paths.DataProtectionKeyPath);
         RequirePath(errors, nameof(paths.BackupPath), paths.BackupPath);
         RequirePath(errors, nameof(paths.AuditKeyPath), paths.AuditKeyPath);
+        RequirePath(errors, nameof(paths.DataRootPath), paths.DataRootPath);
         RequireBackupPathIsolated(errors, paths);
         RequireAuditKeyPathIsolated(errors, paths);
+        RequireDataRootPathUsable(errors, paths);
 
         errors.RequireText(
             "SystemSettings:SystemInformation:SystemName",
@@ -121,6 +123,44 @@ public sealed class SystemSettingsValidator : IValidateOptions<SystemSettings>
         }
 
         if (IsSameOrInside(auditKey, Normalize(AppContext.BaseDirectory)))
+        {
+            errors.Add(key, "不可放在網站目錄底下（重新部署會覆蓋或刪除，也可能被當成網站內容提供）。");
+        }
+    }
+
+    /// <summary>
+    /// 資料根目錄（0.10.58 起）：系統備份會把它底下全部打包，所以其他資料目錄在它底下是正常的（不算重疊）；
+    /// 但它不可是磁碟根目錄（會把整顆磁碟打包）、不可在 BackupPath 或 AuditKeyPath 底下（或相同），也不可在網站目錄底下。
+    /// BackupPath、AuditKeyPath 在它底下沒關係，備份時會排除。
+    /// </summary>
+    private static void RequireDataRootPathUsable(OptionsErrors errors, ExternalFileSystem paths)
+    {
+        const string key = "SystemSettings:ExternalFileSystem:DataRootPath";
+        if (!Path.IsPathFullyQualified(paths.DataRootPath))
+        {
+            return;
+        }
+
+        var dataRoot = Normalize(paths.DataRootPath);
+        if (string.Equals(dataRoot, Path.TrimEndingDirectorySeparator(Path.GetPathRoot(dataRoot) ?? string.Empty), PathComparison.Current))
+        {
+            errors.Add(key, "不可是磁碟根目錄（備份會把整顆磁碟打包）。請指定一個專用的資料夾，例如 C:\\Data\\MyProject。");
+        }
+
+        var excluded = new (string Name, string Value)[]
+        {
+            (nameof(paths.BackupPath), paths.BackupPath),
+            (nameof(paths.AuditKeyPath), paths.AuditKeyPath),
+        };
+        foreach (var (name, value) in excluded.Where(x => Path.IsPathFullyQualified(x.Value)))
+        {
+            if (IsSameOrInside(dataRoot, Normalize(value)))
+            {
+                errors.Add(key, $"不可與 {name} 相同或位於其下（那個資料夾不進備份）。");
+            }
+        }
+
+        if (IsSameOrInside(dataRoot, Normalize(AppContext.BaseDirectory)))
         {
             errors.Add(key, "不可放在網站目錄底下（重新部署會覆蓋或刪除，也可能被當成網站內容提供）。");
         }

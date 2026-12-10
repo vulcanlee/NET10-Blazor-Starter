@@ -1198,6 +1198,8 @@ public class ApiTestApplicationFactory : WebApplicationFactory<Program>
             ["SystemSettings:ExternalFileSystem:BackupPath"] = Path.Combine(rootPath, "Backup"),
             // 同理：第一次寫稽核就會產生防竄改金鑰檔，每日檢查也會寫檢查點（0.9.175 起）。
             ["SystemSettings:ExternalFileSystem:AuditKeyPath"] = Path.Combine(rootPath, "AuditKey"),
+            // 同理：系統備份會把資料根目錄底下全部打包（0.10.58 起）。漏掉這一行，備份測試會打包開發者真正的資料夾。
+            ["SystemSettings:ExternalFileSystem:DataRootPath"] = rootPath,
             // 明寫 None：開發者本機若用 User Secrets／環境變數開了 Smtp，整合測試也不可以真的寄信。
             // Pickup 資料夾同樣指到 rootPath，切換 provider 的子類才不會寫進真正的信件資料夾。
             ["EmailSettings:Provider"] = "None",

@@ -1,8 +1,8 @@
 ﻿# 系統管理助理 PRD
 
-- 文件版本：1.9
+- 文件版本：1.10
 - 文件狀態：已實作（里程碑 1～4；第二版定時巡檢 0.10.39 起由[系統巡檢報告](系統巡檢報告-prd.md)取代；0.10.42 起對話中的巡檢改用系統巡檢報告的規則引擎）
-- 現行系統版本：0.10.57
+- 現行系統版本：0.10.58
 - 首次實作版本：0.9.155
 - 最後核對日期：2026/12/10
 
@@ -154,7 +154,7 @@
 
 - 巡檢**不經過** `AiAgentRunner`（它會存對話、權限檢查依賴登入的使用者、每輪多一次分派呼叫），改用 `AdminPatrolRunner` 直接以 `IAiAgentFactory` 執行；提示詞由 `AdminAssistantTurnPlanner.PatrolTurnAsync` 組出（跳過分派，仍讀「AI 提示詞」頁的作用中版本）。
 - 窄門 `ScheduledPatrolToolGuard` 不註冊進 DI、不改動共用的 `AiToolPermissionGuard`；放行條件是「不會異動資料」且「名稱在 `AdminAssistantAgent.PatrolToolNames`」（巡檢指示列的 9 個；獨立審查後收窄，不給讀 AI 對話內文這類用不到的唯讀工具）。`AdminPatrolRunner` 在有登入使用者的 scope 被呼叫時直接丟例外，避免頁面誤用而越權。
-- 報告內文是模型回應，只存內容檔（`{AiAgentConversationPath}\AdminPatrol\{yyyyMM}\{報告編號}.md`），資料表 `AdminPatrolReport` 只存狀態與固定的段落名稱（速查表 §6.7）。沿用 Agent 對話目錄，所以備份跟著 `IncludeAiAgentConversations`。
+- 報告內文是模型回應，只存內容檔（`{AiAgentConversationPath}\AdminPatrol\{yyyyMM}\{報告編號}.md`），資料表 `AdminPatrolReport` 只存狀態與固定的段落名稱（速查表 §6.7）。沿用 Agent 對話目錄，所以備份跟著 Agent 對話（0.10.58 起一律備份；之前跟著 `IncludeAiAgentConversations`）。
 - 通知內文含模型產生的摘錄、而且 Email 會寄出系統外，這是 §6.7「模型內文只進 AI 對話紀錄」的**明文例外**：只寄純文字、移除網址、每段最多 3 點、全文 1000 字內。
 - AI 未設定時作業回成功並略過（沒有設定 AI 的衍生專案不會每天收到失敗信）；AI 呼叫失敗、或需要注意卻通知發送失敗時回失敗，由排程框架發排程失敗通知。
 - 判讀：只用 `##` 切段；狀態字要在「狀態：」後面最前面；五個固定段落（健康狀態、例外與錯誤、排程與備份、資源用量、帳號與安全）沒寫狀態或整段缺漏都至少「注意」；不認得的段落寫了狀態才列入。

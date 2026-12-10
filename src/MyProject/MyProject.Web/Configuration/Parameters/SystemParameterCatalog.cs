@@ -227,12 +227,6 @@ public static class SystemParameterCatalog
         Define<BackupSettings, int>(BackupSettings.SectionName, x => x.KeepCount, GroupBackup,
             "備份保留份數", "保留最新幾份系統備份，較舊的在下一次備份成功後刪除（備份失敗時不刪）。",
             "下一次備份成功時（預設每天 02:00）", unit: "份", zeroMeaning: "不自動刪除舊備份", isRetention: true),
-        Define<BackupSettings, bool>(BackupSettings.SectionName, x => x.IncludeAiCallLogs, GroupBackup,
-            "備份 AI 對話內容", "是否一併備份 AI 對話紀錄的內容檔。內容含日誌與例外堆疊、檔案較大，預設不備份。",
-            "下一次備份起"),
-        Define<BackupSettings, bool>(BackupSettings.SectionName, x => x.IncludeAiAgentConversations, GroupBackup,
-            "備份 Agent 對話", "是否一併備份 Agent 對話的內容檔。不備份時，還原後對話清單仍在但點開會提示內容已不存在；預設不備份。",
-            "下一次備份起"),
 
         Define<SystemReportSettings, string>(SystemReportSettings.SectionName, x => x.DailyTime, GroupSystemReport,
             "日報產生時間", "每天幾點產生系統巡檢日報（24 小時制 HH:mm），報告涵蓋前一天 00:00～24:00。要不要產生在「排程作業」頁的「系統巡檢日報」開關。有紅燈或橙燈才通知管理員並寄信。",

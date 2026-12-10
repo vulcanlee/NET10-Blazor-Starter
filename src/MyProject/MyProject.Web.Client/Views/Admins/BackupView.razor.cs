@@ -249,13 +249,20 @@ namespace MyProject.Web.Client.Views.Admins
 
         private static string ContentText(BackupManifestDto manifest)
         {
-            var folders = string.Join("、", manifest.Folders.Select(x => $"{FolderLabel(x.SettingKey)} {x.FileCount}"));
-            var missing = manifest.MissingFileCount > 0 ? $"；{manifest.MissingFileCount} 個檔案打包時已被刪除" : string.Empty;
+            // 0.10.58 起（格式 2）有「資料根目錄」，其他資料夾都是設在根目錄外、另外打包的。
+            var hasRoot = manifest.Folders.Any(x => x.SettingKey == nameof(ExternalFileSystem.DataRootPath));
+            var folders = string.Join("、", manifest.Folders.Select(x =>
+                $"{(hasRoot && x.SettingKey != nameof(ExternalFileSystem.DataRootPath) ? "根目錄外的" : string.Empty)}{FolderLabel(x.SettingKey)} {x.FileCount}"));
+            var missing = manifest.MissingFileCount > 0 ? $"；{manifest.MissingFileCount} 個檔案或資料夾沒有打包到（打包時被刪除、被占用或沒有權限）" : string.Empty;
             return $"資料庫＋{folders}{missing}";
         }
 
         private static string FolderLabel(string settingKey) => settingKey switch
         {
+            nameof(ExternalFileSystem.DataRootPath) => "資料根目錄",
+            nameof(ExternalFileSystem.DatabasePath) => "資料庫目錄的其他檔案",
+            nameof(ExternalFileSystem.DownloadPath) => "下載暫存",
+            nameof(ExternalFileSystem.UploadPath) => "上傳暫存",
             nameof(ExternalFileSystem.ProjectFilePath) => "附件",
             nameof(ExternalFileSystem.ExceptionPath) => "例外堆疊",
             nameof(ExternalFileSystem.TokenUsagePath) => "Token 原始檔",

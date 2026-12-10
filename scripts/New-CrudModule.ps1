@@ -552,6 +552,7 @@ if (-not $SkipMigration) {
             SystemSettings__ExternalFileSystem__DataProtectionKeyPath = (Join-Path $isolated 'Keys')
             SystemSettings__ExternalFileSystem__BackupPath      = (Join-Path $isolated 'Backup')
             SystemSettings__ExternalFileSystem__AuditKeyPath    = (Join-Path $isolated 'AuditKey')
+            SystemSettings__ExternalFileSystem__DataRootPath    = $isolated
         }
         $saved = @{}
         foreach ($key in $environment.Keys) {

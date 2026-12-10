@@ -8,7 +8,8 @@ namespace MyProject.Web.Backup;
 /// </summary>
 public sealed class BackupManifest
 {
-    public const int CurrentFormatVersion = 1;
+    /// <summary>1：逐一挑選的資料夾放 <c>files/*</c>（0.9.99～0.10.57）；2：資料根目錄放 <c>root/</c>、根目錄外的資料目錄放 <c>external/{設定鍵}</c>（0.10.58 起）。</summary>
+    public const int CurrentFormatVersion = 2;
 
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -29,7 +30,10 @@ public sealed class BackupManifest
 
     public string DatabaseSha256 { get; set; } = string.Empty;
 
-    /// <summary>備份了哪些資料夾：zip 裡的資料夾 → <c>ExternalFileSystem</c> 的設定鍵名（不記機器上的實際路徑）。</summary>
+    /// <summary>
+    /// 備份了哪些資料夾：zip 裡的資料夾 → <c>ExternalFileSystem</c> 的設定鍵名（不記機器上的實際路徑）。
+    /// 格式 2 的 <c>root</c> 對應 <c>DataRootPath</c>（不含 BackupPath、AuditKeyPath 與資料庫原檔）。
+    /// </summary>
     public List<BackupManifestFolder> Folders { get; set; } = [];
 
     /// <summary>打包途中消失的檔案（例如同時被清理作業刪掉），最多記 50 筆。</summary>

@@ -107,7 +107,7 @@ MyProject.Web ──► MyProject.Business ──► MyProject.AccessDatas
 - Token 用量與費用：每次 LLM 呼叫記錄 token 與花費（USD／TWD），可依使用者／作業／模型／型別彙總，支援 CSV 與 PDF 匯出（0.9.14、0.9.17）
 - AI 對話紀錄：保存每次 AI 呼叫實際送出的 Prompt 與取得的 Response（管理員專屬、預設保留 90 天自動過期），五種檢視、JSON／PDF 匯出，並與 Token 用量以呼叫識別碼互相連結（0.9.72）
 - 排程作業：`/scheduled-jobs`，以 cron 排程的背景工作框架（0.9.96 起；現內建 17 個作業：10 個清理作業（含登入 Token 清理，0.10.0）、系統備份、稽核紀錄完整性檢查（0.9.175）、系統巡檢日報與容量快照（0.10.39；取代 0.9.161 的系統管理助理巡檢）、系統巡檢週報與月報（0.10.41）、密碼到期提醒），可看下次執行與上次結果、立即執行、停用；啟動時補跑錯過的時段，IIS 重疊回收也只跑一次（0.9.96）；已刪除的專案、分類、團隊、使用者、角色預設 90 天後自動永久刪除（0.9.97）
-- 系統備份：`/backups`，每天 02:00 自動備份資料庫（一致快照）、附件、例外堆疊檔、Token 原始檔、稽核內容檔與金鑰環成 zip，保留 7 份（AI 對話紀錄與 Agent 對話可在系統參數選擇是否納入）；管理員可立即備份與下載；停站後以 `scripts/Restore-Backup.ps1` 還原（0.9.99）
+- 系統備份：`/backups`，每天 02:00 自動備份資料庫（一致快照）與資料根目錄 `DataRootPath` 底下全部的檔案（附件、例外堆疊檔、Token 原始檔、稽核內容檔、金鑰環、AI 對話紀錄與 Agent 對話內容檔等，0.10.58 起；稽核防竄改金鑰刻意不進備份）成 zip，保留 7 份；管理員可立即備份與下載；停站後以 `scripts/Restore-Backup.ps1` 還原（0.9.99）
 - 站內通知與公告：右上角鈴鐺保存通知並即時更新，排程作業失敗會通知管理員與觸發者（同時寄信）；程式以 `INotificationSender` 發通知；管理員在 `/announcements` 對全體或角色／團隊發公告，每頁上方顯示、各自關閉（0.9.100）；
   0.9.125 起鈴鐺每則可刪除、可「清除已讀」，已讀的通知預設 7 天後自動清除（`NotificationSettings:ReadRetentionDays`）
 - 密碼原則與登入鎖定：密碼長度、字元種類、不可重複最近幾組、有效天數與鎖定次數／分鐘都在系統參數調整；「下次登入須變更密碼」旗標；管理員可解鎖、鎖定時通知管理員；登入失敗訊息不透露帳號是否存在（0.9.101）
@@ -264,6 +264,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 | `SystemSettings.SystemInformation.SystemName` | 顯示用系統名稱。 |
 | `SystemSettings.SystemInformation.SystemDescription` | 顯示用系統描述。 |
 | **`SystemSettings.SystemInformation.SystemVersion`** | **唯一版本來源**，有建置內容的異動必須遞增（見第 8 節）。 |
+| `SystemSettings.ExternalFileSystem.DataRootPath` | 資料根目錄（0.10.58 起，預設 `C:\Data\MyProject`）：系統備份打包它底下全部的目錄與檔案（不含 `BackupPath`、`AuditKeyPath`，資料庫改放快照）；不可是磁碟根目錄。 |
 | `SystemSettings.ExternalFileSystem.DatabasePath` | SQLite 資料庫檔放置目錄。 |
 | `SystemSettings.ExternalFileSystem.DownloadPath` | 下載用的實體目錄（0.10.8 起不再掛成 `/UploadFiles` 靜態路徑；下載一律走一次性票證）。 |
 | `SystemSettings.ExternalFileSystem.UploadPath` | 通用上傳暫存目錄。 |
@@ -288,7 +289,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 | `LogRetentionSettings` | 自動保存期限（0.9.78 起）：`ExceptionLogDays`（系統例外紀錄，預設 90）、`AuditLogDays`（稽核紀錄，預設 365）、`TokenUsageLogDays`（Token 用量，預設 365，0.9.96 起），範圍 0～36500，`0`＝不自動清理；0.9.174 起另有 `AuditBrowsingLogDays`（瀏覽類稽核，預設 90）；0.9.96 起由排程作業清理（預設每日 03:00）。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |
 | `AuditLogSettings` | 稽核記錄範圍（0.9.174 起）：`RecordFieldChanges`（記錄修改前後差異）、`RecordBrowsing`（記錄換頁、搜尋、查看等瀏覽類事件），出廠 `RecordFieldChanges=false`、`RecordBrowsing=true`（0.10.49 起）；登入、權限拒絕、新增、修改、刪除永遠照記；通常在系統參數頁「資料保留」切換。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |
 | `SoftDeleteSettings` | 已刪除資料（0.9.97 起）：`PurgeAfterDays`（預設 90，`0`＝不自動永久刪除），專案、分類、團隊、使用者、角色刪除超過天數後永久刪除。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |
-| `BackupSettings` | 系統備份（0.9.99 起）：`KeepCount`（保留份數，預設 7）、`IncludeAiCallLogs`、`IncludeAiAgentConversations`（是否納入 AI 對話紀錄與 Agent 對話，預設 `false`）。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |
+| `BackupSettings` | 系統備份（0.9.99 起）：`KeepCount`（保留份數，預設 7）。0.10.58 起備份範圍是 `SystemSettings:ExternalFileSystem:DataRootPath`（資料根目錄）底下全部（含 AI 對話紀錄與 Agent 對話內容檔，不含 `BackupPath`、`AuditKeyPath`），`IncludeAiCallLogs`、`IncludeAiAgentConversations` 已移除。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |
 | `EmailDeliverySettings` | 寄信佇列（0.9.167 起）：`MaxRetries`（暫時性失敗重試次數，預設 3）、`RetentionDays`（寄信紀錄保留天數，預設 90，待寄的不刪）。見 [日誌與設定檔說明 §4.3.2.2](docs/operations/日誌與設定檔說明.md) |
 | `NotificationSettings` | 站內通知（0.9.100 起）：`RetentionDays`（預設 90）、`ReadRetentionDays`（已讀後保留天數，預設 7，0.9.125 起）。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |
 | `PasswordPolicySettings` | 密碼原則（0.9.101 起）：最少字元數、字元種類、不可重複最近幾組、有效天數（`ExpiryDays`，預設 0＝不過期）。見 [日誌與設定檔說明 §4.11](docs/operations/日誌與設定檔說明.md)。 |

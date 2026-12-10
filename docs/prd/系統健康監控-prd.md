@@ -1,8 +1,8 @@
 ﻿# 系統健康監控 PRD
 
-- 文件版本：1.19
+- 文件版本：1.20
 - 文件狀態：已實作
-- 現行系統版本：0.10.56
+- 現行系統版本：0.10.58
 - 首次實作版本：既有腳手架核心功能
 - 最後核對日期：2026/12/10
 
@@ -53,10 +53,10 @@
    - 資料庫：`Database.CanConnectAsync`（false→Unhealthy）、待套用 migration 數（>0→Degraded）。
    - 日誌：目錄可寫入與今日檔案讀取筆數（不可寫→Unhealthy；可寫但無內容→Degraded）。
    - 身分驗證：JWT 是否為預設驗證機制（0.10.8 起不再有登入 Cookie 的 scheme；之前檢查 Cookie 與 JWT scheme 是否註冊）、JWT 設定完整度、Production 是否仍用開發用 key。
-   - 檔案系統：`ExternalFileSystem` 的 12 個目錄（資料庫、下載、上傳、專案附件、例外堆疊、Token 用量、AI 對話紀錄、Agent 對話、稽核內容、Data Protection 金鑰、備份、稽核防竄改金鑰 `AuditKey`）都存在且可寫入（0.9.165 起；之前只查前 4 個；`AuditKey` 0.9.175 起）。
+   - 檔案系統：`ExternalFileSystem` 的 13 個目錄（資料庫、下載、上傳、專案附件、例外堆疊、Token 用量、AI 對話紀錄、Agent 對話、稽核內容、Data Protection 金鑰、備份、稽核防竄改金鑰 `AuditKey`、資料根目錄 `DataRoot`）都存在且可寫入（0.9.165 起；之前只查前 4 個；`AuditKey` 0.9.175 起；`DataRoot`〔`DataRootPath`，系統備份的範圍〕0.10.58 起，之前 12 個）。
    - CPU（0.10.54 起）：讀 `HostResourceSampler` 的近 5 分鐘平均（每 5 秒取樣）；≥85%→Degraded、≥95%→Unhealthy；取樣不滿 1 分鐘或讀不到→Healthy。
    - 記憶體（0.10.54 起）：整機可用實體記憶體比例（Windows `GlobalMemoryStatusEx`、Linux `/proc/meminfo`）；<15%→Degraded、<5%→Unhealthy；讀不到→Healthy。
-   - 磁碟空間（0.10.54 起）：程式目錄、12 個資料目錄與日誌目錄所在磁碟（`VolumeResolver`），門檻沿用 `SystemReportSettings` 的容量紅燈（→Unhealthy）／橙燈（→Degraded）；評分磁碟讀不到→Unhealthy；取最差的一顆。
+   - 磁碟空間（0.10.54 起）：程式目錄、13 個資料目錄（0.10.58 起含資料根目錄）與日誌目錄所在磁碟（`VolumeResolver`），門檻沿用 `SystemReportSettings` 的容量紅燈（→Unhealthy）／橙燈（→Degraded）；評分磁碟讀不到→Unhealthy；取最差的一顆。
    - 作業系統事件（0.10.56 起）：`OsEventReader` 讀 Windows 事件記錄 7 天內挑過的來源與編號，`OsEventRules` 依 `HostRunLog` 的程序 ID、`APP_POOL_ID`、網站目錄判斷是不是本網站；24 小時內有嚴重事件（本網站程序當掉、網站啟動失敗、硬碟／檔案系統錯誤）→Unhealthy，其他（含 24 小時～7 天的嚴重事件）→Degraded；非 Windows 或讀不到→Healthy。
    - 網站重啟（0.10.56 起）：`HostRunRecorder` 的執行紀錄，24 小時內有非正常結束或啟動 ≥ 4 次→Degraded；讀不到→Healthy。
    - 執行環境版本（0.10.56 起）：`Environment.Version` 比建置時 SDK 內含的版本舊→Degraded。

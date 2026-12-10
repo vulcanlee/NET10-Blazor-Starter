@@ -7,7 +7,7 @@ using MyProject.AccessDatas;
 using MyProject.Business.Helpers;
 using MyProject.Business.Services.Other;
 using MyProject.Models.Systems;
-using MyProject.Web.Configuration;
+using MyProject.Share.Helpers;
 
 namespace MyProject.Web.Backup;
 
@@ -15,7 +15,7 @@ namespace MyProject.Web.Backup;
 public sealed record BackupRunResult(bool Success, string Message, string? FileName = null, long SizeBytes = 0, int MissingFileCount = 0);
 
 /// <summary>
-/// 建立一份系統備份 zip（0.9.99 起）：資料庫快照＋專案附件＋例外堆疊檔＋Token 原始檔＋稽核內容檔（0.9.131 起）＋Data Protection 金鑰環（AI 對話內容可選）。
+/// 建立一份系統備份 zip（0.9.99 起）：資料庫快照＋資料根目錄 <c>DataRootPath</c> 底下全部的目錄與檔案＋設在根目錄外的資料目錄（0.10.58 起，格式 2；之前逐一挑選資料夾、AI 對話內容可選）。
 ///
 /// ⚠️ 設計重點（都有測試釘住）：
 /// <list type="bullet">
@@ -33,7 +33,6 @@ public sealed class SystemBackupService
     private const double DiskSpaceMargin = 1.1;
 
     private readonly IOptions<SystemSettings> systemSettings;
-    private readonly IOptionsMonitor<BackupSettings> backupSettings;
     private readonly IDbContextFactory<BackendDBContext> contextFactory;
     private readonly ISystemIdentity systemIdentity;
     private readonly BackupStore store;
@@ -42,7 +41,6 @@ public sealed class SystemBackupService
 
     public SystemBackupService(
         IOptions<SystemSettings> systemSettings,
-        IOptionsMonitor<BackupSettings> backupSettings,
         IDbContextFactory<BackendDBContext> contextFactory,
         ISystemIdentity systemIdentity,
         BackupStore store,
@@ -50,7 +48,6 @@ public sealed class SystemBackupService
         ILogger<SystemBackupService> logger)
     {
         this.systemSettings = systemSettings;
-        this.backupSettings = backupSettings;
         this.contextFactory = contextFactory;
         this.systemIdentity = systemIdentity;
         this.store = store;
@@ -80,7 +77,8 @@ public sealed class SystemBackupService
         }
 
         var folders = SelectFolders(paths);
-        var estimate = EstimateBytes(databaseFile, folders);
+        var exclusion = new BackupExclusion(paths, databaseFile);
+        var estimate = EstimateBytes(databaseFile, folders, exclusion);
         if (FreeSpaceProbe(root) is { } free && free < estimate * DiskSpaceMargin)
         {
             return new(false, $"備份目錄的可用空間不足：約需 {estimate / 1024 / 1024:N0} MB，剩 {free / 1024 / 1024:N0} MB。");
@@ -121,7 +119,7 @@ public sealed class SystemBackupService
                 EntryAdded?.Invoke(manifest.DatabaseEntry);
                 foreach (var folder in folders)
                 {
-                    var count = await AddFolderAsync(zip, folder, manifest, cancellationToken);
+                    var count = await AddFolderAsync(zip, folder, exclusion, manifest, cancellationToken);
                     manifest.Folders.Add(new BackupManifestFolder { Entry = folder.Entry, SettingKey = folder.SettingKey, FileCount = count });
                 }
 
@@ -146,30 +144,127 @@ public sealed class SystemBackupService
 
     internal sealed record BackupFolder(string Entry, string SettingKey, string Path);
 
-    private List<BackupFolder> SelectFolders(ExternalFileSystem paths)
-    {
-        var folders = new List<BackupFolder>
-        {
-            new("files/ProjectFile", nameof(paths.ProjectFilePath), paths.ProjectFilePath),
-            new("files/Exception", nameof(paths.ExceptionPath), paths.ExceptionPath),
-            new("files/TokenUsage", nameof(paths.TokenUsagePath), paths.TokenUsagePath),
-            new("files/AuditContent", nameof(paths.AuditContentPath), paths.AuditContentPath),
-            new("files/Keys", nameof(paths.DataProtectionKeyPath), paths.DataProtectionKeyPath),
-            // ⚠️ 刻意不打包 AuditKeyPath（稽核防竄改金鑰，0.9.175 起）：金鑰和資料庫放在同一份備份，
-            // 拿到備份的人就能改紀錄再重算簽章。金鑰請另外離線保存（見備份與還原操作手冊）。
-        };
+    /// <summary>zip 裡的資料根目錄（manifest 的 <c>SettingKey</c> 是 <c>DataRootPath</c>）。</summary>
+    internal const string RootEntry = "root";
 
-        if (backupSettings.CurrentValue.IncludeAiCallLogs)
+    /// <summary>設在資料根目錄外的資料目錄放在 <c>external/{設定鍵}</c>。</summary>
+    internal const string ExternalEntryPrefix = "external/";
+
+    /// <summary>
+    /// 0.10.58 起（使用者 2026/12/10 決定）：整個資料根目錄＋設在根目錄外的資料目錄。
+    /// ⚠️ 刻意不打包 BackupPath（備份本身）與 AuditKeyPath（稽核防竄改金鑰，0.9.175 起：金鑰和資料庫放在同一份備份，
+    /// 拿到備份的人就能改紀錄再重算簽章，請另外離線保存）；資料庫原檔改放快照。兩者在根目錄底下時由 <see cref="BackupExclusion"/> 排除。
+    /// </summary>
+    internal static List<BackupFolder> SelectFolders(ExternalFileSystem paths)
+    {
+        var folders = new List<BackupFolder>();
+        var root = string.IsNullOrWhiteSpace(paths.DataRootPath) ? null : Normalize(paths.DataRootPath);
+        if (root is not null)
         {
-            folders.Add(new("files/AiCallLog", nameof(paths.AiCallLogPath), paths.AiCallLogPath));
+            folders.Add(new(RootEntry, nameof(paths.DataRootPath), paths.DataRootPath));
         }
 
-        if (backupSettings.CurrentValue.IncludeAiAgentConversations)
+        var dataFolders = new (string Key, string Path)[]
         {
-            folders.Add(new("files/AiAgentConversation", nameof(paths.AiAgentConversationPath), paths.AiAgentConversationPath));
+            (nameof(paths.DatabasePath), paths.DatabasePath),
+            (nameof(paths.DownloadPath), paths.DownloadPath),
+            (nameof(paths.UploadPath), paths.UploadPath),
+            (nameof(paths.ProjectFilePath), paths.ProjectFilePath),
+            (nameof(paths.ExceptionPath), paths.ExceptionPath),
+            (nameof(paths.TokenUsagePath), paths.TokenUsagePath),
+            (nameof(paths.AiCallLogPath), paths.AiCallLogPath),
+            (nameof(paths.AiAgentConversationPath), paths.AiAgentConversationPath),
+            (nameof(paths.AuditContentPath), paths.AuditContentPath),
+            (nameof(paths.DataProtectionKeyPath), paths.DataProtectionKeyPath),
+        };
+
+        var covered = root is null ? new List<string>() : [root];
+        foreach (var (key, path) in dataFolders.Where(x => !string.IsNullOrWhiteSpace(x.Path)))
+        {
+            var normalized = Normalize(path);
+            if (covered.Any(x => IsSameOrInside(normalized, x)))
+            {
+                continue;
+            }
+
+            folders.Add(new(ExternalEntryPrefix + key, key, path));
+            covered.Add(normalized);
         }
 
         return folders;
+    }
+
+    internal static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    /// <summary>等於 <paramref name="root"/> 或位於其下（以分隔字元判斷）；大小寫依作業系統。</summary>
+    internal static bool IsSameOrInside(string path, string root)
+        => string.Equals(path, root, PathComparison.Current)
+            || path.StartsWith(root + Path.DirectorySeparatorChar, PathComparison.Current);
+
+    /// <summary>
+    /// 不打包的東西：BackupPath 與 AuditKeyPath 整個子樹（不進入），以及資料庫目錄裡以資料庫檔名開頭的檔
+    /// （<c>BackendDB.db</c>、<c>-wal</c>、<c>-shm</c>、<c>-journal</c>、<c>.migration.lock</c>、<c>.job-*.lock</c>、還原留下的 <c>.before-restore-*</c>）——資料庫改放快照。
+    /// </summary>
+    internal sealed class BackupExclusion(ExternalFileSystem paths, string databaseFile)
+    {
+        private readonly string[] skippedDirectories = new[] { paths.BackupPath, paths.AuditKeyPath }
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(Normalize)
+            .ToArray();
+
+        private readonly string databaseDirectory = Normalize(Path.GetDirectoryName(Path.GetFullPath(databaseFile))!);
+        private readonly string databaseName = Path.GetFileName(databaseFile);
+
+        public bool SkipsDirectory(string directory)
+        {
+            var normalized = Normalize(directory);
+            return skippedDirectories.Any(x => IsSameOrInside(normalized, x));
+        }
+
+        public bool SkipsFile(string file)
+            => Path.GetFileName(file).StartsWith(databaseName, PathComparison.Current)
+                && string.Equals(Normalize(Path.GetDirectoryName(file)!), databaseDirectory, PathComparison.Current);
+    }
+
+    /// <summary>
+    /// 列出資料夾底下要打包的檔案。不進入排除的目錄與連結（junction／symbolic link，避免繞圈或打包到別處）；
+    /// 讀不到的子資料夾記在 <paramref name="unreadable"/>（相對路徑），不讓整份備份失敗。
+    /// </summary>
+    internal static IEnumerable<string> EnumerateFiles(string folder, BackupExclusion exclusion, List<string> unreadable)
+    {
+        var pending = new Stack<string>();
+        pending.Push(folder);
+        while (pending.Count > 0)
+        {
+            var directory = pending.Pop();
+            if (exclusion.SkipsDirectory(directory))
+            {
+                continue;
+            }
+
+            string[] files;
+            string[] directories;
+            try
+            {
+                files = Directory.GetFiles(directory);
+                directories = Directory.GetDirectories(directory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                unreadable.Add(Path.GetRelativePath(folder, directory).Replace('\\', '/') + "/");
+                continue;
+            }
+
+            foreach (var file in files.Where(x => !exclusion.SkipsFile(x)))
+            {
+                yield return file;
+            }
+
+            foreach (var child in directories.Where(x => !new DirectoryInfo(x).Attributes.HasFlag(FileAttributes.ReparsePoint)).Reverse())
+            {
+                pending.Push(child);
+            }
+        }
     }
 
     private async Task<string?> ResolveDatabaseFileAsync()
@@ -221,7 +316,7 @@ public sealed class SystemBackupService
         return (reader.IsDBNull(0) ? null : reader.GetString(0), reader.GetInt32(1));
     }
 
-    private async Task<int> AddFolderAsync(ZipArchive zip, BackupFolder folder, BackupManifest manifest, CancellationToken cancellationToken)
+    private async Task<int> AddFolderAsync(ZipArchive zip, BackupFolder folder, BackupExclusion exclusion, BackupManifest manifest, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(folder.Path) || !Directory.Exists(folder.Path))
         {
@@ -229,7 +324,8 @@ public sealed class SystemBackupService
         }
 
         var count = 0;
-        foreach (var file in Directory.EnumerateFiles(folder.Path, "*", SearchOption.AllDirectories))
+        var unreadable = new List<string>();
+        foreach (var file in EnumerateFiles(folder.Path, exclusion, unreadable))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(folder.Path, file).Replace('\\', '/');
@@ -253,6 +349,16 @@ public sealed class SystemBackupService
 
             count++;
             EntryAdded?.Invoke($"{folder.Entry}/{relative}");
+        }
+
+        // 讀不到的子資料夾（例如權限不足）也算進「沒打包到」，備份頁與排程結果看得到。
+        foreach (var directory in unreadable)
+        {
+            manifest.MissingFileCount++;
+            if (manifest.MissingFiles.Count < MaxListedMissingFiles)
+            {
+                manifest.MissingFiles.Add($"{folder.Entry}/{directory}");
+            }
         }
 
         return count;
@@ -288,7 +394,7 @@ public sealed class SystemBackupService
         }
     }
 
-    private static long EstimateBytes(string databaseFile, IEnumerable<BackupFolder> folders)
+    private static long EstimateBytes(string databaseFile, IEnumerable<BackupFolder> folders, BackupExclusion exclusion)
     {
         long total = new FileInfo(databaseFile).Length;
         var wal = databaseFile + "-wal";
@@ -299,11 +405,24 @@ public sealed class SystemBackupService
 
         foreach (var folder in folders.Where(x => !string.IsNullOrWhiteSpace(x.Path) && Directory.Exists(x.Path)))
         {
-            total += Directory.EnumerateFiles(folder.Path, "*", SearchOption.AllDirectories).Sum(x => new FileInfo(x).Length);
+            total += EnumerateFiles(folder.Path, exclusion, []).Sum(LengthOrZero);
         }
 
         // 快照（未壓縮）與 zip 同時存在，抓兩倍。
         return total * 2;
+    }
+
+    /// <summary>估算時檔案剛好被刪掉就算 0（打包時會再計成缺少）。</summary>
+    private static long LengthOrZero(string file)
+    {
+        try
+        {
+            return new FileInfo(file).Length;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
     }
 
     private void TryDeleteDirectory(string path)

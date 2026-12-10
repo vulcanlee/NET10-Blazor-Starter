@@ -83,6 +83,7 @@ $environment = @{
     SystemSettings__ExternalFileSystem__DataProtectionKeyPath = (Join-Path $Root 'Keys')
     SystemSettings__ExternalFileSystem__BackupPath      = (Join-Path $Root 'Backup')
     SystemSettings__ExternalFileSystem__AuditKeyPath    = (Join-Path $Root 'AuditKey')
+    SystemSettings__ExternalFileSystem__DataRootPath    = $Root
 }
 
 $saved = @{}

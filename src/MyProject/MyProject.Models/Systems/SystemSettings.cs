@@ -24,6 +24,13 @@ public class SystemInformation
 }
 public class ExternalFileSystem
 {
+    /// <summary>
+    /// 資料根目錄（0.10.58 起）：系統備份把這個資料夾底下<b>全部</b>的目錄與檔案打包（使用者 2026/12/10 決定），
+    /// 只排除 <see cref="BackupPath"/>（備份本身）、<see cref="AuditKeyPath"/>（刻意不進備份）與資料庫原檔（改放快照）。
+    /// 其他資料目錄通常都在它底下；設在外面的也會另外打包。不可是磁碟根目錄、不可在 BackupPath 底下或網站目錄底下。
+    /// </summary>
+    public string DataRootPath { get; set; } = string.Empty;
+
     public string DatabasePath { get; set; } = string.Empty;
     public string DownloadPath { get; set; } = string.Empty;
     public string UploadPath { get; set; } = string.Empty;

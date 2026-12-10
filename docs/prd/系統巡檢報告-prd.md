@@ -1,8 +1,8 @@
 ﻿# 系統巡檢報告 PRD
 
-- 文件版本：1.4
+- 文件版本：1.5
 - 文件狀態：已實作（里程碑 M1～M4 已實作；候選需求見第九章）
-- 現行系統版本：0.10.56
+- 現行系統版本：0.10.58
 - 首次實作版本：0.10.39
 - 最後核對日期：2026/12/10
 
@@ -282,7 +282,7 @@
 |---|---|
 | 資料表 `SystemReport` | 清單、篩選、通知與清理用的中繼資料：報告編號、頻率（Daily／Weekly／Monthly／Custom）、區間、產出時間、燈號、紅橙黃數量、觸發方式、產生者帳號、排程執行紀錄、AI 說明狀態與模型、通知狀態、內容檔 |
 | 資料表 `CapacitySnapshot` | 快照日期、量測時間、種類（Volume／Folder／Database）、代碼、已用、總容量、可用、檔案數、狀態 |
-| 內容檔 | `{AiAgentConversationPath}/AdminPatrol/{yyyyMM}/{報告編號}.json`（與舊版 `.md` 同一個目錄，經 `AdminPatrolReportFileStore`）；備份只在「備份 Agent 對話」開啟時包含 |
+| 內容檔 | `{AiAgentConversationPath}/AdminPatrol/{yyyyMM}/{報告編號}.json`（與舊版 `.md` 同一個目錄，經 `AdminPatrolReportFileStore`）；0.10.58 起一律進系統備份（0.10.57 以前只在「備份 Agent 對話」開啟時包含） |
 | Migration | `20261120054158_AddSystemReportAndCapacitySnapshot`（M3 週報、月報沿用同一張表與內容檔格式，只在內容 JSON 多 `Sections`，沒有新的 migration；M4 指定區間沿用既有的頻率 `Custom` 與觸發 `Assistant`，也沒有 migration） |
 | 資料保留總覽 | 「巡檢報告」列＝系統巡檢報告＋舊版巡檢報告，前往 `/system-reports`；新增「容量快照」列（沒有檔案、不提供自訂清除，前往 `/system-reports`） |
 
@@ -307,7 +307,7 @@
 - **程式提供的執行時間**：新增 `IScheduledJobCronOverride`（singleton、便宜、不丟例外、不碰資料庫），`SystemReportScheduleProvider` 把「07:30」換成「30 7 * * *」；排程器每分鐘重讀，改了從現在重新排（不追溯），管理頁顯示的時間也用它。被接手的作業不可以再用 `ScheduledJobSettings:Jobs` 覆寫。
 - **手動觸發帶參數**：`ScheduledJobOverviewService.TryTrigger` 可帶 `Arguments`（JSON），經 `ScheduledJobTriggerQueue` 傳到 `ScheduledJobContext.Arguments`；長時間的產生一律在排程器裡跑，不在 HTTP 請求裡。
 - **移除作業不讓舊設定擋啟動**：`ScheduledJobSettingsValidator.RetiredJobNames = ["AdminPatrol"]`。
-- **內容檔沿用舊目錄**：放在 Agent 對話目錄的 `AdminPatrol` 子目錄（JSON），備份規則跟著 `IncludeAiAgentConversations`，不另開設定；資料表不放 AI 說明（速查表 §6.7）。
+- **內容檔沿用舊目錄**：放在 Agent 對話目錄的 `AdminPatrol` 子目錄（JSON），備份規則跟著 Agent 對話，不另開設定（0.10.58 起 Agent 對話一律備份；之前跟著 `IncludeAiAgentConversations`）；資料表不放 AI 說明（速查表 §6.7）。
 - **AI 文字不進通知**：通知與 Email 內文只用程式產生的文字，取代 0.9.161 的 §6.7 明文例外（舊例外隨巡檢移除）。報告內容不放路徑、設定值、例外內文與帳號（只放數量），因為報告之後會以 PDF 寄出系統外。
 - **PDF 隨需產生、不存檔**（0.10.40）：內容 JSON 已是唯一來源，PDF 只是另一種呈現；不存檔就不必處理 PDF 與內容不一致、保留與清理、備份大小，舊報告升級後也能下載。代價是每次下載與寄信都要重新排版。
 - **附件放在加密的內文 JSON 裡**（0.10.40）：寄信佇列的內文本來就以 Data Protection 加密、寄出後清除；附件跟著它走就同樣受保護、同樣清除，不新增欄位與 migration，重試時寄出相同的位元組，升級前排入的舊格式照樣解得開。附件是通用能力（`EmailMessage.Attachments`），見[寄信服務 PRD](寄信服務-prd.md) §4.3。
