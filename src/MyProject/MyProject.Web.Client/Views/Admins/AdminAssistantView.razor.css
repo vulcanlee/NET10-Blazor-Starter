@@ -281,9 +281,35 @@
     font-size: 12px;
 }
 
-/* 空白對話時的範例問句（點一下填進輸入框）。 */
+/* 空白對話時的範例問句（點一下填進輸入框），依領域分組：組名在左、問句在右；窄畫面組名換到上一行。 */
+.admin-assistant-sample-group {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.admin-assistant-sample-title {
+    flex: 0 0 120px;
+    color: var(--app-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+@media (max-width: 900px) {
+    .admin-assistant-sample-group {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .admin-assistant-sample-title {
+        flex-basis: auto;
+    }
+}
+
 .admin-assistant-samples {
     display: flex;
+    flex: 1;
     flex-wrap: wrap;
     gap: 8px;
 }
