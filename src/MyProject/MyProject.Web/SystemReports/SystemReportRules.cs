@@ -65,7 +65,7 @@ public static class SystemReportRules
     private sealed record HealthText(string Title, string IfIgnored, string HowToFix, string AfterFix, string? Route, bool YellowOnly = false);
 
     /// <summary>
-    /// 健康檢查的項目 → 文字。Host（磁碟）與 ScheduledJobs 不在這裡：容量與排程有自己更細的規則。
+    /// 健康檢查的項目 → 文字。Disk（磁碟空間）與 ScheduledJobs 不在這裡：容量（CAP-VOLUME）與排程有自己更細的規則。
     /// 寄信與 LLM API 在不花錢模式不檢查。
     /// </summary>
     private static readonly Dictionary<string, HealthText> HealthTexts = new(StringComparer.Ordinal)
@@ -82,6 +82,10 @@ public static class SystemReportRules
             "檢查設定檔的 JwtSettings（正式環境要換掉開發用的簽章金鑰，長度至少 32 字元）。", "健康檢查的「身分驗證」恢復綠燈。", "/system-health"),
         ["FileSystem"] = new("有資料目錄不存在或無法寫入", "附件、備份、例外堆疊等檔案會寫入失敗。",
             "到「系統健康監控」看是哪個目錄，建立目錄並給網站帳號寫入權限。", "健康檢查的「檔案系統」恢復綠燈。", "/system-health"),
+        ["Cpu"] = new("主機 CPU 使用率偏高", "畫面與 API 變慢，排程作業與備份可能逾時。",
+            "到「系統健康監控」看 CPU 平均；再到主機的工作管理員找出佔用 CPU 的程式，長期偏高要加 CPU 或分散工作。", "健康檢查的「CPU」恢復綠燈。", "/system-health"),
+        ["Memory"] = new("主機可用記憶體不足", "系統改用磁碟分頁，整台主機變慢；嚴重時網站可能被系統終止。",
+            "到「系統健康監控」看記憶體用量；再到主機找出佔用記憶體的程式，長期不足要加記憶體。", "健康檢查的「記憶體」恢復綠燈。", "/system-health"),
         ["Security"] = new("正式環境開啟了開發用的功能", "Swagger 或錯誤細節對外公開，會洩漏系統內部資訊。",
             "在 appsettings.Production.json 關閉 Swagger 與錯誤細節。", "健康檢查的「安全設定」恢復綠燈。", "/system-health", YellowOnly: true),
         ["Cache"] = new("快取服務異常", "登入狀態、流量限制等功能可能不正常，畫面變慢。",

@@ -8,9 +8,9 @@
 
 ## 一、目標與範圍
 
-提供維運人員一個人工巡檢頁面（`/system-health`），以紅黃綠燈號與健康百分比快速判斷網站、API、資料庫、日誌、身分驗證、檔案系統、主機資源、安全設定、LLM API、快取服務、AI 計費表、寄信服務、日誌管線與排程作業是否正常，並附最近 24 小時 WARN 以上日誌、寄信測試與站內通知測試；另提供部署平台使用的機器可讀探針端點。
+提供維運人員一個人工巡檢頁面（`/system-health`），以紅黃綠燈號與健康百分比快速判斷網站、API、資料庫、日誌、身分驗證、檔案系統、CPU、記憶體、磁碟空間、安全設定、LLM API、快取服務、AI 計費表、寄信服務、日誌管線與排程作業是否正常，並附主機資源明細（磁碟機、網路介面）、最近 24 小時 WARN 以上日誌、寄信測試與站內通知測試；另提供部署平台使用的機器可讀探針端點。
 
-- 範圍：`/system-health` 巡檢頁、14 項健康檢查、加權計分與燈號、最近 24 小時 WARN 以上日誌、寄信測試（0.9.59 起）、站內通知測試（0.9.122 起）、`/health/live` 與 `/health/ready` 探針。
+- 範圍：`/system-health` 巡檢頁、16 項健康檢查、主機資源明細（0.10.54 起）、加權計分與燈號、最近 24 小時 WARN 以上日誌、寄信測試（0.9.59 起）、站內通知測試（0.9.122 起）、`/health/live` 與 `/health/ready` 探針。
 - 非範圍：健康狀態的告警通知／歷史趨勢、外部監控整合、自動修復（例外告警信屬「日誌與例外處理」LOG-12，不在本頁）。機制細節不重寫，見 [系統健康監控（機制）](../features/系統健康監控.md)。
 
 ## 二、使用者與入口
@@ -29,11 +29,11 @@
 - 頂欄頁名旁的「操作說明」按鈕（0.9.66 起；0.10.9 起為 `ClientPageHelpDialog`）；內容為 `Datas/Help/system-health.md`，於 `Datas/HelpTopics.json` 登記 `/system-health`。
 - 摘要區：整體燈號（綠／黃／紅）、健康百分比（`Score%`）、狀態文字（正常／警示／異常）、最後檢查時間。
 - 檢查項目卡片（逐項）：名稱、類別、權重、狀態文字、燈號、佐證（Evidence）；異常時另顯示失敗訊息（FailureMessage）。
-- 報告只在頁面初始化時產生一次；要重新檢查請重新整理頁面（每次都會重跑 14 項，含會產生費用的 LLM API）。系統管理助理（0.9.155 起）的唯讀工具 `get_system_health` 與定時巡檢（0.9.161～0.10.38，每天一次）也呼叫同一個 `GetReportAsync`，同樣會做一次 AI 探測並登入 SMTP，所以「系統健康檢測」的 Token 紀錄不只來自開頁。
-- **不花錢模式**（0.10.39 起，給[系統巡檢報告](系統巡檢報告-prd.md)）：`ISystemHealthService.GetPassiveItemsAsync` 略過 LLM API 探測（會計費）與寄信服務的 SMTP 登入，其餘 12 項照常檢查；AI 與寄信的狀況由報告改從實際的 AI 呼叫與寄信紀錄判斷。項目的佐證（Evidence）含路徑與設定值，**不可以**複製進報告內容（報告只取類別與狀態）。
-- 14 項檢查與權重（總計 150）：網站/應用程式(10)、API(10)、資料庫(25)、日誌(15)、身分驗證(15)、檔案系統(10)、主機資源(5)、安全設定(10)、LLM API(10)、快取服務(10)、AI 計費表(5)、寄信服務(10，0.9.59 起)、日誌管線(10，0.9.79 起，見 [日誌與例外處理 PRD](日誌與例外處理-prd.md) LOG-22)、排程作業(5，0.9.96 起)。
+- 報告只在頁面初始化時產生一次；要重新檢查請重新整理頁面（每次都會重跑 16 項，含會產生費用的 LLM API；CPU 與網路流量讀的是背景取樣的平均）。系統管理助理（0.9.155 起）的唯讀工具 `get_system_health` 與定時巡檢（0.9.161～0.10.38，每天一次）也呼叫同一個 `GetReportAsync`，同樣會做一次 AI 探測並登入 SMTP，所以「系統健康檢測」的 Token 紀錄不只來自開頁。
+- **不花錢模式**（0.10.39 起，給[系統巡檢報告](系統巡檢報告-prd.md)）：`ISystemHealthService.GetPassiveItemsAsync` 略過 LLM API 探測（會計費）與寄信服務的 SMTP 登入，其餘 14 項照常檢查；AI 與寄信的狀況由報告改從實際的 AI 呼叫與寄信紀錄判斷。磁碟空間雖在清單裡，但報告不把它轉成發現（容量由報告的 `CAP-VOLUME` 負責）。項目的佐證（Evidence）含路徑與設定值，**不可以**複製進報告內容（報告只取類別與狀態）。
+- 16 項檢查與權重（總計 165）：網站/應用程式(10)、API(10)、資料庫(25)、日誌(15)、身分驗證(15)、檔案系統(10)、CPU(5)、記憶體(5)、磁碟空間(10)〔0.10.54 起，取代主機資源(5)〕、安全設定(10)、LLM API(10)、快取服務(10)、AI 計費表(5)、寄信服務(10，0.9.59 起)、日誌管線(10，0.9.79 起，見 [日誌與例外處理 PRD](日誌與例外處理-prd.md) LOG-22)、排程作業(5，0.9.96 起)。
   分數是「得分／總權重」，總權重由項目自行加總而非固定 100，因此新增項目會等比稀釋既有項目的佔比。
-  權重由 `MyProject.Tests/SystemHealthTests.CheckWeights_ShouldSumTo150` 守住。
+  權重由 `MyProject.Tests/SystemHealthTests.CheckWeights_ShouldSumTo165` 守住。
 - **寄信服務**：`EmailSettings:Provider` 為 `None`（未啟用）或 `Pickup`（開發用）時黃燈；`Smtp` 時實際連線＋加密＋登入（上限 5 秒、不寄信），成功綠燈、失敗紅燈。佐證只顯示主機、埠號、加密方式，帳號與寄件者只顯示「已設定／未設定」，不顯示密碼。
 - **寄信測試區**（0.9.59 起）：收件者輸入框（預填目前登入者的 Email）＋「寄出測試信」按鈕；Provider 為 `None` 時輸入框與按鈕停用並提示如何啟用。同步寄送，結果以綠／紅訊息顯示（失敗只顯示例外型別名稱，細節看日誌）。
 - **站內通知測試區**（0.9.122 起）：「發送測試通知」按鈕，發一則「測試通知」給全體管理員（不寄信、不設 SourceKey 可重複測），連結回 `/system-health`；結果以綠／紅訊息顯示收件人數。
@@ -41,19 +41,22 @@
   （作業名稱「系統健康檢測」，約 27 token／NT$0.005 一次）與「AI 對話紀錄」（0.9.72 起），頁面載入也會因此多等 1～3 秒。
   逾時固定 30 秒，刻意不沿用 `AiSettings.TimeoutSeconds`（預設 600 秒）。AI 未設定時不發請求、該項黃燈。
 - **日誌管線**（0.9.79 起）：佐證列出本次啟動以來的例外佇列長度／丟棄數、寫入失敗、告警信失敗、NLog 內部錯誤與日誌磁碟可用空間；燈號規則見 [系統健康監控（機制）§4](../features/系統健康監控.md)。
+- 主機資源明細（0.10.54 起，檢查項目卡片下方）：「磁碟機」表（磁碟、用途、總容量、已用、已用 %、可用、可用 %、評分；先列評分的磁碟，再列其他本機硬碟、標「不評分」）與「網路介面」表（名稱、連線速度、平均接收、平均傳送；只顯示、不評分，表格上方註明平均區間）。
 - 日誌區（0.9.111 起）：標題「最近 24 小時警告以上日誌」，下方顯示查詢區間與筆數；以表格列出 WARN／ERROR／FATAL（時間、等級、記錄器、訊息、TraceId），新到舊、每頁 20 筆，展開列為深色等寬原文；無資料時顯示服務的原因（例如「指定條件下查無日誌紀錄。」），達 10,000 筆上限時黃色提示「僅顯示最新 10000 筆，完整內容請到「日誌檢視」查詢。」。0.9.110 以前為「最後 100 筆日誌紀錄」（今日檔尾端純文字）。
 
 ## 四、內部系統運作
 
 1. `SystemHealthView.OnInitializedAsync`（0.10.6 起在 WASM）：以 `Permissions.IsAdmin` 判斷；非管理員設定 `roleMessage` 並中止，不呼叫 API（`Permission.Denied` 稽核由伺服器在 `shell/page-view` 寫；0.10.8 以前 Server 版先 `AuthenticationStateHelper.Check` 再 `CheckIsAdmin`，自己寫稽核）。
-2. `ISystemHealthService.GetReportAsync`（`SystemHealthService`）依序執行 14 項檢查，各回傳 `SystemHealthItem`（狀態 Healthy/Degraded/Unhealthy）：
+2. `ISystemHealthService.GetReportAsync`（`SystemHealthService`）依序執行 16 項檢查，各回傳 `SystemHealthItem`（狀態 Healthy/Degraded/Unhealthy）：
    - 應用程式：環境、`SystemVersion`（未設定→Degraded）、啟動時間與運作時長。
    - API：Controller action 數量（0→Unhealthy）、Swagger 依環境／設定。
    - 資料庫：`Database.CanConnectAsync`（false→Unhealthy）、待套用 migration 數（>0→Degraded）。
    - 日誌：目錄可寫入與今日檔案讀取筆數（不可寫→Unhealthy；可寫但無內容→Degraded）。
    - 身分驗證：JWT 是否為預設驗證機制（0.10.8 起不再有登入 Cookie 的 scheme；之前檢查 Cookie 與 JWT scheme 是否註冊）、JWT 設定完整度、Production 是否仍用開發用 key。
    - 檔案系統：`ExternalFileSystem` 的 12 個目錄（資料庫、下載、上傳、專案附件、例外堆疊、Token 用量、AI 對話紀錄、Agent 對話、稽核內容、Data Protection 金鑰、備份、稽核防竄改金鑰 `AuditKey`）都存在且可寫入（0.9.165 起；之前只查前 4 個；`AuditKey` 0.9.175 起）。
-   - 主機資源：Working set 與磁碟可用空間（<1GB→Degraded）。
+   - CPU（0.10.54 起）：讀 `HostResourceSampler` 的近 5 分鐘平均（每 5 秒取樣）；≥85%→Degraded、≥95%→Unhealthy；取樣不滿 1 分鐘或讀不到→Healthy。
+   - 記憶體（0.10.54 起）：整機可用實體記憶體比例（Windows `GlobalMemoryStatusEx`、Linux `/proc/meminfo`）；<15%→Degraded、<5%→Unhealthy；讀不到→Healthy。
+   - 磁碟空間（0.10.54 起）：程式目錄、12 個資料目錄與日誌目錄所在磁碟（`VolumeResolver`），門檻沿用 `SystemReportSettings` 的容量紅燈（→Unhealthy）／橙燈（→Degraded）；評分磁碟讀不到→Unhealthy；取最差的一顆。
    - 安全設定：Production 是否開啟 Swagger 或回傳例外細節（風險→Degraded）。
    - LLM API：`IAiHealthProbe` 送一句 `hello`（30 秒上限）；未設定→Degraded，失敗→Unhealthy。
    - 快取服務：寫一筆 sentinel 再讀回比對（5 秒上限）；Provider 無法解析或拋例外→Unhealthy，讀回不符→Degraded。
@@ -91,7 +94,8 @@
   - `GetLight_ItemStatus_ShouldMapTrafficLight`（狀態→燈號映射）。
   - `HealthLogReader_ReadLatestLines_ShouldReturnLast100Lines`、`HealthLogReader_MissingFile_ShouldReturnDegraded`（「日誌」檢查項目的尾端讀取與缺檔降級）。
   - 日誌區的查詢條件由 `LogQueryServiceTests`（等級篩選、跨日檔案合併）守住；`ApiIntegrationTests.SystemHealthPage_WithoutCookieLogin_ShouldNotExposeDetails` 確認匿名存取看不到「最近 24 小時警告以上日誌」。
-  - `CheckWeights_ShouldSumTo150`（14 項名稱與權重、總和 150）。
+  - `CheckWeights_ShouldSumTo165`（16 項名稱與權重、總和 165）。
+- `MyProject.Tests/HostResourceRulesTests.cs`（0.10.54 起）：CPU／記憶體／磁碟門檻邊界、取樣不足算正常、磁碟依磁碟合併與不評分的本機硬碟、`/proc/stat`／`/proc/meminfo` 解析、取樣器的 5 分鐘視窗與平均。
 - `MyProject.Tests/LoggingPipelineHealthTests.cs`：`Evaluate_AllClear_ShouldBeHealthy`、`Evaluate_ClientErrorDropsOnly_ShouldStayHealthy`、`Evaluate_AnyPipelineProblem_ShouldDegrade`、`Evaluate_QueueFullOrDiskAlmostFull_ShouldBeUnhealthy`（日誌管線燈號）。
 - `MyProject.Tests/AiHealthProbeTests.cs`：未設定不呼叫、成功記 Token 用量與 AI 對話紀錄、失敗不拋例外且不外洩上游內容。
 - `MyProject.Tests/ApiIntegrationTests.cs`：`/health/ready`、`/health/live` 探針回應。
@@ -104,7 +108,7 @@
 
 - `src/MyProject/MyProject.Web.Client/Views/Admins/SystemHealthView.razor(.cs)`（0.10.6 起 WASM；管理員守門、狀態文字與燈號樣式；之前是 Server 版 `Components/Pages/SystemHealthPage.razor`）、`Api/OpsApi.cs`（`SystemHealthApi`）
 - `src/MyProject/MyProject.Web/Controllers/SystemHealthController.cs`（0.10.6 起）
-- `src/MyProject/MyProject.Web/Health/SystemHealthService.cs`（`GetReportAsync` 與 14 項檢查、`EvaluateLoggingPipeline`、`EvaluateScheduledJobs`）
+- `src/MyProject/MyProject.Web/Health/SystemHealthService.cs`（`GetReportAsync` 與 16 項檢查、`EvaluateLoggingPipeline`、`EvaluateScheduledJobs`）、`HostResourceSampler.cs`／`HostResourceReader.cs`／`HostResourceRules.cs`（主機資源）
 - `src/MyProject/MyProject.Web/Ai/AiHealthProbe.cs`、`src/MyProject/MyProject.Web/Diagnostics/LoggingPipelineMonitor.cs`
 - `src/MyProject/MyProject.Web/Datas/Help/system-health.md`（頁面操作說明）
 - `src/MyProject/MyProject.Web/Health/SystemHealthScoreCalculator.cs`（計分與燈號門檻）

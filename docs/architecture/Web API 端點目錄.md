@@ -276,7 +276,7 @@
 
 | 動作 | 路由 | 回傳／說明 |
 |------|------|------|
-| 健康報告 | `GET system-health` | `ApiResult<SystemHealthReportDto>`：全部檢查項目與寄信測試區的設定。⚠️ **每次呼叫都會執行全部檢查**；AI 已設定時「LLM API」一項會真的呼叫模型（產生費用、記進 Token 用量） |
+| 健康報告 | `GET system-health` | `ApiResult<SystemHealthReportDto>`：全部檢查項目、主機資源明細（`HostResources`：磁碟機與網路介面，0.10.54 起）與寄信測試區的設定。⚠️ **每次呼叫都會執行全部檢查**；AI 已設定時「LLM API」一項會真的呼叫模型（產生費用、記進 Token 用量） |
 | 警告日誌 | `GET system-health/warn-logs` | 最近 24 小時 WARN 以上（新到舊，沿用日誌檢視的上限）；讀取失敗仍回 200，原因放在 `EmptyText`（只影響這一區）|
 | 寄信測試 | `POST system-health/test-email` | body `{ "to": "…" }`，同步寄送、當場知道成敗；稽核 `Email.Test` 由 `EmailTestService` 寫 |
 | 通知測試 | `POST system-health/test-notification` | 發一則測試通知給全體管理員（不寄信）；稽核 `Notification.Test` 由 `NotificationTestService` 寫 |

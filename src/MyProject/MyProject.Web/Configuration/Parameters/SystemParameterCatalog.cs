@@ -41,7 +41,7 @@ public static class SystemParameterCatalog
 
     private const string ModelNote = "空白代表使用 AiSettings:Model（設定檔的預設模型）。Azure OpenAI 請填部署名稱；端點與金鑰共用預設設定。新模型記得在 AiPricingSettings 補費率，否則記為未定價。";
 
-    private const string CapacityNote = "磁碟包含程式、資料庫、備份、日誌與各資料目錄所在的每一顆；預估天數依每日容量快照的成長速度推算，快照少於 7 天時不預估。";
+    private const string CapacityNote = "磁碟包含程式、資料庫、備份、日誌與各資料目錄所在的每一顆；預估天數依每日容量快照的成長速度推算，快照少於 7 天時不預估。紅燈與橙燈的百分比、GB 也是「系統健康監控」磁碟空間一項的門檻（異常、警示），下次打開那一頁就生效。";
 
     private const string QuotaNote = "以「Token 用量」記錄的台幣費用加總，未定價的模型以 0 計；達 80% 與 100% 各通知一次。";
 

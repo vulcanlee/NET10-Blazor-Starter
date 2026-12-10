@@ -425,6 +425,8 @@ public sealed class LoggingConventionTests
             "RootedFiles.cs",               // 檔案存放類別共用的檔案操作（0.10.44 起）：失敗一律丟給呼叫端，由各存放類別用自己的訊息記錄（例外堆疊不得記錄）
             "SystemHealthModels.cs",        // 健康監控的模型
             "SystemHealthScoreCalculator.cs", // 純算術：由各項狀態算分數與燈號
+            "HostResourceRules.cs",         // 純函式：CPU、記憶體、磁碟的門檻判定
+            "HostResourceReader.cs",        // 讀 CPU 與記憶體的系統 API／proc 檔：失敗丟給呼叫端（HostResourceSampler、SystemHealthService）記錄
             "SystemStartupState.cs",        // 只持有啟動時間，無行為
             "ScheduledJobDescriptor.cs",    // 排程作業的描述（record），無行為
             "ScheduleCalculator.cs",        // 純函式：cron 的下次時段與補跑時段

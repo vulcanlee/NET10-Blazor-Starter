@@ -191,6 +191,13 @@ public sealed class SystemHealthApiTests : IClassFixture<ApiTestApplicationFacto
 
         Assert.Contains(report.Items, x => x.Name == "資料庫" && x.Category == "Database" && x.Weight == 25);
         Assert.Contains(report.Items, x => x.Name == "LLM API");
+        Assert.Contains(report.Items, x => x.Category == "Cpu" && x.Weight == 5);
+        Assert.Contains(report.Items, x => x.Category == "Memory" && x.Weight == 5);
+        Assert.Contains(report.Items, x => x.Category == "Disk" && x.Weight == 10);
+        Assert.DoesNotContain(report.Items, x => x.Category == "Host");
+        // 程式目錄所在的磁碟一定列入評分，而且列在最前面。
+        Assert.True(report.HostResources.Drives[0].IsScored);
+        Assert.Contains("程式", report.HostResources.Drives[0].Purposes);
         Assert.InRange(report.Score, 0, 100);
         Assert.Contains(report.Status, new[] { "Healthy", "Degraded", "Unhealthy" });
         Assert.Contains(report.Light, new[] { "Green", "Yellow", "Red" });

@@ -246,6 +246,38 @@
     border: 1px solid #ffa39e;
 }
 
+/* 主機資源明細：磁碟機與網路介面的表格。 */
+.host-table-title {
+    margin: 4px 0 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--app-text);
+}
+
+.host-table-hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--app-muted);
+}
+
+.host-table-wrap {
+    overflow-x: auto;
+}
+
+.drive-root {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}
+
+.traffic-light.small {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    box-shadow: none;
+}
+
 .warn-log-summary {
     margin: 0;
     color: var(--app-muted);

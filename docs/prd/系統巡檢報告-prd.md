@@ -88,7 +88,7 @@
 
 | 區塊 | 規則代碼 | 條件 | 燈號 | 前往 |
 |---|---|---|---|---|
-| 系統健康 | `HLT-*` | 不花錢模式的健康檢查（略過 LLM API 探測與 SMTP 登入）：資料庫、檔案系統、身分驗證、快取、日誌、日誌管線、網站、API 異常 | 異常紅燈、注意黃燈 | 對應頁面 |
+| 系統健康 | `HLT-*` | 不花錢模式的健康檢查（略過 LLM API 探測與 SMTP 登入）：資料庫、檔案系統、身分驗證、快取、日誌、日誌管線、網站、API 異常；0.10.54 起加上 CPU（`HLT-CPU`，近 5 分鐘平均 ≥ 85% 黃、≥ 95% 紅）與記憶體（`HLT-MEMORY`，可用 < 15% 黃、< 5% 紅）。健康頁的「磁碟空間」不產生發現，由 `CAP-VOLUME` 負責 | 異常紅燈、注意黃燈 | 對應頁面 |
 | 系統健康 | `HLT-SECURITY`、`HLT-AIPRICING` | 安全設定、AI 計費表不是綠燈 | 黃燈 | `/system-health` |
 | 錯誤與例外 | `ERR-LOG` | Error 以上的日誌 ≥ 100×D 筆；≥ 1 筆 | 紅燈；黃燈 | `/logs` |
 | 錯誤與例外 | `ERR-EXC-NEW` | 區間內第一次出現的例外種類；其中有已發生 20 次以上、或來自背景作業、系統啟動 | 黃燈；紅燈 | `/system-exceptions` |
@@ -302,7 +302,7 @@
 ## 七、技術決定
 
 - **燈號只由規則決定**：`SystemReportRules` 是純函式，輸入是收集到的事實與設定，輸出是發現；新增會影響系統健康的功能時加一條規則並補門檻邊界測試。AI 不能改燈號與數字。
-- **不花錢的健康檢查**：`ISystemHealthService.GetPassiveItemsAsync` 略過 LLM API 探測（會計費）與寄信伺服器登入，其餘 12 項照常；AI 與寄信的狀況改由實際的呼叫與寄信紀錄判斷。健康項目的 `Evidence` 含路徑與設定值，**不可以**複製進報告。
+- **不花錢的健康檢查**：`ISystemHealthService.GetPassiveItemsAsync` 略過 LLM API 探測（會計費）與寄信伺服器登入，其餘 14 項照常（磁碟空間不轉成發現）；AI 與寄信的狀況改由實際的呼叫與寄信紀錄判斷。健康項目的 `Evidence` 含路徑與設定值，**不可以**複製進報告。
 - **收集不寫稽核**：這是系統自己的巡檢，不是有人在瀏覽資料，不呼叫會寫瀏覽稽核的查詢方法（例如系統管理助理的工具）。
 - **程式提供的執行時間**：新增 `IScheduledJobCronOverride`（singleton、便宜、不丟例外、不碰資料庫），`SystemReportScheduleProvider` 把「07:30」換成「30 7 * * *」；排程器每分鐘重讀，改了從現在重新排（不追溯），管理頁顯示的時間也用它。被接手的作業不可以再用 `ScheduledJobSettings:Jobs` 覆寫。
 - **手動觸發帶參數**：`ScheduledJobOverviewService.TryTrigger` 可帶 `Arguments`（JSON），經 `ScheduledJobTriggerQueue` 傳到 `ScheduledJobContext.Arguments`；長時間的產生一律在排程器裡跑，不在 HTTP 請求裡。

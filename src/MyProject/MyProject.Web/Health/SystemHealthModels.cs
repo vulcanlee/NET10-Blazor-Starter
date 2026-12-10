@@ -21,6 +21,18 @@ public sealed class SystemHealthReport
     public SystemHealthStatus Status { get; init; }
     public SystemHealthLight Light { get; init; }
     public IReadOnlyList<SystemHealthItem> Items { get; init; } = [];
+
+    /// <summary>主機資源明細（磁碟清單、網卡流量）；只有健康頁的完整報告有。</summary>
+    public HostResourceDetails? HostResources { get; init; }
+}
+
+/// <summary>主機資源明細：CPU 取樣、記憶體、磁碟（評分與不評分）。</summary>
+public sealed class HostResourceDetails
+{
+    public required HostResourceSnapshot Snapshot { get; init; }
+    public MemoryInfo? Memory { get; init; }
+    public long ProcessWorkingSetBytes { get; init; }
+    public IReadOnlyList<HostDriveUsage> Drives { get; init; } = [];
 }
 
 public sealed class SystemHealthItem

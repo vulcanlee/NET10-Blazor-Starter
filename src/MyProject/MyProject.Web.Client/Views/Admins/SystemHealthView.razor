@@ -56,6 +56,65 @@ else
             </div>
         </section>
 
+        @* 主機資源明細：CPU、記憶體在上面的卡片；這裡列磁碟機（評分的在前）與網路介面（只顯示、不評分）。 *@
+        <section class="system-health-section">
+            <h2>主機資源明細</h2>
+            <h3 class="host-table-title">磁碟機</h3>
+            <p class="host-table-hint">「列入評分」的是網站程式與資料目錄所在的磁碟，門檻沿用系統參數「系統巡檢報告」的容量設定；其他本機硬碟只列出、不評分。</p>
+            <div class="host-table-wrap">
+                <Table TItem="SystemHealthDriveDto"
+                       ScrollX="1080"
+                       DataSource="@report.HostResources.Drives"
+                       Size="TableSize.Small"
+                       HidePagination="true"
+                       RowKey="@(drive => drive.Root)">
+                    <ColumnDefinitions>
+                        <Column TData="string" Title="磁碟" Width="160">
+                            <span class="drive-root">
+                                @if (context.IsScored)
+                                {
+                                    <span class="traffic-light small @GetLightClass(context.Light)" aria-hidden="true"></span>
+                                }
+                                @context.Root
+                            </span>
+                        </Column>
+                        <Column TData="string" Title="用途" Width="300">@(context.Purposes.Count == 0 ? "－" : string.Join("、", context.Purposes))</Column>
+                        <Column TData="string" Title="總容量" Width="110">@FormatBytesOrDash(context.TotalBytes)</Column>
+                        <Column TData="string" Title="已用" Width="110">@(context is { TotalBytes: { } total, FreeBytes: { } free } ? FormatBytesOrDash(total - free) : "－")</Column>
+                        <Column TData="string" Title="已用 %" Width="90">@(context.FreePercent is { } usedBase ? $"{100 - usedBase:0.#}%" : "－")</Column>
+                        <Column TData="string" Title="可用" Width="110">@(context.FreeBytes is null ? "無法讀取" : FormatBytesOrDash(context.FreeBytes))</Column>
+                        <Column TData="string" Title="可用 %" Width="90">@(context.FreePercent is { } percent ? $"{percent:0.#}%" : "－")</Column>
+                        <Column TData="string" Title="評分" Width="110">@(context.IsScored ? GetStatusText(context.Status) : "不評分")</Column>
+                    </ColumnDefinitions>
+                </Table>
+            </div>
+
+            <h3 class="host-table-title">網路介面</h3>
+            <p class="host-table-hint">只顯示、不評分。@(string.IsNullOrEmpty(report.HostResources.NetworkWindowText) ? "網站剛啟動，還沒有取樣。" : $"收送速率是{report.HostResources.NetworkWindowText}的平均。")</p>
+            @if (report.HostResources.NetworkInterfaces.Count == 0)
+            {
+                <div class="empty-log">沒有可顯示的網路介面。</div>
+            }
+            else
+            {
+                <div class="host-table-wrap">
+                    <Table TItem="SystemHealthNetworkDto"
+                           ScrollX="660"
+                           DataSource="@report.HostResources.NetworkInterfaces"
+                           Size="TableSize.Small"
+                           HidePagination="true"
+                           RowKey="@(nic => nic.Name)">
+                        <ColumnDefinitions>
+                            <Column TData="string" Title="名稱" Width="260">@context.Name</Column>
+                            <Column TData="string" Title="連線速度" Width="120">@FormatLinkSpeed(context.SpeedBitsPerSecond)</Column>
+                            <Column TData="string" Title="平均接收" Width="140">@FormatRate(context.ReceiveBytesPerSecond)</Column>
+                            <Column TData="string" Title="平均傳送" Width="140">@FormatRate(context.SendBytesPerSecond)</Column>
+                        </ColumnDefinitions>
+                    </Table>
+                </div>
+            }
+        </section>
+
         <section class="system-health-section">
             <h2>寄信測試</h2>
             <div class="email-test">
