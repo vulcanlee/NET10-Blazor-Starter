@@ -83,6 +83,7 @@ public sealed class SystemHealthController : ControllerBase
             IsEmailEnabled = isEmailEnabled,
             EmailProviderText = isEmailEnabled ? provider.ToString() : "None（未啟用）",
             DefaultTestEmailTo = currentUserService.CurrentUser.Email,
+            HostResources = ToDto(report.HostResources),
         };
         logger.LogInformation("System health report generated from the API. Score={Score}", report.Score);
         return Ok(ApiResult<SystemHealthReportDto>.SuccessResult(dto, "取得系統健康報告成功"));
@@ -153,6 +154,38 @@ public sealed class SystemHealthController : ControllerBase
     }
 
     private static SystemHealthTestResultDto ToDto(VerifyRecordResult result) => new() { Success = result.Success, Message = result.Message };
+
+    private static SystemHealthHostResourcesDto ToDto(HostResourceDetails? details)
+    {
+        if (details is null)
+        {
+            return new SystemHealthHostResourcesDto();
+        }
+
+        var snapshot = details.Snapshot;
+        return new SystemHealthHostResourcesDto
+        {
+            Drives = details.Drives.Select(x => new SystemHealthDriveDto
+            {
+                Root = x.Root,
+                Purposes = x.Purposes.ToList(),
+                TotalBytes = x.TotalBytes,
+                FreeBytes = x.FreeBytes,
+                FreePercent = x.FreePercent,
+                IsScored = x.IsScored,
+                Status = x.Status.ToString(),
+                Light = SystemHealthScoreCalculator.GetLight(x.Status).ToString(),
+            }).ToList(),
+            NetworkInterfaces = snapshot.Networks.Select(x => new SystemHealthNetworkDto
+            {
+                Name = x.Name,
+                SpeedBitsPerSecond = x.SpeedBitsPerSecond,
+                ReceiveBytesPerSecond = x.ReceiveBytesPerSecond,
+                SendBytesPerSecond = x.SendBytesPerSecond,
+            }).ToList(),
+            NetworkWindowText = snapshot.Window > TimeSpan.Zero ? SystemHealthService.WindowText(snapshot.Window) : string.Empty,
+        };
+    }
 
     private static LogEntryDto ToDto(LogEntry entry) => new()
     {

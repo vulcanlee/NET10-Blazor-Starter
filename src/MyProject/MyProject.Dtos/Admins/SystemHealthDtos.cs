@@ -29,6 +29,60 @@ public class SystemHealthReportDto
 
     /// <summary>測試信收件者的預設值（目前使用者的 Email）。</summary>
     public string? DefaultTestEmailTo { get; set; }
+
+    /// <summary>主機資源明細（磁碟機與網路介面）。</summary>
+    public SystemHealthHostResourcesDto HostResources { get; set; } = new();
+}
+
+/// <summary>主機資源明細：CPU、記憶體已在檢查項目卡片裡，這裡放磁碟機與網路介面的表格。</summary>
+public class SystemHealthHostResourcesDto
+{
+    /// <summary>先列評分的磁碟，再列其他本機硬碟（不評分）。</summary>
+    public List<SystemHealthDriveDto> Drives { get; set; } = [];
+
+    /// <summary>啟用中的網卡（只顯示、不評分）。</summary>
+    public List<SystemHealthNetworkDto> NetworkInterfaces { get; set; } = [];
+
+    /// <summary>網路平均速率的取樣範圍文字，例如「近 5 分鐘」；還沒有取樣時為空字串。</summary>
+    public string NetworkWindowText { get; set; } = string.Empty;
+}
+
+/// <summary>一顆磁碟。</summary>
+public class SystemHealthDriveDto
+{
+    /// <summary>磁碟根目錄；讀不到時是設定的路徑。</summary>
+    public string Root { get; set; } = string.Empty;
+
+    /// <summary>放在這顆磁碟上的東西（程式、資料庫、各資料目錄）；不評分的磁碟是空的。</summary>
+    public List<string> Purposes { get; set; } = [];
+
+    /// <summary>讀不到時為 null。</summary>
+    public long? TotalBytes { get; set; }
+
+    public long? FreeBytes { get; set; }
+
+    public double? FreePercent { get; set; }
+
+    public bool IsScored { get; set; }
+
+    /// <summary>Healthy、Degraded、Unhealthy（不評分的磁碟一律 Healthy）。</summary>
+    public string Status { get; set; } = string.Empty;
+
+    /// <summary>Green、Yellow、Red。</summary>
+    public string Light { get; set; } = string.Empty;
+}
+
+/// <summary>一張網卡的平均流量。</summary>
+public class SystemHealthNetworkDto
+{
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>連線速度（bit/s）；讀不到為 0 以下。</summary>
+    public long SpeedBitsPerSecond { get; set; }
+
+    public double ReceiveBytesPerSecond { get; set; }
+
+    public double SendBytesPerSecond { get; set; }
 }
 
 /// <summary>一個檢查項目。</summary>

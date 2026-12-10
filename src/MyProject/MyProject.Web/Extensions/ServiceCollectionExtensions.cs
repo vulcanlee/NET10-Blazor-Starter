@@ -113,6 +113,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDatabaseUsageService, DatabaseUsageService>();
         services.AddScoped<IHealthLogReader, HealthLogReader>();
         services.AddScoped<ISystemHealthService, SystemHealthService>();
+        // 主機資源背景取樣（CPU、網路每 5 秒，保留 5 分鐘）：健康頁讀同一個實例。
+        services.AddSingleton<HostResourceSampler>();
+        services.AddHostedService(sp => sp.GetRequiredService<HostResourceSampler>());
         services.AddScoped<NotificationTestService>();
         services.AddScoped<ICurrentUserLoader, CurrentUserLoader>();
         services.AddSingleton<IRefreshTokenStore, RefreshTokenStore>();

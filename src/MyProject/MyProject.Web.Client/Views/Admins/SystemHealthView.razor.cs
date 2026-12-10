@@ -161,5 +161,17 @@ namespace MyProject.Web.Client.Views.Admins
                 _ => "異常"
             };
         }
+
+        private static string FormatBytesOrDash(long? bytes) => bytes is { } value ? SizeFormatHelper.FormatBytes(value) : "－";
+
+        private static string FormatRate(double bytesPerSecond) => $"{SizeFormatHelper.FormatBytes((long)Math.Round(bytesPerSecond))}/s";
+
+        /// <summary>網卡連線速度（bit/s）；讀不到（0 以下）顯示「－」。</summary>
+        private static string FormatLinkSpeed(long bitsPerSecond) => bitsPerSecond switch
+        {
+            <= 0 => "－",
+            >= 1_000_000_000 => $"{bitsPerSecond / 1_000_000_000d:0.#} Gbps",
+            _ => $"{bitsPerSecond / 1_000_000d:0.#} Mbps",
+        };
     }
 }

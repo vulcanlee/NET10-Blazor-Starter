@@ -14,6 +14,7 @@ using MyProject.Web.Configuration;
 using MyProject.Web.Diagnostics;
 using MyProject.Web.Email;
 using MyProject.Web.Scheduling;
+using MyProject.Web.SystemReports;
 using MyProject.Share.Helpers;
 
 namespace MyProject.Web.Health;
@@ -24,7 +25,7 @@ public interface ISystemHealthService
 
     /// <summary>
     /// 不花錢、不對外連線的檢查項目（0.10.39 起，給系統巡檢報告）：略過 LLM API 探測（會計費）與寄信伺服器登入，
-    /// 其餘 12 項照常檢查。AI 與寄信的健康改由報告從實際的呼叫與寄信紀錄判斷。
+    /// 其餘 14 項照常檢查。AI 與寄信的健康改由報告從實際的呼叫與寄信紀錄判斷。
     /// ⚠️ 項目的 <see cref="SystemHealthItem.Evidence"/> 含路徑與設定值，不可以放進報告內容。
     /// </summary>
     Task<IReadOnlyList<SystemHealthItem>> GetPassiveItemsAsync(CancellationToken cancellationToken = default);
@@ -55,6 +56,9 @@ public sealed class SystemHealthService : ISystemHealthService
     private readonly LoggingPipelineMonitor pipelineMonitor;
     private readonly ChannelReader<ExceptionLogEntry> exceptionQueue;
     private readonly ScheduledJobOverviewService scheduledJobOverview;
+    private readonly HostResourceSampler hostResourceSampler;
+    private readonly IOptionsMonitor<SystemReportSettings> systemReportOptions;
+    private readonly INLogFilePathResolver nlogPathResolver;
 
     public SystemHealthService(
         BackendDBContext context,
@@ -79,8 +83,14 @@ public sealed class SystemHealthService : ISystemHealthService
         LoggingPipelineMonitor pipelineMonitor,
         ChannelReader<ExceptionLogEntry> exceptionQueue,
         ScheduledJobOverviewService scheduledJobOverview,
-        IOptionsMonitor<AiModelSettings> aiModelOptions)
+        IOptionsMonitor<AiModelSettings> aiModelOptions,
+        HostResourceSampler hostResourceSampler,
+        IOptionsMonitor<SystemReportSettings> systemReportOptions,
+        INLogFilePathResolver nlogPathResolver)
     {
+        this.hostResourceSampler = hostResourceSampler;
+        this.systemReportOptions = systemReportOptions;
+        this.nlogPathResolver = nlogPathResolver;
         this.aiModelOptions = aiModelOptions;
         this.scheduledJobOverview = scheduledJobOverview;
         this.pipelineMonitor = pipelineMonitor;
@@ -108,6 +118,7 @@ public sealed class SystemHealthService : ISystemHealthService
 
     public async Task<SystemHealthReport> GetReportAsync(CancellationToken cancellationToken = default)
     {
+        var host = ReadHostResources();
         var items = new List<SystemHealthItem>
         {
             CheckApplication(),
@@ -116,7 +127,9 @@ public sealed class SystemHealthService : ISystemHealthService
             CheckLogging(),
             CheckAuthentication(),
             CheckFileSystem(),
-            CheckHostResources(),
+            CheckCpu(host.Snapshot),
+            CheckMemory(host.Memory, host.ProcessWorkingSetBytes),
+            CheckDiskSpace(host.Drives),
             CheckSecuritySettings(),
             await CheckAiAsync(cancellationToken),
             await CheckCacheAsync(cancellationToken),
@@ -134,12 +147,16 @@ public sealed class SystemHealthService : ISystemHealthService
             Score = score,
             Status = SystemHealthScoreCalculator.GetStatus(score),
             Light = SystemHealthScoreCalculator.GetLight(score),
-            Items = items
+            Items = items,
+            HostResources = host,
         };
     }
 
     public async Task<IReadOnlyList<SystemHealthItem>> GetPassiveItemsAsync(CancellationToken cancellationToken = default)
-        =>
+    {
+        // 磁碟空間也在這裡（項目清單與健康頁一致），但巡檢報告不把它轉成發現：容量由 CAP-VOLUME 負責。
+        var host = ReadHostResources();
+        return
         [
             CheckApplication(),
             CheckApi(),
@@ -147,13 +164,16 @@ public sealed class SystemHealthService : ISystemHealthService
             CheckLogging(),
             CheckAuthentication(),
             CheckFileSystem(),
-            CheckHostResources(),
+            CheckCpu(host.Snapshot),
+            CheckMemory(host.Memory, host.ProcessWorkingSetBytes),
+            CheckDiskSpace(host.Drives),
             CheckSecuritySettings(),
             await CheckCacheAsync(cancellationToken),
             CheckAiPricing(),
             CheckLoggingPipeline(),
             await CheckScheduledJobsAsync(),
         ];
+    }
 
     private SystemHealthItem CheckApplication()
     {
@@ -515,25 +535,168 @@ public sealed class SystemHealthService : ISystemHealthService
             problems.Count == 0 ? null : string.Join(" ", problems));
     }
 
-    private SystemHealthItem CheckHostResources()
+    /// <summary>「磁碟空間」評分目錄的用途名稱（鍵是 <see cref="FileSystemPaths"/> 的鍵）。</summary>
+    private static readonly Dictionary<string, string> DiskPurposeLabels = new(StringComparer.Ordinal)
     {
-        var process = Process.GetCurrentProcess();
-        var currentDriveRoot = Path.GetPathRoot(AppContext.BaseDirectory);
-        var drive = string.IsNullOrWhiteSpace(currentDriveRoot)
-            ? null
-            : DriveInfo.GetDrives().FirstOrDefault(item => string.Equals(item.Name, currentDriveRoot, StringComparison.OrdinalIgnoreCase));
-        var freeGb = drive is null ? 0 : drive.AvailableFreeSpace / 1024d / 1024d / 1024d;
-        var status = drive is null || freeGb >= 1
-            ? SystemHealthStatus.Healthy
-            : SystemHealthStatus.Degraded;
+        ["Database"] = "資料庫",
+        ["Download"] = "下載暫存",
+        ["Upload"] = "上傳暫存",
+        ["ProjectFile"] = "專案附件",
+        ["Exception"] = "例外堆疊檔",
+        ["TokenUsage"] = "Token 用量原始檔",
+        ["AiCallLog"] = "AI 對話紀錄",
+        ["AiAgentConversation"] = "Agent 對話與巡檢報告",
+        ["AuditContent"] = "稽核內容檔",
+        ["DataProtectionKey"] = "資料保護金鑰",
+        ["Backup"] = "系統備份",
+        ["AuditKey"] = "稽核金鑰",
+    };
+
+    /// <summary>
+    /// 讀這台電腦的 CPU（背景取樣）、記憶體與磁碟。評分的磁碟＝程式目錄、<see cref="FileSystemPaths"/> 全部資料目錄與日誌目錄所在的磁碟；
+    /// 其他本機硬碟只列出不評分。
+    /// </summary>
+    private HostResourceDetails ReadHostResources()
+    {
+        MemoryInfo? memory = null;
+        try
+        {
+            memory = HostResourceReader.ReadMemory();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Health check failed. Check={Check}", "Memory");
+        }
+
+        var scoredPaths = new List<KeyValuePair<string, string?>> { new("程式", AppContext.BaseDirectory) };
+        scoredPaths.AddRange(FileSystemPaths(systemSettingsOptions.Value.ExternalFileSystem)
+            .Select(x => new KeyValuePair<string, string?>(DiskPurposeLabels.GetValueOrDefault(x.Key, x.Key), x.Value)));
+        scoredPaths.Add(new("日誌檔", nlogPathResolver.GetLogDirectory()));
+
+        using var process = Process.GetCurrentProcess();
+        return new HostResourceDetails
+        {
+            Snapshot = hostResourceSampler.GetSnapshot(),
+            Memory = memory,
+            ProcessWorkingSetBytes = process.WorkingSet64,
+            Drives = HostResourceRules.CollectDrives(scoredPaths, VolumeResolver.Resolve, ReadLocalFixedDrives(), systemReportOptions.CurrentValue),
+        };
+    }
+
+    /// <summary>已就緒的本機硬碟（不含網路磁碟、光碟、抽取式裝置）。</summary>
+    private List<VolumeInfo> ReadLocalFixedDrives()
+    {
+        var drives = new List<VolumeInfo>();
+        try
+        {
+            foreach (var drive in DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed))
+            {
+                try
+                {
+                    if (drive.IsReady)
+                    {
+                        drives.Add(new VolumeInfo(drive.RootDirectory.FullName, drive.TotalSize, drive.AvailableFreeSpace));
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogDebug(ex, "Health check skipped a drive. Check={Check}", "Disk");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Health check failed. Check={Check}", "Disk");
+        }
+
+        return drives;
+    }
+
+    private static string FormatPercent(double value) => $"{value:0.#}%";
+
+    private static SystemHealthItem CheckCpu(HostResourceSnapshot snapshot)
+    {
+        var status = HostResourceRules.EvaluateCpu(snapshot);
+        var current = snapshot.CpuCurrentPercent is { } c ? FormatPercent(c) : "－";
+        string evidence;
+        if (!snapshot.CpuSupported)
+        {
+            evidence = "無法取得這台電腦的 CPU 使用率（不扣分）。";
+        }
+        else if (!HostResourceRules.HasEnoughCpuSamples(snapshot))
+        {
+            evidence = $"取樣中（已取樣 {(int)snapshot.Window.TotalSeconds} 秒，滿 1 分鐘後才判定）；目前：{current}；邏輯處理器：{Environment.ProcessorCount} 個。";
+        }
+        else
+        {
+            evidence = $"{WindowText(snapshot.Window)}平均：{FormatPercent(snapshot.CpuAveragePercent!.Value)}；目前：{current}；邏輯處理器：{Environment.ProcessorCount} 個。";
+        }
 
         return CreateItem(
-            "主機資源",
-            "Host",
+            "CPU",
+            "Cpu",
             5,
             status,
-            $"Working set：{process.WorkingSet64 / 1024 / 1024} MB；磁碟可用空間：{freeGb:N2} GB。",
-            status == SystemHealthStatus.Healthy ? null : "目前磁碟可用空間低於 1 GB。");
+            evidence,
+            status switch
+            {
+                SystemHealthStatus.Unhealthy => $"CPU {WindowText(snapshot.Window)}平均使用率達 {HostResourceRules.CpuUnhealthyPercent}% 以上。",
+                SystemHealthStatus.Degraded => $"CPU {WindowText(snapshot.Window)}平均使用率達 {HostResourceRules.CpuDegradedPercent}% 以上。",
+                _ => null,
+            });
+    }
+
+    /// <summary>「近 N 分鐘」：取樣不滿 5 分鐘時照實際分鐘數寫，不滿 1 分鐘寫秒數。</summary>
+    internal static string WindowText(TimeSpan window) => window < TimeSpan.FromMinutes(1)
+        ? $"近 {(int)window.TotalSeconds} 秒"
+        : $"近 {(int)Math.Round(window.TotalMinutes)} 分鐘";
+
+    private static SystemHealthItem CheckMemory(MemoryInfo? memory, long processWorkingSetBytes)
+    {
+        var status = HostResourceRules.EvaluateMemory(memory);
+        var process = $"本網站使用：{SizeFormatHelper.FormatBytes(processWorkingSetBytes)}";
+        var evidence = memory is { } m
+            ? $"實體記憶體：共 {SizeFormatHelper.FormatBytes(m.TotalBytes)}，可用 {SizeFormatHelper.FormatBytes(m.AvailableBytes)}（{FormatPercent(m.AvailableBytes * 100.0 / m.TotalBytes)}）；{process}。"
+            : $"無法取得這台電腦的記憶體用量（不扣分）；{process}。";
+
+        return CreateItem(
+            "記憶體",
+            "Memory",
+            5,
+            status,
+            evidence,
+            status switch
+            {
+                SystemHealthStatus.Unhealthy => $"可用實體記憶體低於 {HostResourceRules.MemoryUnhealthyFreePercent}%。",
+                SystemHealthStatus.Degraded => $"可用實體記憶體低於 {HostResourceRules.MemoryDegradedFreePercent}%。",
+                _ => null,
+            });
+    }
+
+    private SystemHealthItem CheckDiskSpace(IReadOnlyList<HostDriveUsage> drives)
+    {
+        var settings = systemReportOptions.CurrentValue;
+        var scored = drives.Where(x => x.IsScored).ToList();
+        var status = HostResourceRules.Worst(scored);
+        var evidence = scored.Count == 0
+            ? "沒有需要評分的磁碟。"
+            : string.Join("；", scored.Select(x => x.FreePercent is { } percent
+                ? $"{x.Root}（{string.Join("、", x.Purposes)}）共 {SizeFormatHelper.FormatBytes(x.TotalBytes!.Value)}，已用 {SizeFormatHelper.FormatBytes(x.TotalBytes.Value - x.FreeBytes!.Value)}（{FormatPercent(100 - percent)}），可用 {SizeFormatHelper.FormatBytes(x.FreeBytes.Value)}（{FormatPercent(percent)}）"
+                : $"{x.Root}（{string.Join("、", x.Purposes)}）無法讀取")) + "。";
+
+        var problems = scored.Where(x => x.Status != SystemHealthStatus.Healthy).Select(x => x.FreePercent is null
+            ? $"{x.Root} 無法讀取容量"
+            : x.Status == SystemHealthStatus.Unhealthy
+                ? $"{x.Root} 可用空間低於 {settings.CapacityRedFreePercent}%{(settings.CapacityRedFreeGb > 0 ? $" 或 {settings.CapacityRedFreeGb} GB" : string.Empty)}"
+                : $"{x.Root} 可用空間低於 {settings.EffectiveOrangeFreePercent}%").ToList();
+
+        return CreateItem(
+            "磁碟空間",
+            "Disk",
+            10,
+            status,
+            evidence,
+            problems.Count == 0 ? null : string.Join("；", problems) + "。");
     }
 
     private SystemHealthItem CheckSecuritySettings()
