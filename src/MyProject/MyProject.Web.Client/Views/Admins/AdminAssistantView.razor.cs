@@ -30,9 +30,52 @@ public partial class AdminAssistantView : IDisposable
 
     private const string UnexpectedMessage = "系統管理助理發生未預期的錯誤，請稍後再試。";
 
-    /// <summary>空白對話時的範例問句。</summary>
-    private static readonly IReadOnlyList<string> SamplePrompts =
-        ["幫我巡一下系統", "最近排程的執行狀況", "昨晚備份為什麼失敗", "哪些帳號超過 180 天沒登入", "把日誌等級調成 Debug"];
+    /// <summary>
+    /// 空白對話時的範例問句，依領域分組；每句都要是助理現有工具答得出來的。
+    /// 「幫我巡一下系統」e2e（system-reports.mjs R13）有用，不要改字。
+    /// </summary>
+    private static readonly IReadOnlyList<SampleGroup> SampleGroups =
+    [
+        new("巡檢與健康",
+        [
+            "幫我巡一下系統", "幫我巡一下這個月 1 號到今天", "系統健康狀況如何，有哪些項目不是綠燈",
+            "主機的 CPU、記憶體、磁碟空間夠不夠", "最近 7 天作業系統有沒有異常事件", "HTTPS 憑證什麼時候到期",
+            "資料庫現在佔多少空間、哪張表最大",
+        ]),
+        new("日誌與錯誤",
+        [
+            "最近 24 小時有哪些錯誤日誌", "今天早上有沒有異常的警告", "最近有哪些系統例外，哪一種最多",
+            "最新一筆系統例外的堆疊在講什麼", "目前的日誌等級是什麼", "寄信最近有沒有失敗",
+        ]),
+        new("排程與備份",
+        [
+            "最近排程的執行狀況", "有哪些排程最近失敗過", "昨晚備份為什麼失敗", "目前有哪些備份，最新的是什麼時候",
+            "哪些排程被停用了", "系統巡檢日報幾點產生",
+        ]),
+        new("帳號與安全",
+        [
+            "哪些帳號超過 180 天沒登入", "帳號安全總覽", "目前有哪些帳號被鎖定", "哪些帳號還沒設定兩步驟驗證",
+            "有哪些管理員帳號", "有哪些角色，各有多少人", "最近 7 天誰改過角色權限", "昨天有哪些登入失敗",
+        ]),
+        new("稽核紀錄",
+        [
+            "最近 24 小時有誰刪除了資料", "最近 24 小時有哪些失敗的操作", "最近 7 天有哪些權限被拒的紀錄",
+        ]),
+        new("AI 用量",
+        [
+            "這個月 AI 花了多少錢", "哪個功能最花 AI 費用", "哪些人用 AI 最多", "AI 用量上限還剩多少",
+            "最近有哪些失敗的 AI 呼叫", "目前用的是哪些提示詞版本",
+        ]),
+        new("資料與設定",
+        [
+            "各類資料保留多久", "預覽一下會清掉多少舊資料", "目前有哪些系統參數和設定檔不同", "目前有哪些公告",
+        ]),
+        new("修改（會先請你核准）",
+        [
+            "把日誌等級調成 Debug", "把日誌等級還原預設", "發一則測試通知給管理員", "立即執行系統備份",
+            "解除被鎖定的帳號", "新增一則系統維護公告",
+        ]),
+    ];
 
     /// <summary>AI 回覆的 HTML（以紀錄物件為鍵，每則只轉一次）；null 表示內容異常龐大、不顯示。</summary>
     private readonly Dictionary<AiAgentTranscriptEntry, string?> htmlCache = [];
@@ -644,4 +687,7 @@ public partial class AdminAssistantView : IDisposable
         isDisposed = true;
         cts?.Cancel();
     }
+
+    /// <summary>一組範例問句：組名與問句。</summary>
+    private sealed record SampleGroup(string Title, IReadOnlyList<string> Prompts);
 }

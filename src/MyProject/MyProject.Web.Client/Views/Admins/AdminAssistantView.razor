@@ -93,12 +93,18 @@ else
                     @if (entries.Count == 0 && isRunning == false)
                     {
                         <div class="agent-playground-empty">試試看（點一下會填進輸入框）：</div>
-                        <div class="admin-assistant-samples">
-                            @foreach (var sample in SamplePrompts)
-                            {
-                                <button type="button" class="admin-assistant-sample" @onclick="@(() => inputText = sample)">@sample</button>
-                            }
-                        </div>
+                        @foreach (var group in SampleGroups)
+                        {
+                            <div class="admin-assistant-sample-group">
+                                <span class="admin-assistant-sample-title">@group.Title</span>
+                                <div class="admin-assistant-samples">
+                                    @foreach (var sample in group.Prompts)
+                                    {
+                                        <button type="button" class="admin-assistant-sample" @onclick="@(() => inputText = sample)">@sample</button>
+                                    }
+                                </div>
+                            </div>
+                        }
                     }
 
                     @foreach (var entry in entries)
