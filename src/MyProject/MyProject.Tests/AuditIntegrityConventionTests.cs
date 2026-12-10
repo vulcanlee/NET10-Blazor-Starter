@@ -98,6 +98,7 @@ public sealed class AuditIntegrityConventionTests
 
     private static ExternalFileSystem ValidPaths() => new()
     {
+        DataRootPath = @"C:\data\app",
         DatabasePath = @"C:\data\app\DB",
         DownloadPath = @"C:\data\app\Download",
         UploadPath = @"C:\data\app\Upload",

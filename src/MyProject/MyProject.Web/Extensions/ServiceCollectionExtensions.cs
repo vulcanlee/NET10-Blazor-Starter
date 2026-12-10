@@ -381,7 +381,7 @@ public static class ServiceCollectionExtensions
             "記下各磁碟、資料庫與資料目錄的用量，系統巡檢報告用它預估「幾天後用完」。", "0 5 * * *");
         services.AddScheduledJob<SystemBackupJob>(
             SystemBackupJob.JobName, "系統備份",
-            "備份資料庫、專案附件、例外堆疊檔、Token 原始檔、稽核內容檔與金鑰環到備份目錄，並依保留份數刪除較舊的備份（份數在「系統參數」頁設定，預設 7 份）。", "0 2 * * *");
+            "備份資料庫與資料根目錄底下全部的檔案（不含備份目錄與稽核金鑰）到備份目錄，並依保留份數刪除較舊的備份（份數在「系統參數」頁設定，預設 7 份）。", "0 2 * * *");
         services.AddScheduledJob<PasswordExpiryReminderJob>(
             PasswordExpiryReminderJob.JobName, "密碼到期提醒",
             "密碼在 7 天內到期的使用者各收到一則站內通知（密碼有效天數在「系統參數」頁設定，預設 0 = 不過期，此時不動作）。", "0 8 * * *");

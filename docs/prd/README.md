@@ -1,10 +1,10 @@
 ﻿# prd — 產品需求文件主控台
 
-- 文件版本：2.51
+- 文件版本：2.52
 - 文件狀態：維護中
-- 現行系統版本：0.10.42
+- 現行系統版本：0.10.58
 - 首次實作版本：0.4.23
-- 最後核對日期：2026/11/23
+- 最後核對日期：2026/12/10
 
 本目錄是產品需求的單一入口。PRD 以**產品能力**為單位；「已實作／部分實作」描述程式現況，「規劃中」必須獨立分區，不代表系統已提供。本專案為通用 Blazor 腳手架，**內建 LLM 日誌分析、AI 例外分析（0.9.68 起，系統例外紀錄明細窗，含針對單筆例外的多輪追問）、Token 用量／費用計價、AI 對話紀錄（0.9.72 起，管理員專屬、保存完整 Prompt／Response）、系統管理助理（0.9.155 起，管理員專屬、會呼叫工具的 AI 代理人，異動須經核准；0.9.161 起每天定時巡檢，0.10.39 起由「系統巡檢報告」取代，見「系統巡檢報告」PRD；0.9.142～0.10.21 另有 Agent 測試台與多 Agent 工作流程，0.10.22 起已移除，可從 git 標籤 `AI助理-0.10.21` 取回）**（見「日誌檢視」「系統例外紀錄」「Token 用量」「LLM 呼叫費用估算」「AI 對話紀錄」PRD，機制見 [AI 日誌分析](../features/AI日誌分析.md)、[AI 例外分析](../features/AI例外分析.md)），但**不含 RAG／向量檢索／通用對話機器人**；PRD 內容一律以程式碼、`Menu.json` 與測試為準。
 
@@ -27,7 +27,7 @@
 | Token 用量 | [Token 用量](Token用量-prd.md) | `/token-usage` | `Web.Client/Pages/TokenUsagePage.razor`（0.10.5 起 WASM）、`TokenUsageController`、`ITokenUsageRecorder`、`TokenUsageLogService`、`TokenUsageRawStore` | 已實作（0.9.17 起每列含費用估算；0.9.50 起有「最近 1／7／30 天」摘要卡與每日費用趨勢；0.9.51 起 PDF 可只匯出目前頁籤且含趨勢；0.9.55 起有折線趨勢圖頁籤，PDF 同步輸出；0.9.141 起串流途中停止的呼叫記一筆「已取消」；0.9.142 起加 `RunId`；0.9.142～0.10.21 另有作業「Agent 測試台」「專案狀態報告」「多觀點審查」；0.9.155 起作業「系統管理助理」「系統管理助理（分派）」；0.9.161 起作業「系統管理助理（排程巡檢）」，0.10.39 起改為「系統巡檢報告（AI 說明）」；0.10.5 起改用 WebAssembly，管理員專用 API `api/v1/token-usage`，明細排序修正為依點選方向、PDF 由伺服器依同條件重查，WASM 遷移 M6）| 0.10.22 |
 | AI 對話紀錄 | [AI 對話紀錄](AI對話紀錄-prd.md) | `/ai-call-logs`（`?callId=` 深連結）| `Web.Client/Pages/AiCallLogPage.razor`（0.10.5 起 WASM）、`AiCallLogsController`、`IAiCallLogRecorder`、`AiCallLogService`、`AiCallLogFileStore`、`AiCallCapture`、`AiCallLogRetentionJob` | 已實作（0.9.72；0.9.96 起自動過期改由排程作業執行；0.9.141 起串流呼叫保存 SSE 原文；0.9.142 起明細顯示執行編號與同一次執行；0.9.149 起解析 Responses API 格式、顯示工具呼叫與工具結果；0.9.155 起含系統管理助理與分派，0.9.161 起含定時巡檢，0.10.39 起改為系統巡檢報告的 AI 說明；0.10.5 起改用 WebAssembly，管理員專用 API `api/v1/ai-call-logs`，排序修正為依點選方向，WASM 遷移 M6）| 0.10.22 |
 | 系統管理助理 | [系統管理助理](系統管理助理-prd.md) | `/admin-assistant`（管理員專屬）| `Ai/Agents/AdminAssistant/*`（`AdminAssistantTurnPlanner`、`AdminAssistantAgent`、`MonitoringAssistantTools`、`OpsAssistantTools`、`AccountsAssistantTools`、`AiAssistantTools`、`AdminAssistantMutation`）、`Ai/Agents/AiAgentTurn.cs`、`Web.Client/Views/Admins/AdminAssistantView`（0.10.7 起 WASM）、`AdminAssistantController` | 已實作（0.9.155 里程碑 1：自動分派領域、監控與診斷及排程的唯讀工具；0.9.157 里程碑 2：四大類共 26 個唯讀工具與巡檢報告；0.9.158 里程碑 3：22 個經核准才執行的可復原異動工具；0.9.159 里程碑 4：15 個不可復原的異動工具與紅字＋輸入確認的核准窗；0.9.161 第二版定時巡檢：排程作業 `AdminPatrol` 預設每天 07:30、存「巡檢報告」、需要注意時站內＋Email 通知全體管理員（0.10.39 起由「系統巡檢報告」取代，排程與相關程式已移除）；0.10.7 起改用 WebAssembly，管理員專用 API `api/v1/admin-assistant`，網址帶對話、同一段對話排隊、核准只執行一次，WASM 遷移 M8；0.10.42 起對話中的巡檢改用系統巡檢報告的規則引擎〔巡檢工具 `run_system_report`，回覆下方有報告卡片〕）| 0.10.42 |
-| 系統備份與還原 | [系統備份與還原](系統備份與還原-prd.md) | `/backups`、`api/v1/backups`、`GET api/v1/downloads/{票證}` | `Web.Client/Pages/BackupPage.razor`（0.10.6 起 WASM）、`Web/Backup/*`、`SystemBackupJob`、`BackupsController`、`DownloadsController`、`scripts/Restore-Backup.ps1` | 已實作（0.9.99；0.9.143 起可選備份 Agent 對話，0.9.161 起含巡檢報告的內容檔，0.10.39 起是系統巡檢報告的內容檔；0.9.175 起刻意不含稽核防竄改金鑰；0.10.6 起改用 WebAssembly，下載改用一次性票證、不能續傳，退役 `BackupController`，WASM 遷移 M7）| 0.10.22 |
+| 系統備份與還原 | [系統備份與還原](系統備份與還原-prd.md) | `/backups`、`api/v1/backups`、`GET api/v1/downloads/{票證}` | `Web.Client/Pages/BackupPage.razor`（0.10.6 起 WASM）、`Web/Backup/*`、`SystemBackupJob`、`BackupsController`、`DownloadsController`、`scripts/Restore-Backup.ps1` | 已實作（0.9.99；0.9.143 起可選備份 Agent 對話，0.9.161 起含巡檢報告的內容檔，0.10.39 起是系統巡檢報告的內容檔；0.9.175 起刻意不含稽核防竄改金鑰；0.10.6 起改用 WebAssembly，下載改用一次性票證、不能續傳，退役 `BackupController`，WASM 遷移 M7；0.10.58 起打包資料根目錄 `DataRootPath` 底下全部〔含 AI 對話與 Agent 對話內容檔、下載與上傳暫存〕，移除兩個「要不要備份」的系統參數，manifest 格式 2）| 0.10.58 |
 | 資料保留與清理 | [資料保留與清理](資料保留與清理-prd.md) | `/data-retention` | `Web.Client/Pages/DataRetentionPage.razor`（0.10.6 起 WASM）、`DataRetentionController`、`Web/DataRetention/*`、`Scheduling/RetentionCutoffs`、各資料服務的 `GetRetentionStatsAsync` | 已實作（0.9.133；0.9.134 起含自訂清除；0.9.143 起含 Agent 對話；0.9.161 起含巡檢報告；0.10.39 起巡檢報告列含系統巡檢報告、另有容量快照列；0.9.174 起稽核分兩類保留天數；0.10.6 起改用 WebAssembly，管理員專用 API `api/v1/data-retention`，WASM 遷移 M7）| 0.10.22 |
 | 個人資料 | [個人資料](個人資料-prd.md) | `/Profile`（右上角使用者選單）| `MyProject.Web.Client` 的 `Pages/ProfilePage.razor`、`Views/Profiles/ProfileView`、`Layout/UserInitials`；`ProfileController`（`GET`／`PUT /api/v1/profile`）、`ProfileService` | 已實作（0.9.102；0.9.123 起登入紀錄顯示來源 IP；0.10.1 起在 WebAssembly 執行，WASM 遷移 M2 試點）| 0.10.18 |
 | AI 用量配額 | [AI 用量配額](AI用量配額-prd.md) | 全系統與每人的每日、每月新台幣上限，送出前擋下、80%／100% 通知 | `AiQuotaService`、`AiAccountingChatClient` | 已實作（0.9.109；0.9.140 起攔截移至記帳中介層，系統管理助理的每一次模型呼叫都檢查；沒有登入使用者的呼叫〔0.10.39 起是系統巡檢報告的 AI 說明〕只受全系統上限）| 0.10.22 |

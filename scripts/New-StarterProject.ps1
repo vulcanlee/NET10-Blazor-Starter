@@ -628,6 +628,7 @@ $environment = @{
     SystemSettings__ExternalFileSystem__DataProtectionKeyPath = (Join-Path $isolated 'Keys')
     SystemSettings__ExternalFileSystem__BackupPath      = (Join-Path $isolated 'Backup')
     SystemSettings__ExternalFileSystem__AuditKeyPath    = (Join-Path $isolated 'AuditKey')
+    SystemSettings__ExternalFileSystem__DataRootPath    = $isolated
 }
 $savedEnvironment = @{}
 foreach ($key in $environment.Keys) {

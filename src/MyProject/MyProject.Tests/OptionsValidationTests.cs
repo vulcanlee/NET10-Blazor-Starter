@@ -331,6 +331,7 @@ public sealed class OptionsValidationTests
         var settings = new SystemSettings();
         settings.SystemInformation.SystemName = "企業管理平台";
         var paths = settings.ExternalFileSystem;
+        paths.DataRootPath = @"C:\temp\app";
         paths.DatabasePath = @"C:\temp\app\DB";
         paths.DownloadPath = @"C:\temp\app\Download";
         paths.UploadPath = @"C:\temp\app\Upload";

@@ -32,6 +32,7 @@ public sealed class SystemBackupTests : IDisposable
         settings = new SystemSettings();
         settings.SystemInformation.SystemVersion = "0.9.99 (2026/10/04)";
         var paths = settings.ExternalFileSystem;
+        paths.DataRootPath = root;
         paths.DatabasePath = Dir("DB");
         paths.ProjectFilePath = Dir("ProjectFile");
         paths.ExceptionPath = Dir("Exception");
@@ -95,27 +96,79 @@ public sealed class SystemBackupTests : IDisposable
         Assert.Equal("ok", Scalar(snapshot, "PRAGMA quick_check"));
         Assert.True(Convert.ToInt32(Scalar(snapshot, "SELECT COUNT(*) FROM AuditLog")) >= 50);
 
-        Assert.Equal(
-            new[] { "AuditContentPath", "DataProtectionKeyPath", "ExceptionPath", "ProjectFilePath", "TokenUsagePath" },
-            manifest.Folders.Select(x => x.SettingKey).Order().ToArray());
-        Assert.True(File.Exists(Path.Combine(extracted, "files", "ProjectFile", "2026", "10", "b.pdf")));
-        Assert.True(File.Exists(Path.Combine(extracted, "files", "Keys", "key-1.xml")));
-        Assert.True(File.Exists(Path.Combine(extracted, "files", "AuditContent", "202610", "diff.txt")));
-        Assert.Equal(2, manifest.Folders.Single(x => x.SettingKey == "ProjectFilePath").FileCount);
-        Assert.False(Directory.Exists(Path.Combine(extracted, "files", "AiCallLog")), "AI 對話內容預設不備份。");
+        // 0.10.58 起（格式 2）：整個資料根目錄放 root/，資料目錄都在根目錄底下，所以只有一個資料夾。
+        Assert.Equal(["DataRootPath"], manifest.Folders.Select(x => x.SettingKey));
+        Assert.True(File.Exists(Path.Combine(extracted, "root", "ProjectFile", "2026", "10", "b.pdf")));
+        Assert.True(File.Exists(Path.Combine(extracted, "root", "Keys", "key-1.xml")));
+        Assert.True(File.Exists(Path.Combine(extracted, "root", "AuditContent", "202610", "diff.txt")));
+        Assert.Equal("secret prompt", File.ReadAllText(Path.Combine(extracted, "root", "AiCallLog", "call.json")));
+        // 資料庫原檔與 -wal、-shm 不打包（改放快照）。
+        Assert.False(Directory.Exists(Path.Combine(extracted, "root", "DB")));
         // 稽核防竄改金鑰刻意不進備份（0.9.175 起）：和資料庫放在一起，拿到備份的人就能重算簽章。
         Assert.Empty(Directory.EnumerateFiles(extracted, "audit-hmac.key", SearchOption.AllDirectories));
+        Assert.False(Directory.Exists(Path.Combine(extracted, "root", "Backup")), "備份目錄本身不可以打包進去。");
         AssertNoLeftovers();
     }
 
     [Fact]
-    public async Task AiCallLogs_ShouldOnlyBeIncludedWhenEnabled()
+    public async Task Backup_ShouldIncludeEverythingUnderTheDataRoot_ButNotBackupAuditKeyOrRawDatabaseFiles()
     {
-        var result = await NewService(new BackupSettings { IncludeAiCallLogs = true }).CreateAsync(JobRunTriggers.Schedule, CancellationToken.None);
+        File.WriteAllText(Path.Combine(root, "readme.txt"), "root file");
+        Directory.CreateDirectory(Path.Combine(root, "Mails", "2026"));
+        File.WriteAllText(Path.Combine(root, "Mails", "2026", "a.eml"), "mail");
+        File.WriteAllText(Path.Combine(Dir("Download"), "export.xlsx"), "temp download");
+        File.WriteAllText(Path.Combine(Dir("Upload"), "upload.tmp"), "temp upload");
+        File.WriteAllText(Path.Combine(Dir("AiAgentConversation"), "conversation.json"), "conversation");
+        File.WriteAllText(Path.Combine(settings.ExternalFileSystem.DatabasePath, "notes.txt"), "other file in DB folder");
+        File.WriteAllText(databaseFile + ".job-SystemBackup.lock", string.Empty);
+        Directory.CreateDirectory(settings.ExternalFileSystem.BackupPath);
+        File.WriteAllText(Path.Combine(settings.ExternalFileSystem.BackupPath, "backup-20261001-020000.zip"), "old backup");
+
+        var result = await NewService().CreateAsync(JobRunTriggers.Manual, CancellationToken.None);
 
         Assert.True(result.Success, result.Message);
         var extracted = Extract(Path.Combine(settings.ExternalFileSystem.BackupPath, result.FileName!));
-        Assert.Equal("secret prompt", File.ReadAllText(Path.Combine(extracted, "files", "AiCallLog", "call.json")));
+        var entries = Directory.EnumerateFiles(Path.Combine(extracted, "root"), "*", SearchOption.AllDirectories)
+            .Select(x => Path.GetRelativePath(Path.Combine(extracted, "root"), x).Replace('\\', '/'))
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("readme.txt", entries);
+        Assert.Contains("Mails/2026/a.eml", entries);
+        Assert.Contains("Download/export.xlsx", entries);
+        Assert.Contains("Upload/upload.tmp", entries);
+        Assert.Contains("AiAgentConversation/conversation.json", entries);
+        Assert.Contains("DB/notes.txt", entries);
+        Assert.DoesNotContain(entries, x => x.StartsWith("Backup/", StringComparison.Ordinal));
+        Assert.DoesNotContain(entries, x => x.StartsWith("AuditKey/", StringComparison.Ordinal));
+        Assert.DoesNotContain(entries, x => x.StartsWith("DB/BackendDB.db", StringComparison.Ordinal));
+        var manifest = ReadManifest(extracted);
+        Assert.Equal(entries.Count, manifest.Folders.Single().FileCount);
+        Assert.Equal(0, result.MissingFileCount);
+    }
+
+    [Fact]
+    public async Task DataFolderOutsideTheRoot_ShouldBePackedSeparately()
+    {
+        var outside = Path.Combine(Path.GetTempPath(), "MyProjectBackupTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(outside, "2026"));
+        File.WriteAllText(Path.Combine(outside, "2026", "big.bin"), "outside attachment");
+        settings.ExternalFileSystem.ProjectFilePath = outside;
+        try
+        {
+            var result = await NewService().CreateAsync(JobRunTriggers.Manual, CancellationToken.None);
+
+            Assert.True(result.Success, result.Message);
+            var extracted = Extract(Path.Combine(settings.ExternalFileSystem.BackupPath, result.FileName!));
+            var manifest = ReadManifest(extracted);
+            Assert.Equal(["DataRootPath", "ProjectFilePath"], manifest.Folders.Select(x => x.SettingKey));
+            Assert.Equal("external/ProjectFilePath", manifest.Folders[1].Entry);
+            Assert.Equal("outside attachment", File.ReadAllText(Path.Combine(extracted, "external", "ProjectFilePath", "2026", "big.bin")));
+            var verified = await NewVerifier().VerifyAsync(new BackupFileInfo(result.FileName!, result.SizeBytes, DateTime.Now, null), CancellationToken.None);
+            Assert.Equal(BackupVerificationOutcomes.Passed, verified.Outcome);
+        }
+        finally
+        {
+            Directory.Delete(outside, recursive: true);
+        }
     }
 
     [Fact]
@@ -130,7 +183,7 @@ public sealed class SystemBackupTests : IDisposable
         Assert.True(result.Success, result.Message);
         Assert.Equal(1, result.MissingFileCount);
         var manifest = ReadManifest(Extract(Path.Combine(settings.ExternalFileSystem.BackupPath, result.FileName!)));
-        Assert.Contains("files/Exception/locked.txt", manifest.MissingFiles);
+        Assert.Contains("root/Exception/locked.txt", manifest.MissingFiles);
     }
 
     [Fact]
@@ -252,7 +305,7 @@ public sealed class SystemBackupTests : IDisposable
         }
 
         var audit = new RecordingAudit();
-        var failing = NewService(new BackupSettings { KeepCount = 1 });
+        var failing = NewService();
         failing.FreeSpaceProbe = _ => 1;
         var failed = await NewJob(failing, new BackupSettings { KeepCount = 1 }, audit).ExecuteAsync(Context(), CancellationToken.None);
 
@@ -260,7 +313,7 @@ public sealed class SystemBackupTests : IDisposable
         Assert.Equal(3, Directory.EnumerateFiles(backupRoot, "backup-*.zip").Count());
         Assert.Empty(audit.Actions);
 
-        var succeeded = await NewJob(NewService(new BackupSettings { KeepCount = 1 }), new BackupSettings { KeepCount = 1 }, audit).ExecuteAsync(Context(), CancellationToken.None);
+        var succeeded = await NewJob(NewService(), new BackupSettings { KeepCount = 1 }, audit).ExecuteAsync(Context(), CancellationToken.None);
 
         Assert.True(succeeded.Succeeded, succeeded.Message);
         Assert.Single(Directory.EnumerateFiles(backupRoot, "backup-*.zip"));
@@ -308,6 +361,41 @@ public sealed class SystemBackupTests : IDisposable
     }
 
     [Fact]
+    public void DataRootPath_ContainingTheOtherDataPaths_ShouldPass()
+    {
+        // 資料根目錄（0.10.58 起）本來就包含其他資料目錄，不算重疊；BackupPath、AuditKeyPath 在它底下也可以（備份時排除）。
+        var paths = ValidPaths();
+        paths.BackupPath = @"C:\data\app\Backup";
+        paths.AuditKeyPath = @"C:\data\app\AuditKey";
+        var result = new SystemSettingsValidator().Validate(null, WithName(paths));
+        Assert.True(result.Succeeded, string.Join(" | ", result.Failures ?? []));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(@"data\app")]
+    [InlineData(@"C:\")]
+    [InlineData(@"D:\backup\app\root")]
+    [InlineData(@"D:\secrets\AuditKey")]
+    public void DataRootPath_MissingRelativeDriveRootOrInsideAnExcludedFolder_ShouldFailValidation(string value)
+    {
+        var paths = ValidPaths();
+        paths.DataRootPath = value;
+        var result = new SystemSettingsValidator().Validate(null, WithName(paths));
+        Assert.True(result.Failed, $"DataRootPath={value} 應該被擋下。");
+        Assert.Contains(result.Failures!, x => x.StartsWith("SystemSettings:ExternalFileSystem:DataRootPath", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DataRootPath_InsideTheSiteDirectory_ShouldFailValidation()
+    {
+        var paths = ValidPaths();
+        paths.DataRootPath = Path.Combine(AppContext.BaseDirectory, "data");
+        var result = new SystemSettingsValidator().Validate(null, WithName(paths));
+        Assert.Contains(result.Failures!, x => x.StartsWith("SystemSettings:ExternalFileSystem:DataRootPath", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void BackupPath_InsideTheSiteDirectory_ShouldFailValidation()
     {
         var paths = ValidPaths();
@@ -330,7 +418,7 @@ public sealed class SystemBackupTests : IDisposable
             result.Checks.Select(x => x.Name));
         Assert.All(result.Checks, x => Assert.True(x.Passed, x.Detail));
         Assert.True(result.DatabaseBytes > 0);
-        Assert.Equal(6, result.FileCount);
+        Assert.Equal(7, result.FileCount); // 0.10.58 起整個資料根目錄（含 AI 對話紀錄）
         Assert.DoesNotContain(result.Checks, x => x.Detail.Contains(root, StringComparison.OrdinalIgnoreCase));
         AssertNoLeftovers();
     }
@@ -451,10 +539,9 @@ public sealed class SystemBackupTests : IDisposable
         context.SaveChanges();
     }
 
-    private SystemBackupService NewService(BackupSettings? backup = null)
+    private SystemBackupService NewService()
         => new(
             Options.Create(settings),
-            new StaticOptionsMonitor<BackupSettings>(backup ?? new BackupSettings()),
             new FileDbContextFactory(databaseFile),
             new SystemIdentity(new StaticOptionsMonitor<SystemSettings>(settings)),
             new BackupStore(Options.Create(settings), NullLogger<BackupStore>.Instance),
@@ -496,6 +583,7 @@ public sealed class SystemBackupTests : IDisposable
 
     private static ExternalFileSystem ValidPaths() => new()
     {
+        DataRootPath = @"C:\data\app",
         DatabasePath = @"C:\data\app\DB",
         DownloadPath = @"C:\data\app\Download",
         UploadPath = @"C:\data\app\Upload",

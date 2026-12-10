@@ -297,6 +297,7 @@ namespace MyProject.Web
                 // 取得 系統設定物件 SystemSettings
                 var systemSettings = builder.Configuration.GetSection(nameof(SystemSettings)).Get<SystemSettings>()
                     ?? new SystemSettings();
+                EnsureDirectoryExists(systemSettings.ExternalFileSystem.DataRootPath, "data root");
                 EnsureDirectoryExists(systemSettings.ExternalFileSystem.DatabasePath, "database");
                 EnsureDirectoryExists(systemSettings.ExternalFileSystem.DownloadPath, "download");
                 EnsureDirectoryExists(systemSettings.ExternalFileSystem.UploadPath, "upload");

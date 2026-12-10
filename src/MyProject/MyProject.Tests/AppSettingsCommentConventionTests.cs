@@ -33,6 +33,7 @@ public sealed class AppSettingsCommentConventionTests
         "SystemSettings:ExternalFileSystem:DataProtectionKeyPath",
         "SystemSettings:ExternalFileSystem:BackupPath",
         "SystemSettings:ExternalFileSystem:AuditKeyPath",
+        "SystemSettings:ExternalFileSystem:DataRootPath",
         "NLog:BasePath",
         "AllowedHosts",
         "BootstrapSettings:SupportEmail",

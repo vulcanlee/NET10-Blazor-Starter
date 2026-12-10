@@ -13,6 +13,9 @@
       4. 現有的資料庫檔與 -wal、-shm 改名保留（*.before-restore-時間）；殘留的 -wal 會弄壞還原的資料庫，絕不可留著。
       5. 刪除鎖檔（*.migration.lock、*.job-*.lock），放入備份的資料庫。
       6. 各資料夾：現有的改名保留，換成備份的內容；金鑰資料夾則是「合併」（只補上沒有的金鑰），備份之後才發的登入 Cookie 仍有效。
+    備份格式 2（0.10.58 起，整個資料根目錄）：步驟 6 改成「現有的資料根目錄整個改名保留 → 放入備份的根目錄 →
+    從舊根目錄搬回 BackupPath 與 AuditKeyPath（備份裡刻意沒有）→ 金鑰資料夾補回舊的有、備份沒有的金鑰 → 根目錄外的資料目錄逐一替換」。
+    格式 1（0.10.57 以前）的備份照舊逐一資料夾還原。
     還原後啟動網站，確認可以登入；有問題時依腳本最後印出的步驟回復。
 
     衍生專案重新產生過 migration，不能用腳手架（或其他專案）的備份還原。
@@ -31,7 +34,11 @@ param(
     # 網站目錄（含 appsettings.json）。不給時所有路徑都要用參數指定。
     [string]$SitePath,
 
+    # 資料根目錄（格式 2 的備份用，0.10.58 起）。
+    [string]$DataRootPath,
     [string]$DatabasePath,
+    [string]$DownloadPath,
+    [string]$UploadPath,
     [string]$ProjectFilePath,
     [string]$ExceptionPath,
     [string]$TokenUsagePath,
@@ -39,6 +46,9 @@ param(
     [string]$AiAgentConversationPath,
     [string]$AuditContentPath,
     [string]$DataProtectionKeyPath,
+    # 格式 2 還原時要從舊的資料根目錄搬回來的兩個資料夾（不在備份裡）。
+    [string]$BackupPath,
+    [string]$AuditKeyPath,
 
     # 目前部署的系統版本（例如 0.9.99）；不給時讀 appsettings 的 SystemVersion。
     [string]$CurrentVersion,
@@ -54,7 +64,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $DatabaseFileName = 'BackendDB.db'
-$SupportedFormatVersion = 1
+$SupportedFormatVersions = @(1, 2)
 
 # 去掉 // 與 /* */ 註解（0.9.176 起 appsettings.json 每個屬性都有註解）。
 # Windows PowerShell 5.1 的 ConvertFrom-Json 不接受註解，所以先自己去掉；字串裡的 //（例如 https://）與跳脫字元保留。
@@ -114,6 +124,26 @@ function Get-SettingValue($settings, [string[]]$names) {
     return $node
 }
 
+# $path 等於 $root 或在它底下時回傳相對路徑（等於時是空字串），否則回傳 $null。Windows 路徑不分大小寫。
+function Get-PathInside([string]$path, [string]$root) {
+    if (-not $path -or -not $root) { return $null }
+    $full = [System.IO.Path]::GetFullPath($path).TrimEnd('\', '/')
+    $base = [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/')
+    if ($full -ieq $base) { return '' }
+    if ($full.StartsWith($base + '\', [System.StringComparison]::OrdinalIgnoreCase)) { return $full.Substring($base.Length + 1) }
+    return $null
+}
+
+# 金鑰合併：只補上 $target 沒有的檔案，不覆蓋、不刪除（備份之後才發的登入 Cookie 仍有效）。
+function Merge-KeyFiles([string]$source, [string]$target) {
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    if (-not (Test-Path -LiteralPath $source)) { return }
+    Get-ChildItem -LiteralPath $source -File | ForEach-Object {
+        $destination = Join-Path $target $_.Name
+        if (-not (Test-Path -LiteralPath $destination)) { Copy-Item -LiteralPath $_.FullName -Destination $destination }
+    }
+}
+
 function Get-VersionNumber([string]$text) {
     if ([string]::IsNullOrWhiteSpace($text)) { return $null }
     $match = [regex]::Match($text, '\d+\.\d+\.\d+')
@@ -140,7 +170,12 @@ function Resolve-SettingPath([string]$explicit, [string]$key) {
 }
 
 $targets = @{
+    DataRootPath          = Resolve-SettingPath $DataRootPath 'DataRootPath'
     DatabasePath          = Resolve-SettingPath $DatabasePath 'DatabasePath'
+    DownloadPath          = Resolve-SettingPath $DownloadPath 'DownloadPath'
+    UploadPath            = Resolve-SettingPath $UploadPath 'UploadPath'
+    BackupPath            = Resolve-SettingPath $BackupPath 'BackupPath'
+    AuditKeyPath          = Resolve-SettingPath $AuditKeyPath 'AuditKeyPath'
     ProjectFilePath       = Resolve-SettingPath $ProjectFilePath 'ProjectFilePath'
     ExceptionPath         = Resolve-SettingPath $ExceptionPath 'ExceptionPath'
     TokenUsagePath        = Resolve-SettingPath $TokenUsagePath 'TokenUsagePath'
@@ -181,8 +216,12 @@ $staging = Join-Path ([System.IO.Path]::GetTempPath()) ('restore-' + [guid]::New
 try {
     $manifest = Read-JsonFile (Join-Path $staging 'manifest.json')
     if ($null -eq $manifest) { throw '備份裡沒有 manifest.json，不是本系統產生的備份。' }
-    if ([int]$manifest.formatVersion -ne $SupportedFormatVersion) {
-        throw "不支援的備份格式版本 $($manifest.formatVersion)（這支腳本支援 $SupportedFormatVersion）。"
+    $formatVersion = [int]$manifest.formatVersion
+    if ($SupportedFormatVersions -notcontains $formatVersion) {
+        throw "不支援的備份格式版本 $formatVersion（這支腳本支援 $($SupportedFormatVersions -join '、')）。"
+    }
+    if ($formatVersion -ge 2 -and -not $targets.DataRootPath) {
+        throw '這是整個資料根目錄的備份（格式 2）：請給 -SitePath（含 appsettings.json）或 -DataRootPath。'
     }
 
     $stagedDatabase = Join-Path $staging ($manifest.databaseEntry -replace '/', '\')
@@ -204,6 +243,9 @@ try {
     foreach ($folder in $manifest.folders) {
         Write-Host ("{0}（{1} 個檔案）→ {2}" -f $folder.entry, $folder.fileCount, $targets[$folder.settingKey])
     }
+    if ($formatVersion -ge 2) {
+        Write-Host "現有的資料根目錄會整個改名保留；BackupPath（$($targets.BackupPath)）與 AuditKeyPath（$($targets.AuditKeyPath)）不在備份裡，在根目錄底下時會從舊的搬回來。"
+    }
     Write-Host '⚠️ 寫在 web.config 或系統環境變數裡的路徑讀不到；路徑不對請用參數指定。'
     Write-Host ''
 
@@ -214,6 +256,48 @@ try {
 
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $kept = @()
+
+    # ---------- 4a. 資料根目錄（格式 2）----------
+    if ($formatVersion -ge 2) {
+        $rootTarget = $targets.DataRootPath
+        $rootSource = Join-Path $staging 'root'
+        $oldRoot = $null
+        if (Test-Path -LiteralPath $rootTarget) {
+            $oldRoot = "$rootTarget.before-restore-$stamp"
+            Rename-Item -LiteralPath $rootTarget -NewName (Split-Path $oldRoot -Leaf)
+            $kept += $oldRoot
+        }
+
+        $parent = Split-Path $rootTarget -Parent
+        if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+        if (Test-Path -LiteralPath $rootSource) {
+            Move-Item -LiteralPath $rootSource -Destination $rootTarget
+        }
+        else {
+            New-Item -ItemType Directory -Force -Path $rootTarget | Out-Null
+        }
+
+        if ($oldRoot) {
+            # 備份裡刻意沒有的兩個資料夾：從舊的根目錄搬回原位。
+            foreach ($key in @('BackupPath', 'AuditKeyPath')) {
+                $relative = Get-PathInside $targets[$key] $rootTarget
+                if ($null -eq $relative -or $relative -eq '') { continue }
+                $from = Join-Path $oldRoot $relative
+                $to = Join-Path $rootTarget $relative
+                if ((Test-Path -LiteralPath $from) -and -not (Test-Path -LiteralPath $to)) {
+                    New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent) | Out-Null
+                    Move-Item -LiteralPath $from -Destination $to
+                    Write-Host "已從舊的資料根目錄搬回 $key：$to"
+                }
+            }
+
+            # 金鑰合併：舊的有、備份沒有的金鑰補回來。
+            $keysRelative = Get-PathInside $targets.DataProtectionKeyPath $rootTarget
+            if ($null -ne $keysRelative -and $keysRelative -ne '') {
+                Merge-KeyFiles (Join-Path $oldRoot $keysRelative) (Join-Path $rootTarget $keysRelative)
+            }
+        }
+    }
 
     # ---------- 4. 資料庫 ----------
     New-Item -ItemType Directory -Force -Path $targets.DatabasePath | Out-Null
@@ -229,8 +313,9 @@ try {
         Remove-Item -Force
     Copy-Item -LiteralPath $stagedDatabase -Destination $databaseFile
 
-    # ---------- 5. 資料夾 ----------
+    # ---------- 5. 資料夾（格式 2 只剩根目錄外的資料目錄）----------
     foreach ($folder in $manifest.folders) {
+        if ($folder.settingKey -eq 'DataRootPath') { continue }
         $target = $targets[$folder.settingKey]
         if (-not $target) {
             Write-Warning "找不到 $($folder.settingKey) 的路徑，略過 $($folder.entry)。"
@@ -240,13 +325,7 @@ try {
         $source = Join-Path $staging ($folder.entry -replace '/', '\')
         if ($folder.settingKey -eq 'DataProtectionKeyPath') {
             # 金鑰合併：只補上沒有的，不覆蓋、不刪除。
-            New-Item -ItemType Directory -Force -Path $target | Out-Null
-            if (Test-Path -LiteralPath $source) {
-                Get-ChildItem -LiteralPath $source -File | ForEach-Object {
-                    $destination = Join-Path $target $_.Name
-                    if (-not (Test-Path -LiteralPath $destination)) { Copy-Item -LiteralPath $_.FullName -Destination $destination }
-                }
-            }
+            Merge-KeyFiles $source $target
             continue
         }
 

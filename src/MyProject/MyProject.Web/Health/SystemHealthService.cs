@@ -352,6 +352,7 @@ public sealed class SystemHealthService : ISystemHealthService
         new("DataProtectionKey", fs.DataProtectionKeyPath),
         new("Backup", fs.BackupPath),
         new("AuditKey", fs.AuditKeyPath),
+        new("DataRoot", fs.DataRootPath),
     ];
 
     private SystemHealthItem CheckFileSystem()
@@ -577,6 +578,7 @@ public sealed class SystemHealthService : ISystemHealthService
         ["DataProtectionKey"] = "資料保護金鑰",
         ["Backup"] = "系統備份",
         ["AuditKey"] = "稽核金鑰",
+        ["DataRoot"] = "資料根目錄",
     };
 
     /// <summary>
