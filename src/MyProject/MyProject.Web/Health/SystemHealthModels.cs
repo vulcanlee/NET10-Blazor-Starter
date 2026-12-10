@@ -33,6 +33,18 @@ public sealed class HostResourceDetails
     public MemoryInfo? Memory { get; init; }
     public long ProcessWorkingSetBytes { get; init; }
     public IReadOnlyList<HostDriveUsage> Drives { get; init; } = [];
+
+    /// <summary>作業系統事件（0.10.56 起）：分類過的最近 7 天事件，或讀不到的原因。</summary>
+    public OsEventSummary? OsEvents { get; init; }
+
+    /// <summary>HTTPS 憑證檢查結果（0.10.56 起）。</summary>
+    public IReadOnlyList<CertificateCheck> Certificates { get; init; } = [];
+
+    /// <summary>主機與網站程序的基本資訊（0.10.56 起，只顯示）。</summary>
+    public HostSystemInfo? System { get; init; }
+
+    /// <summary>最近 24 小時的網站啟動統計；讀不到網站執行紀錄時是 null。</summary>
+    public RestartSummary? Restarts { get; init; }
 }
 
 public sealed class SystemHealthItem

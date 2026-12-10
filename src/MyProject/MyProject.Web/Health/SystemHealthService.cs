@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MyProject.AccessDatas;
 using MyProject.Models.Systems;
+using MyProject.Business.Helpers;
 using MyProject.Business.Services.Other;
 using MyProject.Web.Ai;
 using MyProject.Web.Auth;
@@ -21,11 +22,12 @@ namespace MyProject.Web.Health;
 
 public interface ISystemHealthService
 {
-    Task<SystemHealthReport> GetReportAsync(CancellationToken cancellationToken = default);
+    /// <param name="requestOrigin">開健康頁的網址（例如 <c>https://erp.公司.com</c>），一併檢查它的 HTTPS 憑證；巡檢報告與系統管理助理不傳。</param>
+    Task<SystemHealthReport> GetReportAsync(CancellationToken cancellationToken = default, string? requestOrigin = null);
 
     /// <summary>
-    /// 不花錢、不對外連線的檢查項目（0.10.39 起，給系統巡檢報告）：略過 LLM API 探測（會計費）與寄信伺服器登入，
-    /// 其餘 14 項照常檢查。AI 與寄信的健康改由報告從實際的呼叫與寄信紀錄判斷。
+    /// 不花錢的檢查項目（0.10.39 起，給系統巡檢報告）：略過 LLM API 探測（會計費）與寄信伺服器登入，
+    /// 其餘 18 項照常檢查。唯一的對外連線是「HTTPS 憑證」連自己網站的對外網址讀憑證（0.10.56 起）。AI 與寄信的健康改由報告從實際的呼叫與寄信紀錄判斷。
     /// ⚠️ 項目的 <see cref="SystemHealthItem.Evidence"/> 含路徑與設定值，不可以放進報告內容。
     /// </summary>
     Task<IReadOnlyList<SystemHealthItem>> GetPassiveItemsAsync(CancellationToken cancellationToken = default);
@@ -59,6 +61,11 @@ public sealed class SystemHealthService : ISystemHealthService
     private readonly HostResourceSampler hostResourceSampler;
     private readonly IOptionsMonitor<SystemReportSettings> systemReportOptions;
     private readonly INLogFilePathResolver nlogPathResolver;
+    private readonly OsEventReader osEventReader;
+    private readonly HostRunRecorder hostRunRecorder;
+    private readonly TimeProvider timeProvider;
+    private readonly CertificateProbe certificateProbe;
+    private readonly IOptions<ClientSettings> clientOptions;
 
     public SystemHealthService(
         BackendDBContext context,
@@ -86,8 +93,18 @@ public sealed class SystemHealthService : ISystemHealthService
         IOptionsMonitor<AiModelSettings> aiModelOptions,
         HostResourceSampler hostResourceSampler,
         IOptionsMonitor<SystemReportSettings> systemReportOptions,
-        INLogFilePathResolver nlogPathResolver)
+        INLogFilePathResolver nlogPathResolver,
+        OsEventReader osEventReader,
+        HostRunRecorder hostRunRecorder,
+        TimeProvider timeProvider,
+        CertificateProbe certificateProbe,
+        IOptions<ClientSettings> clientOptions)
     {
+        this.certificateProbe = certificateProbe;
+        this.clientOptions = clientOptions;
+        this.osEventReader = osEventReader;
+        this.hostRunRecorder = hostRunRecorder;
+        this.timeProvider = timeProvider;
         this.hostResourceSampler = hostResourceSampler;
         this.systemReportOptions = systemReportOptions;
         this.nlogPathResolver = nlogPathResolver;
@@ -116,9 +133,10 @@ public sealed class SystemHealthService : ISystemHealthService
         this.emailOptions = emailOptions;
     }
 
-    public async Task<SystemHealthReport> GetReportAsync(CancellationToken cancellationToken = default)
+    public async Task<SystemHealthReport> GetReportAsync(CancellationToken cancellationToken = default, string? requestOrigin = null)
     {
-        var host = ReadHostResources();
+        var checks = await ReadHostChecksAsync(requestOrigin, cancellationToken);
+        var host = ReadHostResources(checks);
         var items = new List<SystemHealthItem>
         {
             CheckApplication(),
@@ -130,6 +148,10 @@ public sealed class SystemHealthService : ISystemHealthService
             CheckCpu(host.Snapshot),
             CheckMemory(host.Memory, host.ProcessWorkingSetBytes),
             CheckDiskSpace(host.Drives),
+            CheckOsEvents(checks.OsEvents),
+            CheckRestarts(checks.Restarts),
+            CheckRuntime(checks.System),
+            CheckCertificates(checks.Certificates),
             CheckSecuritySettings(),
             await CheckAiAsync(cancellationToken),
             await CheckCacheAsync(cancellationToken),
@@ -155,7 +177,8 @@ public sealed class SystemHealthService : ISystemHealthService
     public async Task<IReadOnlyList<SystemHealthItem>> GetPassiveItemsAsync(CancellationToken cancellationToken = default)
     {
         // 磁碟空間也在這裡（項目清單與健康頁一致），但巡檢報告不把它轉成發現：容量由 CAP-VOLUME 負責。
-        var host = ReadHostResources();
+        var checks = await ReadHostChecksAsync(null, cancellationToken);
+        var host = ReadHostResources(checks);
         return
         [
             CheckApplication(),
@@ -167,6 +190,10 @@ public sealed class SystemHealthService : ISystemHealthService
             CheckCpu(host.Snapshot),
             CheckMemory(host.Memory, host.ProcessWorkingSetBytes),
             CheckDiskSpace(host.Drives),
+            CheckOsEvents(checks.OsEvents),
+            CheckRestarts(checks.Restarts),
+            CheckRuntime(checks.System),
+            CheckCertificates(checks.Certificates),
             CheckSecuritySettings(),
             await CheckCacheAsync(cancellationToken),
             CheckAiPricing(),
@@ -556,7 +583,7 @@ public sealed class SystemHealthService : ISystemHealthService
     /// 讀這台電腦的 CPU（背景取樣）、記憶體與磁碟。評分的磁碟＝程式目錄、<see cref="FileSystemPaths"/> 全部資料目錄與日誌目錄所在的磁碟；
     /// 其他本機硬碟只列出不評分。
     /// </summary>
-    private HostResourceDetails ReadHostResources()
+    private HostResourceDetails ReadHostResources(HostChecks checks)
     {
         MemoryInfo? memory = null;
         try
@@ -580,6 +607,10 @@ public sealed class SystemHealthService : ISystemHealthService
             Memory = memory,
             ProcessWorkingSetBytes = process.WorkingSet64,
             Drives = HostResourceRules.CollectDrives(scoredPaths, VolumeResolver.Resolve, ReadLocalFixedDrives(), systemReportOptions.CurrentValue),
+            OsEvents = checks.OsEvents,
+            Certificates = checks.Certificates,
+            System = checks.System,
+            Restarts = checks.Restarts,
         };
     }
 
@@ -697,6 +728,164 @@ public sealed class SystemHealthService : ISystemHealthService
             status,
             evidence,
             problems.Count == 0 ? null : string.Join("；", problems) + "。");
+    }
+
+    /// <summary>讀事件記錄並分類（本網站的程序依最近 7 天的網站執行紀錄比對）。</summary>
+    /// <summary>作業系統事件、網站重啟、執行環境與 HTTPS 憑證要用的資料（0.10.56 起）。</summary>
+    private sealed record HostChecks(
+        OsEventSummary OsEvents,
+        RestartSummary? Restarts,
+        HostSystemInfo System,
+        IReadOnlyList<CertificateCheck> Certificates);
+
+    private async Task<HostChecks> ReadHostChecksAsync(string? requestOrigin, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        // 多讀一天：7 天窗口開頭的事件要比對到前一次執行，重啟判定也要看窗口前一次執行是怎麼結束的。
+        var runs = await hostRunRecorder.GetRunsAsync((now - OsEventRules.Window - TimeSpan.FromDays(1)).UtcDateTime, cancellationToken);
+        return new HostChecks(
+            ReadOsEvents(runs ?? [], now),
+            runs is null ? null : HostSystemRules.EvaluateRestarts(runs, now.UtcDateTime),
+            HostSystemInfoReader.Read(),
+            await certificateProbe.CheckAsync(CertificateUrls(requestOrigin), cancellationToken));
+    }
+
+    /// <summary>
+    /// 要檢查憑證的網址：<c>EmailSettings:PublicBaseUrl</c>、<c>ClientSettings:BaseUrl</c>，健康頁另加開頁的網址；只取 https、以主機與連接埠去重。
+    /// </summary>
+    private List<Uri> CertificateUrls(string? requestOrigin)
+        => new[] { emailOptions.CurrentValue.PublicBaseUrl, clientOptions.Value.BaseUrl, requestOrigin }
+            .Select(x => Uri.TryCreate(x?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri : null)
+            .OfType<Uri>()
+            .DistinctBy(x => x.GetLeftPart(UriPartial.Authority), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private OsEventSummary ReadOsEvents(IReadOnlyList<HostRun> runs, DateTimeOffset now)
+    {
+        var read = osEventReader.Read();
+        if (read.Unavailable is { } reason)
+        {
+            return new OsEventSummary(SystemHealthStatus.Healthy, reason, []);
+        }
+
+        var context = new OsEventContext(runs, Environment.GetEnvironmentVariable("APP_POOL_ID"), environment.ContentRootPath);
+        var matches = OsEventRules.Match(read.Events, context, now);
+        return new OsEventSummary(OsEventRules.Evaluate(matches, now), null, matches);
+    }
+
+    /// <summary>網站重啟（0.10.56 起）：最近 24 小時的啟動次數與非正常結束次數。</summary>
+    private static SystemHealthItem CheckRestarts(RestartSummary? summary)
+    {
+        if (summary is null)
+        {
+            return CreateItem("網站重啟", "Restarts", 5, SystemHealthStatus.Healthy, "無法讀取網站執行紀錄（不扣分）。", null);
+        }
+
+        var problems = new List<string>();
+        if (summary.AbnormalExits > 0)
+        {
+            problems.Add($"有 {summary.AbnormalExits} 次沒有正常關閉就結束（當掉或被強制結束）");
+        }
+
+        if (summary.Starts >= HostSystemRules.RestartDegradedStarts)
+        {
+            problems.Add($"啟動了 {summary.Starts} 次（{HostSystemRules.RestartDegradedStarts} 次以上）");
+        }
+
+        return CreateItem(
+            "網站重啟",
+            "Restarts",
+            5,
+            summary.Status,
+            $"最近 24 小時：啟動 {summary.Starts} 次（含目前這次），非正常結束 {summary.AbnormalExits} 次。",
+            problems.Count == 0 ? null : $"最近 24 小時{string.Join("，", problems)}。");
+    }
+
+    /// <summary>執行環境版本（0.10.56 起）：主機的 .NET 執行環境不可比建置時 SDK 內含的版本舊（舊版可能有已修補的弱點）。</summary>
+    private static SystemHealthItem CheckRuntime(HostSystemInfo system)
+    {
+        var builtWith = HostSystemRules.ParseVersion(system.BuiltWithRuntime);
+        var status = HostSystemRules.EvaluateRuntime(Environment.Version, builtWith);
+        var evidence = $".NET 執行環境：{system.RuntimeVersion}；ASP.NET Core：{system.AspNetCoreVersion}；建置時的版本：{system.BuiltWithRuntime ?? "無法取得"}。";
+
+        return CreateItem(
+            "執行環境版本",
+            "Runtime",
+            5,
+            status,
+            evidence,
+            status == SystemHealthStatus.Healthy
+                ? null
+                : $"主機的 .NET 執行環境 {system.RuntimeVersion} 比建置時的 {system.BuiltWithRuntime} 舊，請在主機安裝 {system.BuiltWithRuntime} 以上的版本（IIS 是 Hosting Bundle）。");
+    }
+
+    /// <summary>HTTPS 憑證（0.10.56 起）：取最差的一個網址；都連不上或沒有 https 網址時不扣分。</summary>
+    private SystemHealthItem CheckCertificates(IReadOnlyList<CertificateCheck> checks)
+    {
+        var now = timeProvider.GetUtcNow();
+        if (checks.Count == 0)
+        {
+            return CreateItem("HTTPS 憑證", "Certificate", 10, SystemHealthStatus.Healthy,
+                "沒有可檢查的 https 網址（不扣分）：請設定 EmailSettings:PublicBaseUrl，或以 https 開啟這一頁。", null);
+        }
+
+        var results = checks.Select(x => (Check: x, Status: HostSystemRules.EvaluateCertificate(x, now))).ToList();
+        var status = results.Max(x => x.Status);
+        var evidence = string.Join("；", results.Select(x => x.Check switch
+        {
+            { Failure: { } failure } => $"{x.Check.Url}：{failure}（不扣分）",
+            { NotAfter: { } notAfter } => $"{x.Check.Url}：{timeProvider.ToLocalUnzoned(notAfter):yyyy/MM/dd} 到期（剩 {Math.Floor((notAfter - now).TotalDays):0} 天）"
+                + (x.Check.Errors == System.Net.Security.SslPolicyErrors.None ? string.Empty : $"，憑證無效（{x.Check.Errors}）"),
+            _ => $"{x.Check.Url}：無法取得",
+        })) + "。";
+        var problems = results.Where(x => x.Status != SystemHealthStatus.Healthy).Select(x => x.Check.Errors != System.Net.Security.SslPolicyErrors.None
+            ? $"{x.Check.Url} 的憑證無效"
+            : x.Status == SystemHealthStatus.Unhealthy
+                ? $"{x.Check.Url} 的憑證 {HostSystemRules.CertificateUnhealthyDays} 天內到期或已過期"
+                : $"{x.Check.Url} 的憑證 {HostSystemRules.CertificateDegradedDays} 天內到期").ToList();
+
+        return CreateItem(
+            "HTTPS 憑證",
+            "Certificate",
+            10,
+            status,
+            evidence,
+            problems.Count == 0 ? null : string.Join("；", problems) + "，請更新憑證。");
+    }
+
+    /// <summary>
+    /// 作業系統事件（0.10.56 起）。Evidence 只寫分類與次數，不放事件訊息（會進巡檢報告與系統管理助理）；訊息只在健康頁的明細表。
+    /// </summary>
+    private SystemHealthItem CheckOsEvents(OsEventSummary summary)
+    {
+        if (summary.Unavailable is { } reason)
+        {
+            return CreateItem("作業系統事件", "OsEvents", 10, SystemHealthStatus.Healthy, $"無法取得（不扣分）：{reason}", null);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var groups = summary.Events
+            .GroupBy(x => x.Kind)
+            .OrderBy(x => x.Key)
+            .Select(x => (Kind: x.Key, Recent: x.Count(e => e.Event.Time >= now - OsEventRules.SevereWindow), Total: x.Count()))
+            .ToList();
+        var evidence = groups.Count == 0
+            ? "最近 7 天沒有需要注意的作業系統事件。"
+            : "最近 7 天：" + string.Join("；", groups.Select(x => $"{OsEventRules.Label(x.Kind)} {x.Total} 次（24 小時內 {x.Recent} 次）")) + "。";
+        var severeRecent = groups.Where(x => OsEventRules.IsSevere(x.Kind) && x.Recent > 0).Select(x => OsEventRules.Label(x.Kind)).ToList();
+
+        return CreateItem(
+            "作業系統事件",
+            "OsEvents",
+            10,
+            summary.Status,
+            evidence,
+            summary.Status switch
+            {
+                SystemHealthStatus.Unhealthy => $"24 小時內發生：{string.Join("、", severeRecent)}。",
+                SystemHealthStatus.Degraded => $"最近 7 天發生：{string.Join("、", groups.Select(x => OsEventRules.Label(x.Kind)))}。",
+                _ => null,
+            });
     }
 
     private SystemHealthItem CheckSecuritySettings()

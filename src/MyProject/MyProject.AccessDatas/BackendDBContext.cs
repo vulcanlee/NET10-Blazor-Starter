@@ -32,6 +32,7 @@ public partial class BackendDBContext : DbContext
     public virtual DbSet<AdminPatrolReport> AdminPatrolReport { get; set; }
     public virtual DbSet<SystemReport> SystemReport { get; set; }
     public virtual DbSet<CapacitySnapshot> CapacitySnapshot { get; set; }
+    public virtual DbSet<HostRunLog> HostRunLog { get; set; }
     public virtual DbSet<Permission> Permission { get; set; }
     public virtual DbSet<RolePermissionMap> RolePermissionMap { get; set; }
     public virtual DbSet<UserRole> UserRole { get; set; }
@@ -231,6 +232,13 @@ public partial class BackendDBContext : DbContext
             entity.Property(x => x.Category).HasMaxLength(20);
             entity.Property(x => x.Key).HasMaxLength(100);
             entity.Property(x => x.Status).HasMaxLength(20);
+        });
+
+        // 網站執行紀錄（0.10.56 起）：依啟動時間查最近 24 小時與 7 天。
+        modelBuilder.Entity<HostRunLog>(entity =>
+        {
+            entity.HasIndex(x => x.StartedAtUtc);
+            entity.Property(x => x.MachineName).HasMaxLength(100);
         });
         #endregion
 

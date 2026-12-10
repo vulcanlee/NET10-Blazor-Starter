@@ -5,6 +5,11 @@
     <UserSecretsId>83f6d54f-9f33-4cd9-a626-d4c05c996e5d</UserSecretsId>
   </PropertyGroup>
 
+  <!-- 系統健康監控「執行環境版本」（0.10.56 起）：記下建置時 SDK 內含的 .NET 執行環境版本，主機的執行環境比它舊就警示。 -->
+  <ItemGroup>
+    <AssemblyMetadata Include="BuiltWithNetCoreApp" Value="$(BundledNETCoreAppPackageVersion)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Cronos" />

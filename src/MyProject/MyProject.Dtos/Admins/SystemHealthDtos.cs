@@ -45,6 +45,52 @@ public class SystemHealthHostResourcesDto
 
     /// <summary>網路平均速率的取樣範圍文字，例如「近 5 分鐘」；還沒有取樣時為空字串。</summary>
     public string NetworkWindowText { get; set; } = string.Empty;
+
+    /// <summary>最近 7 天需要注意的作業系統事件（0.10.56 起），最新的在前，最多 30 筆。</summary>
+    public List<SystemHealthOsEventDto> OsEvents { get; set; } = [];
+
+    /// <summary>讀不到事件記錄的原因（非 Windows、沒有權限）；讀得到時為 null。</summary>
+    public string? OsEventsUnavailable { get; set; }
+
+    /// <summary>最近 7 天符合條件的事件總數（可能多於 <see cref="OsEvents"/> 列出的筆數）。</summary>
+    public int OsEventTotal { get; set; }
+
+    /// <summary>作業系統與網站程序的基本資訊（0.10.56 起，只顯示）：依顯示順序的「名稱、值」。</summary>
+    public List<SystemHealthInfoRowDto> SystemInfo { get; set; } = [];
+}
+
+/// <summary>一列「名稱、值」。</summary>
+public class SystemHealthInfoRowDto
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Value { get; set; } = string.Empty;
+
+    /// <summary>值需要注意時為 true（例如有更新等待重新開機），畫面以警示色顯示。</summary>
+    public bool NeedsAttention { get; set; }
+}
+
+/// <summary>一筆作業系統事件。</summary>
+public class SystemHealthOsEventDto
+{
+    /// <summary>伺服器本地時間（不帶時差）。</summary>
+    public DateTime TimeLocal { get; set; }
+
+    /// <summary>分類，例如「本網站程序當掉」。</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>24 小時內是異常、其餘是警示時的燈號：Red、Yellow。</summary>
+    public string Light { get; set; } = string.Empty;
+
+    /// <summary>System、Application。</summary>
+    public string Log { get; set; } = string.Empty;
+
+    public string Provider { get; set; } = string.Empty;
+
+    public int EventId { get; set; }
+
+    /// <summary>訊息摘要（最多 200 字）；來源的訊息檔不在主機上時是空字串。</summary>
+    public string Message { get; set; } = string.Empty;
 }
 
 /// <summary>一顆磁碟。</summary>

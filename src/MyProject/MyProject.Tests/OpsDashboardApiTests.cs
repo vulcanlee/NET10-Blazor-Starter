@@ -195,6 +195,13 @@ public sealed class SystemHealthApiTests : IClassFixture<ApiTestApplicationFacto
         Assert.Contains(report.Items, x => x.Category == "Memory" && x.Weight == 5);
         Assert.Contains(report.Items, x => x.Category == "Disk" && x.Weight == 10);
         Assert.DoesNotContain(report.Items, x => x.Category == "Host");
+        Assert.Contains(report.Items, x => x.Category == "OsEvents" && x.Weight == 10);
+        Assert.Contains(report.Items, x => x.Category == "Restarts" && x.Weight == 5);
+        Assert.Contains(report.Items, x => x.Category == "Runtime" && x.Weight == 5);
+        Assert.Contains(report.Items, x => x.Category == "Certificate" && x.Weight == 10);
+        // 作業系統與網站程序的資訊；測試主機以 http 連線、沒有設定 https 網址，憑證不扣分。
+        Assert.Contains(report.HostResources.SystemInfo, x => x.Name == ".NET 執行環境");
+        Assert.Equal("Healthy", report.Items.Single(x => x.Category == "Certificate").Status);
         // 程式目錄所在的磁碟一定列入評分，而且列在最前面。
         Assert.True(report.HostResources.Drives[0].IsScored);
         Assert.Contains("程式", report.HostResources.Drives[0].Purposes);

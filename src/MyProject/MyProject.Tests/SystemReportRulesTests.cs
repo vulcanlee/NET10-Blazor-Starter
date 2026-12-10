@@ -371,6 +371,26 @@ public sealed class SystemReportRulesTests
     }
 
     [Fact]
+    public void Health_HostSystemItemsBecomeFindings()
+    {
+        SystemHealthItem Item(string category, SystemHealthStatus status)
+            => new() { Name = category, Category = category, Status = status, Evidence = string.Empty };
+
+        var findings = Rules(Facts(health:
+        [
+            Item("OsEvents", SystemHealthStatus.Unhealthy),
+            Item("Restarts", SystemHealthStatus.Degraded),
+            Item("Runtime", SystemHealthStatus.Degraded),
+            Item("Certificate", SystemHealthStatus.Unhealthy),
+        ]));
+
+        Assert.Equal(SystemReportLevels.Red, findings.Single(x => x.RuleId == "HLT-OSEVENTS").Level);
+        Assert.Equal(SystemReportLevels.Yellow, findings.Single(x => x.RuleId == "HLT-RESTARTS").Level);
+        Assert.Equal(SystemReportLevels.Yellow, findings.Single(x => x.RuleId == "HLT-RUNTIME").Level);
+        Assert.Equal(SystemReportLevels.Red, findings.Single(x => x.RuleId == "HLT-CERTIFICATE").Level);
+    }
+
+    [Fact]
     public void Errors_BrowserSignatures_AndCapacityFreelist()
     {
         var metrics = new SystemReportMetrics { ActiveExceptionSignaturesBySource = new Dictionary<string, int> { [ExceptionSources.Browser] = 5 } };
