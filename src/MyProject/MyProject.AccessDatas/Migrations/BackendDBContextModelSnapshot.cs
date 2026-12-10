@@ -15,14 +15,14 @@ partial class BackendDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120054158_AddSystemReportAndCapacitySnapshot";
+    public override string LastMigrationId => "20261210105222_AddHostRunLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .UseCollation("Chinese_Taiwan_Stroke_CI_AS")
-            .HasAnnotation("ProductVersion", "11.0.0");
+            .HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("MyProject.AccessDatas.Models.AdminPatrolReport", b =>
             {
@@ -597,6 +597,33 @@ partial class BackendDBContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ExceptionLog");
+            });
+
+        modelBuilder.Entity("MyProject.AccessDatas.Models.HostRunLog", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("MachineName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("ProcessId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("StartedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("StoppedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StartedAtUtc");
+
+                b.ToTable("HostRunLog");
             });
 
         modelBuilder.Entity("MyProject.AccessDatas.Models.JobRun", b =>

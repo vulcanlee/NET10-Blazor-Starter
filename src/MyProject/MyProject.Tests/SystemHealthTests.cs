@@ -125,7 +125,7 @@ public sealed class SystemHealthTests
     /// ⚠️ 資料庫那項的權重 25 在原始碼裡出現三次（三個 return 分支），改動時特別容易漏。
     /// </summary>
     [Fact]
-    public void CheckWeights_ShouldSumTo165()
+    public void CheckWeights_ShouldSumTo195()
     {
         var expected = new Dictionary<string, int>(StringComparer.Ordinal)
         {
@@ -138,6 +138,10 @@ public sealed class SystemHealthTests
             ["CPU"] = 5,
             ["記憶體"] = 5,
             ["磁碟空間"] = 10,
+            ["作業系統事件"] = 10,
+            ["網站重啟"] = 5,
+            ["執行環境版本"] = 5,
+            ["HTTPS 憑證"] = 10,
             ["安全設定"] = 10,
             ["LLM API"] = 10,
             ["快取服務"] = 10,
@@ -147,8 +151,8 @@ public sealed class SystemHealthTests
             ["排程作業"] = 5,
         };
 
-        Assert.Equal(16, expected.Count);
-        Assert.Equal(165, expected.Values.Sum());
+        Assert.Equal(20, expected.Count);
+        Assert.Equal(195, expected.Values.Sum());
 
         var source = File.ReadAllText(FindHealthServicePath());
 

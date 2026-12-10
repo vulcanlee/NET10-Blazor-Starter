@@ -56,9 +56,36 @@ else
             </div>
         </section>
 
-        @* 主機資源明細：CPU、記憶體在上面的卡片；這裡列磁碟機（評分的在前）與網路介面（只顯示、不評分）。 *@
+        @* 主機資源明細：CPU、記憶體在上面的卡片；這裡列作業系統與網站程序、磁碟機（評分的在前）、網路介面（只顯示、不評分）與最近 7 天的作業系統事件。 *@
         <section class="system-health-section">
             <h2>主機資源明細</h2>
+            @if (report.HostResources.SystemInfo.Count > 0)
+            {
+                <h3 class="host-table-title">作業系統與網站程序</h3>
+                <p class="host-table-hint">只顯示、不評分；前面有黃燈的是需要注意的值。</p>
+                <div class="host-table-wrap">
+                    <Table TItem="SystemHealthInfoRowDto"
+                           ScrollX="800"
+                           DataSource="@report.HostResources.SystemInfo"
+                           Size="TableSize.Small"
+                           HidePagination="true"
+                           RowKey="@(row => row.Name)">
+                        <ColumnDefinitions>
+                            <Column TData="string" Title="項目" Width="220">@context.Name</Column>
+                            <Column TData="string" Title="內容" Width="580">
+                                <span class="drive-root">
+                                    @if (context.NeedsAttention)
+                                    {
+                                        <span class="traffic-light small light-yellow" aria-hidden="true"></span>
+                                    }
+                                    @context.Value
+                                </span>
+                            </Column>
+                        </ColumnDefinitions>
+                    </Table>
+                </div>
+            }
+
             <h3 class="host-table-title">磁碟機</h3>
             <p class="host-table-hint">「列入評分」的是網站程式與資料目錄所在的磁碟，門檻沿用系統參數「系統巡檢報告」的容量設定；其他本機硬碟只列出、不評分。</p>
             <div class="host-table-wrap">
@@ -109,6 +136,41 @@ else
                             <Column TData="string" Title="連線速度" Width="120">@FormatLinkSpeed(context.SpeedBitsPerSecond)</Column>
                             <Column TData="string" Title="平均接收" Width="140">@FormatRate(context.ReceiveBytesPerSecond)</Column>
                             <Column TData="string" Title="平均傳送" Width="140">@FormatRate(context.SendBytesPerSecond)</Column>
+                        </ColumnDefinitions>
+                    </Table>
+                </div>
+            }
+
+            <h3 class="host-table-title">最近 7 天的作業系統事件</h3>
+            <p class="host-table-hint">只列挑過的事件：本網站程序當掉、網站啟動失敗、硬碟錯誤（24 小時內是紅燈），以及主機不正常關機、應用程式集區異常、時間同步失敗、硬碟 I/O 重試（黃燈）。@(report.HostResources.OsEventTotal > report.HostResources.OsEvents.Count ? $"共 {report.HostResources.OsEventTotal} 筆，只列最近 {report.HostResources.OsEvents.Count} 筆。" : string.Empty)</p>
+            @if (report.HostResources.OsEventsUnavailable is { } osEventsUnavailable)
+            {
+                <div class="empty-log">無法取得：@osEventsUnavailable</div>
+            }
+            else if (report.HostResources.OsEvents.Count == 0)
+            {
+                <div class="empty-log">最近 7 天沒有需要注意的作業系統事件。</div>
+            }
+            else
+            {
+                <div class="host-table-wrap">
+                    <Table TItem="SystemHealthOsEventDto"
+                           ScrollX="1110"
+                           DataSource="@report.HostResources.OsEvents"
+                           Size="TableSize.Small"
+                           HidePagination="true"
+                           RowKey="@(item => $"{item.TimeLocal:O}|{item.Provider}|{item.EventId}|{item.Message}")">
+                        <ColumnDefinitions>
+                            <Column TData="string" Title="時間" Width="160">@context.TimeLocal.ToString("yyyy/MM/dd HH:mm:ss")</Column>
+                            <Column TData="string" Title="分類" Width="200">
+                                <span class="drive-root">
+                                    <span class="traffic-light small @GetLightClass(context.Light)" aria-hidden="true"></span>
+                                    @context.Kind
+                                </span>
+                            </Column>
+                            <Column TData="string" Title="來源" Width="220">@context.Provider（@context.Log）</Column>
+                            <Column TData="string" Title="事件編號" Width="90">@context.EventId</Column>
+                            <Column TData="string" Title="訊息摘要" Width="440">@(string.IsNullOrEmpty(context.Message) ? "－" : context.Message)</Column>
                         </ColumnDefinitions>
                     </Table>
                 </div>

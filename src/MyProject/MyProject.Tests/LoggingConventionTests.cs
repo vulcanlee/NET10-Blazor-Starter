@@ -427,6 +427,9 @@ public sealed class LoggingConventionTests
             "SystemHealthScoreCalculator.cs", // 純算術：由各項狀態算分數與燈號
             "HostResourceRules.cs",         // 純函式：CPU、記憶體、磁碟的門檻判定
             "HostResourceReader.cs",        // 讀 CPU 與記憶體的系統 API／proc 檔：失敗丟給呼叫端（HostResourceSampler、SystemHealthService）記錄
+            "OsEventRules.cs",              // 純函式：作業系統事件的分類與判定
+            "HostSystemRules.cs",           // 純函式：HTTPS 憑證、執行環境版本與網站重啟的判定
+            "HostSystemInfoReader.cs",      // 讀主機與網站程序的基本資訊：讀不到給 null，只顯示
             "SystemStartupState.cs",        // 只持有啟動時間，無行為
             "ScheduledJobDescriptor.cs",    // 排程作業的描述（record），無行為
             "ScheduleCalculator.cs",        // 純函式：cron 的下次時段與補跑時段

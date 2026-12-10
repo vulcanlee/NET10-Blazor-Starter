@@ -116,6 +116,11 @@ public static class ServiceCollectionExtensions
         // 主機資源背景取樣（CPU、網路每 5 秒，保留 5 分鐘）：健康頁讀同一個實例。
         services.AddSingleton<HostResourceSampler>();
         services.AddHostedService(sp => sp.GetRequiredService<HostResourceSampler>());
+        // 網站執行紀錄（每次啟動記一列、正常關閉補時間）與事件記錄讀取（快取 60 秒），0.10.56 起。
+        services.AddSingleton<HostRunRecorder>();
+        services.AddHostedService(sp => sp.GetRequiredService<HostRunRecorder>());
+        services.AddSingleton<OsEventReader>();
+        services.AddSingleton<CertificateProbe>();
         services.AddScoped<NotificationTestService>();
         services.AddScoped<ICurrentUserLoader, CurrentUserLoader>();
         services.AddSingleton<IRefreshTokenStore, RefreshTokenStore>();

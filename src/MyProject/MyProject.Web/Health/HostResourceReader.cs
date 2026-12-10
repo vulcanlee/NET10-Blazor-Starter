@@ -7,7 +7,9 @@ namespace MyProject.Web.Health;
 public readonly record struct CpuTimes(ulong Idle, ulong Total);
 
 /// <summary>整機實體記憶體（位元組）。</summary>
-public readonly record struct MemoryInfo(long TotalBytes, long AvailableBytes);
+/// <param name="SwapTotalBytes">Windows 是認可記憶體上限（實體＋分頁檔），Linux 是 Swap 大小（0.10.56 起，只顯示）。</param>
+/// <param name="SwapFreeBytes">Windows 是還能認可的記憶體，Linux 是 Swap 剩餘。</param>
+public readonly record struct MemoryInfo(long TotalBytes, long AvailableBytes, long? SwapTotalBytes = null, long? SwapFreeBytes = null);
 
 /// <summary>
 /// 讀這台電腦的 CPU 與記憶體（系統健康監控的「CPU」「記憶體」兩項）：
@@ -35,7 +37,7 @@ public static class HostResourceReader
         {
             var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
             return GlobalMemoryStatusEx(ref status) && status.TotalPhys > 0
-                ? new MemoryInfo((long)status.TotalPhys, (long)status.AvailPhys)
+                ? new MemoryInfo((long)status.TotalPhys, (long)status.AvailPhys, (long)status.TotalPageFile, (long)status.AvailPageFile)
                 : null;
         }
 
@@ -76,11 +78,13 @@ public static class HostResourceReader
         return new CpuTimes(idle, total);
     }
 
-    /// <summary><c>/proc/meminfo</c> 的 <c>MemTotal</c> 與 <c>MemAvailable</c>（單位 kB）。</summary>
+    /// <summary><c>/proc/meminfo</c> 的 <c>MemTotal</c>、<c>MemAvailable</c>、<c>SwapTotal</c>、<c>SwapFree</c>（單位 kB）。</summary>
     internal static MemoryInfo? ParseMemInfo(string content)
     {
         long? total = null;
         long? available = null;
+        long? swapTotal = null;
+        long? swapFree = null;
         foreach (var line in content.Split('\n'))
         {
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -97,10 +101,16 @@ public static class HostResourceReader
                 case "MemAvailable:":
                     available = kb * 1024;
                     break;
+                case "SwapTotal:":
+                    swapTotal = kb * 1024;
+                    break;
+                case "SwapFree:":
+                    swapFree = kb * 1024;
+                    break;
             }
         }
 
-        return total is > 0 && available is { } availableBytes ? new MemoryInfo(total.Value, availableBytes) : null;
+        return total is > 0 && available is { } availableBytes ? new MemoryInfo(total.Value, availableBytes, swapTotal, swapFree) : null;
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

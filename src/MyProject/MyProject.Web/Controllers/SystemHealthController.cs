@@ -12,6 +12,7 @@ using MyProject.Web.Email;
 using MyProject.Web.Filters;
 using MyProject.Web.Health;
 using MyProject.Business.Helpers;
+using MyProject.Share.Helpers;
 
 namespace MyProject.Web.Controllers;
 
@@ -60,7 +61,8 @@ public sealed class SystemHealthController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ApiResult<SystemHealthReportDto>>> Report()
     {
-        var report = await systemHealthService.GetReportAsync(HttpContext.RequestAborted);
+        // 開頁的網址也檢查 HTTPS 憑證（經 ForwardedHeaders 處理後的 Scheme 與 Host）。
+        var report = await systemHealthService.GetReportAsync(HttpContext.RequestAborted, $"{Request.Scheme}://{Request.Host}");
         var isEmailEnabled = emailOptions.CurrentValue.TryGetProvider(out var provider) && provider != EmailProvider.None;
 
         var dto = new SystemHealthReportDto
@@ -83,7 +85,7 @@ public sealed class SystemHealthController : ControllerBase
             IsEmailEnabled = isEmailEnabled,
             EmailProviderText = isEmailEnabled ? provider.ToString() : "None（未啟用）",
             DefaultTestEmailTo = currentUserService.CurrentUser.Email,
-            HostResources = ToDto(report.HostResources),
+            HostResources = ToDto(report.HostResources, timeProvider, report.CheckedAt),
         };
         logger.LogInformation("System health report generated from the API. Score={Score}", report.Score);
         return Ok(ApiResult<SystemHealthReportDto>.SuccessResult(dto, "取得系統健康報告成功"));
@@ -155,7 +157,7 @@ public sealed class SystemHealthController : ControllerBase
 
     private static SystemHealthTestResultDto ToDto(VerifyRecordResult result) => new() { Success = result.Success, Message = result.Message };
 
-    private static SystemHealthHostResourcesDto ToDto(HostResourceDetails? details)
+    private static SystemHealthHostResourcesDto ToDto(HostResourceDetails? details, TimeProvider timeProvider, DateTimeOffset checkedAt)
     {
         if (details is null)
         {
@@ -184,7 +186,78 @@ public sealed class SystemHealthController : ControllerBase
                 SendBytesPerSecond = x.SendBytesPerSecond,
             }).ToList(),
             NetworkWindowText = snapshot.Window > TimeSpan.Zero ? SystemHealthService.WindowText(snapshot.Window) : string.Empty,
+            OsEvents = (details.OsEvents?.Events ?? []).Take(OsEventRules.DisplayLimit).Select(x => new SystemHealthOsEventDto
+            {
+                TimeLocal = timeProvider.ToLocalUnzoned(x.Event.Time),
+                Kind = OsEventRules.Label(x.Kind),
+                Light = OsEventRules.IsSevere(x.Kind) && x.Event.Time >= checkedAt - OsEventRules.SevereWindow
+                    ? nameof(SystemHealthLight.Red)
+                    : nameof(SystemHealthLight.Yellow),
+                Log = x.Event.Log,
+                Provider = x.Event.Provider,
+                EventId = x.Event.EventId,
+                Message = x.Event.Message,
+            }).ToList(),
+            OsEventsUnavailable = details.OsEvents?.Unavailable,
+            OsEventTotal = details.OsEvents?.Events.Count ?? 0,
+            SystemInfo = SystemInfoRows(details, timeProvider),
         };
+    }
+
+    /// <summary>「作業系統與網站程序」表格的各列（0.10.56 起，只顯示）。</summary>
+    private static List<SystemHealthInfoRowDto> SystemInfoRows(HostResourceDetails details, TimeProvider timeProvider)
+    {
+        if (details.System is not { } system)
+        {
+            return [];
+        }
+
+        static SystemHealthInfoRowDto Row(string name, string value, bool needsAttention = false)
+            => new() { Name = name, Value = value, NeedsAttention = needsAttention };
+
+        var rows = new List<SystemHealthInfoRowDto>
+        {
+            Row("作業系統", $"{system.OsDescription}（{system.OsArchitecture}）"),
+            Row("主機名稱", system.MachineName),
+            Row("主機已開機", FormatDuration(system.HostUptime)),
+            Row("等待重新開機的更新", system.RebootPending switch
+            {
+                true => "有，請安排維護時段重新開機",
+                false => "沒有",
+                null => "無法取得",
+            }, system.RebootPending == true),
+            Row(".NET 執行環境", $"{system.RuntimeVersion}（建置時：{system.BuiltWithRuntime ?? "無法取得"}）"),
+            Row("ASP.NET Core", system.AspNetCoreVersion),
+            Row("執行帳號", system.ProcessAccount),
+            Row("IIS 應用程式集區", system.AppPoolName ?? "不是 IIS（直接執行）"),
+            Row("網站程序啟動時間", $"{timeProvider.ToLocalUnzoned(system.ProcessStartedAt):yyyy/MM/dd HH:mm:ss}（已執行 {FormatDuration(timeProvider.GetUtcNow() - system.ProcessStartedAt)}）"),
+            Row("網站程序記憶體", $"{SizeFormatHelper.FormatBytes(details.ProcessWorkingSetBytes)}（其中受控記憶體 {SizeFormatHelper.FormatBytes(system.GcHeapBytes)}）"),
+            Row("執行緒／Handle", $"{system.ThreadCount:N0} 個／{system.HandleCount:N0} 個"),
+        };
+
+        if (details.Memory is { SwapTotalBytes: > 0 and var total, SwapFreeBytes: { } free })
+        {
+            var used = total - free;
+            var percent = used * 100.0 / total;
+            rows.Add(Row(
+                OperatingSystem.IsWindows() ? "認可記憶體（實體＋分頁檔）" : "Swap",
+                $"已用 {SizeFormatHelper.FormatBytes(used)}／共 {SizeFormatHelper.FormatBytes(total)}（{percent:0.#}%）",
+                percent >= 90));
+        }
+
+        return rows;
+    }
+
+    private static string FormatDuration(TimeSpan value)
+    {
+        if (value < TimeSpan.Zero)
+        {
+            value = TimeSpan.Zero;
+        }
+
+        return value.TotalDays >= 1
+            ? $"{(int)value.TotalDays} 天 {value.Hours} 小時"
+            : value.TotalHours >= 1 ? $"{(int)value.TotalHours} 小時 {value.Minutes} 分鐘" : $"{value.Minutes} 分鐘";
     }
 
     private static LogEntryDto ToDto(LogEntry entry) => new()
