@@ -24,7 +24,7 @@
 | 前端 | Blazor WebAssembly（0.10.8 起全部頁面；`MyProject.Web.Client`）；0.10.9 起已移除 Blazor Server 互動模式；0.10.10 起是獨立的靜態站台（`wwwroot/index.html`），`MyProject.Web` 只當 API 主機（同站台時順便提供前端檔案）；0.10.11 起是 PWA（Service Worker、manifest、離線與新版本提示列） | — |
 | UI 元件庫 | AntDesign Blazor | 1.6.3-dotnet11.rc3（.NET 11 專用的預覽版；正式版釋出後更換） |
 | 圖示 | BlazorMaterialIcons（Google Material Icons） | 0.0.1 |
-| 資料存取 | Entity Framework Core | 11.0.0 |
+| 資料存取 | Entity Framework Core | 11.0.1 |
 | 資料庫 | SQLite（唯一支援；檔案位置由 `appsettings.json` 控制） | — |
 | 認證 | JWT Bearer：網頁與 API 都用 Token（0.10.8 起不發登入 Cookie；記住我存 localStorage、未勾存 sessionStorage，刷新 Token 落庫輪替）| — |
 | 授權 | 宣告式 RBAC：`Menu.json` id → 權限鍵 → `IPermissionChecker`（動作級 `view/create/edit/delete`）| — |
@@ -34,9 +34,9 @@
 | 日誌 | NLog.Web.AspNetCore | 6.3.0 |
 | Markdown 渲染 | Markdig（AI 分析結果，經安全管線後渲染）| 1.6.0 |
 | PDF 產生 | PDFsharp + MigraDoc（AI 分析報告，內嵌中文字型；6.5 起改為 AGPL／商業授權，刻意停在 MIT 的 6.2.4）| 6.2.4 |
-| AI 呼叫 | Microsoft Agent Framework（`Microsoft.Agents.AI`；0.9.144～0.10.21 另含 `Microsoft.Agents.AI.Workflows`）＋ OpenAI 官方 SDK（Azure OpenAI 也用它，0.9.140 起）| 1.28.0／2.14.0 |
+| AI 呼叫 | Microsoft Agent Framework（`Microsoft.Agents.AI`；0.9.144～0.10.21 另含 `Microsoft.Agents.AI.Workflows`）＋ OpenAI 官方 SDK（Azure OpenAI 也用它，0.9.140 起）| 1.29.0／2.15.0 |
 | 寄信 | MailKit（`EmailSettings` 切換 None／Pickup／Smtp，0.9.59）| 4.18.2 |
-| QR Code | QRCoder（兩步驟驗證的設定 QR，0.9.104）| 1.8.1 |
+| QR Code | QRCoder（兩步驟驗證的設定 QR，0.9.104）| 1.9.0 |
 | Excel 匯出 | ClosedXML（業務頁匯出 .xlsx，0.9.107）| 0.105.1 |
 | 排程 | Cronos（排程作業的 cron 運算式，0.9.96）| 0.13.0 |
 

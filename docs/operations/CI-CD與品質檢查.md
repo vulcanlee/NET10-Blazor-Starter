@@ -192,7 +192,7 @@ $stale = @($allowed | Where-Object { $found -notcontains $_ })        # 非空 �
 
 ### 4.4 刻意不升到最新版的套件（0.9.164）
 
-0.9.164 把套件全部升到最新，只有下面兩個例外。原因與升級條件也寫在 `Directory.Packages.props` 的註解；兩者都是**編譯通過、執行才出錯**，只有完整測試抓得到。
+0.9.164 把套件全部升到最新，只有下面兩個例外（`OpenAI` 已於 0.10.55 解除，見表格下方）。原因與升級條件也寫在 `Directory.Packages.props` 的註解；兩者都是**編譯通過、執行才出錯**，只有完整測試抓得到。
 
 0.10.14 升級 .NET 11：ASP.NET Core／EF Core（含 Redis 快取）11.0.0、Swashbuckle.AspNetCore 11.0.1、bunit 2.15.2、NLog.Web.AspNetCore 6.3.0、Microsoft.NET.Test.Sdk 18.12.0；
 AntDesign 改用預覽版 `1.6.3-dotnet11.rc3`（唯一替 net11.0 編譯的版本，正式版釋出後換掉）；沒有在用的 `Microsoft.AspNetCore.OpenApi` 移除。
@@ -202,7 +202,21 @@ AntDesign 改用預覽版 `1.6.3-dotnet11.rc3`（唯一替 net11.0 編譯的版�
 | 套件 | 停在 | 不升的原因 | 什麼時候可以升 |
 |------|------|------|------|
 | `PDFsharp-MigraDoc` | 6.2.4（MIT） | 6.5.0 起授權改為 **AGPL-3.0 或商業授權**，程式必須呼叫 `PdfSharpLicense.SetAgplLicense()` 或載入商業授權碼，否則產生 PDF 時丟 `PdfSharpLicenseException`。AGPL 會要求公開衍生產品的原始碼 | 決定授權方式（購買商業授權，或接受 AGPL）之後 |
-| `OpenAI` | 2.14.0 | 2.15.0 改了 `ResponsesClient.CreateResponseStreamingAsync` 的簽章；`Microsoft.Extensions.AI.OpenAI` 10.11.0 是對著 2.14 編譯的，執行時丟 `MissingMethodException`（MAF 1.28 也相依 2.14.0） | `Microsoft.Extensions.AI.OpenAI` 釋出相依 2.15 以上的版本後，一起升 |
+| ~~`OpenAI`~~ | ~~2.14.0~~（0.10.55 已解除） | 2.15.0 改了 `ResponsesClient.CreateResponseStreamingAsync` 的簽章；`Microsoft.Extensions.AI.OpenAI` 10.11.0 是對著 2.14 編譯的，執行時丟 `MissingMethodException`（MAF 1.28 也相依 2.14.0） | 已達成：`Microsoft.Extensions.AI.OpenAI` 11.1.0 與 MAF 1.29.0 都相依 2.15.0，0.10.55 四個一起升 |
+
+0.10.55 另把 ASP.NET Core／EF Core（含 Redis 快取）升到 11.0.1、QRCoder 1.9.0、Microsoft.NET.Test.Sdk 18.13.0、coverlet.collector 10.1.1、xunit.runner.visualstudio 4.0.2；
+`MailKit` 5.x（主版號升級，只多 IMAP 功能）與 `AntDesign`（還沒有 .NET 11 正式版）維持不變。見[變更紀錄](../changelog/2026-12-10-弱點修補與套件更新.md)。
+
+### 4.5 已解決：GHSA-jhxf-6qff-p2jg（0.10.55）
+
+| 項目 | 內容 |
+|------|------|
+| 套件 | `Microsoft.Bcl.Cryptography` 10.0.2（受影響範圍 `>= 10.0.0, <= 10.0.15` 與 `11.0.0`，修補版 **10.0.16／11.0.1**；同一則諮詢也涵蓋 `System.Text.Json`、`System.Formats.Cbor` 與 .NET 執行環境 11.0.0） |
+| Advisory | [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) / CVE-2026-128145（High，CVSS 7.5）—— 特製的 JSON／CBOR 讓驗證耗盡 CPU，不需登入即可造成阻斷服務，2026-12-08 發布 |
+| 引入來源 | `Microsoft.AspNetCore.Authentication.JwtBearer` → `Microsoft.IdentityModel.Protocols.OpenIdConnect` 8.19.2 → `Microsoft.IdentityModel.Tokens` **遞移**引入（`MyProject.Web` 與參考它的 `MyProject.Tests`） |
+| 為何升主套件不夠 | JwtBearer 11.0.1 仍相依 IdentityModel 8.19.2；IdentityModel 最新 8.25.0 也仍相依 10.0.2 |
+| 處置 | `Directory.Packages.props` 加 `Microsoft.Bcl.Cryptography` 11.0.1，由 `MyProject.Web.csproj` **直接參考**覆蓋（同 §4.3 的做法，不啟用全域 `CentralPackageTransitivePinningEnabled`）；同時把 ASP.NET Core／EF Core 升到 11.0.1。部署主機的執行環境也要升到 11.0.1 以上 |
+| 移除條件 | IdentityModel 改相依 `>= 10.0.16` 或 `11.0.1` 之後，`PackageVersion` 與 `PackageReference` 一起拿掉 |
 
 ---
 

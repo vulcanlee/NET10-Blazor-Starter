@@ -80,11 +80,11 @@ Microsoft.Extensions.AI 的 OpenAI 轉接 → OpenAI 官方 SDK
 | `AiHttpCapturePolicy` 放在 **SDK 管線**而不是 HttpClient 的 DelegatingHandler | 管線是我們在 `AiAgentFactory` 自己組的，正式環境與測試（假的 `HttpMessageHandler`）走同一條路 |
 | 每個作業各建一個 agent，`AiCallState` 交接「目前這一次呼叫」的擷取物件 | 同一個 agent 的模型呼叫是循序的，不需要 AsyncLocal |
 
-套件版本集中在 `src/MyProject/Directory.Packages.props`：`Microsoft.Agents.AI`、`Microsoft.Agents.AI.OpenAI` 1.28.0、
-`Microsoft.Extensions.AI.OpenAI` 10.11.0、`OpenAI` 2.14.0，只有 `MyProject.Web` 參考（0.9.144～0.10.21 另有工作流程用的 `Microsoft.Agents.AI.Workflows`，0.10.22 起移除）。
-⚠️ `OpenAI` 刻意停在 2.14.0（0.9.164）：2.15.0 改了 `ResponsesClient.CreateResponseStreamingAsync` 的簽章，
-`Microsoft.Extensions.AI.OpenAI` 10.11.0 執行時會丟 `MissingMethodException`（編譯不會發現，測試才抓得到）。
-要等 `Microsoft.Extensions.AI.OpenAI` 改相依 2.15 以上再一起升。
+套件版本集中在 `src/MyProject/Directory.Packages.props`：`Microsoft.Agents.AI`、`Microsoft.Agents.AI.OpenAI` 1.29.0、
+`Microsoft.Extensions.AI.OpenAI` 11.1.0、`OpenAI` 2.15.0（0.10.55 起），只有 `MyProject.Web` 參考（0.9.144～0.10.21 另有工作流程用的 `Microsoft.Agents.AI.Workflows`，0.10.22 起移除）。
+⚠️ **這四個套件要一起升**：`Microsoft.Extensions.AI.OpenAI` 與 MAF 是對著特定 `OpenAI` 版本編譯的，版本錯開時編譯會過、執行才丟 `MissingMethodException`（測試才抓得到）。
+0.9.164～0.10.54 因此停在 `OpenAI` 2.14.0（2.15.0 改了 `ResponsesClient.CreateResponseStreamingAsync` 的簽章，`Microsoft.Extensions.AI.OpenAI` 10.11.0 不相容）；
+0.10.55 起 `Microsoft.Extensions.AI.OpenAI` 11.1.0 與 MAF 1.29.0 都相依 2.15.0，四個一起升（[變更紀錄](../changelog/2026-12-10-弱點修補與套件更新.md)）。
 
 ## 4. 與 0.9.139 的差異（第一階段）
 

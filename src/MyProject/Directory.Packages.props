@@ -11,16 +11,26 @@
 
   <!-- ASP.NET Core / EF Core（隨 .NET 版本一起升級） -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google"      Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer"   Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization"   Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly"     Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing"                Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design"            Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite"            Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools"             Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google"      Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer"   Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization"   Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly"     Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing"                Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design"            Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite"            Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools"             Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.1" />
+  </ItemGroup>
+
+  <!--
+    0.10.55：弱點修補（GHSA-jhxf-6qff-p2jg／CVE-2026-128145，JSON／CBOR 驗證可被拖垮 CPU）。
+    JwtBearer → Microsoft.IdentityModel.Tokens（8.19.2，最新 8.25.0 也一樣）遞移帶入受影響的 10.0.2，
+    由 MyProject.Web.csproj 直接參考修補版覆蓋（會流向 MyProject.Tests）。
+    移除條件：IdentityModel 改相依 >= 10.0.16 或 11.0.1 之後，連同 csproj 的參考一起拿掉。
+  -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
   <!-- UI 與工具 -->
@@ -36,7 +46,7 @@
          且程式必須呼叫 PdfSharpLicense.SetAgplLicense()／LoadLicense() 選擇授權，否則丟 PdfSharpLicenseException。
          升級前要先決定授權方式（AGPL 會要求公開衍生產品原始碼）。 -->
     <PackageVersion Include="PDFsharp-MigraDoc"      Version="6.2.4" />
-    <PackageVersion Include="QRCoder"                Version="1.8.1" />
+    <PackageVersion Include="QRCoder"                Version="1.9.0" />
     <!-- 0.10.23 起以 Mapperly 取代 AutoMapper：Apache-2.0、沒有任何使用條件（AutoMapper 15 版起改商業授權）；
          只在編譯時產生對應程式碼，執行時不需要它的任何組件（見 MyProject.Business.csproj 的 ExcludeAssets）。 -->
     <PackageVersion Include="Riok.Mapperly"          Version="4.3.1" />
@@ -52,22 +62,22 @@
     0.9.144 起曾用 Microsoft.Agents.AI.Workflows 做多 Agent 工作流程；0.10.22 起隨「Agent 工作流程」頁移除（需要時見 tag AI助理-0.10.21）。
   -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.Agents.AI"            Version="1.28.0" />
-    <PackageVersion Include="Microsoft.Agents.AI.OpenAI"     Version="1.28.0" />
-    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.0" />
-    <!-- 0.9.164：OpenAI 刻意停在 2.14.0。2.15.0 改了 ResponsesClient.CreateResponseStreamingAsync 的簽章，
-         Microsoft.Extensions.AI.OpenAI 10.11.0（MAF 1.28 也相依 2.14.0）執行時會丟 MissingMethodException。
-         升級條件：Microsoft.Extensions.AI.OpenAI 釋出相依 >= 2.15 的版本後再一起升。 -->
-    <PackageVersion Include="OpenAI"                         Version="2.14.0" />
+    <PackageVersion Include="Microsoft.Agents.AI"            Version="1.29.0" />
+    <PackageVersion Include="Microsoft.Agents.AI.OpenAI"     Version="1.29.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
+    <!-- 這四個要一起升：OpenAI 2.15.0 改了 ResponsesClient.CreateResponseStreamingAsync 的簽章，
+         Microsoft.Extensions.AI.OpenAI 與 MAF 是對著特定 OpenAI 版本編譯的，版本錯開時編譯會過、執行才丟 MissingMethodException。
+         0.9.164～0.10.54 因此停在 OpenAI 2.14.0；0.10.55 起 Microsoft.Extensions.AI.OpenAI 11.1.0 與 MAF 1.29.0 都相依 2.15.0，一起升。 -->
+    <PackageVersion Include="OpenAI"                         Version="2.15.0" />
   </ItemGroup>
 
   <!-- 測試 -->
   <ItemGroup>
     <PackageVersion Include="bunit"                     Version="2.15.2" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk"    Version="18.12.0" />
-    <PackageVersion Include="coverlet.collector"        Version="10.1.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk"    Version="18.13.0" />
+    <PackageVersion Include="coverlet.collector"        Version="10.1.1" />
     <PackageVersion Include="xunit"                     Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 
 </Project>
