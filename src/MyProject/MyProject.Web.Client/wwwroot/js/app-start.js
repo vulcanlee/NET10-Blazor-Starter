@@ -14,6 +14,26 @@
         }
     }
 
+    // 瀏覽器關掉 JIT 時（0.10.61 起；例如 Edge 的「增強您在網路上的安全性」，預設套用在不常去的網站），WebAssembly 改由直譯器執行，
+    // 不支援 .NET 11 用到的例外處理（exnref），永遠啟動不了：載入卡片立刻換成說明原因與處理步驟的那一句（app.css 的 .app-boot-jitless）。
+    // 這個錯誤是未處理的 Promise 拒絕，不會進下面的 catch，所以另外監聽；錯誤照樣由 client-error-reporter.js 記成 boot。
+    // 啟動成功後卡片已被取代，加上 class 也看不到，所以不必限定在啟動前。
+    const jitlessPattern = /doesn't support WASM exception handling|exnref/i;
+
+    function showJitlessHint(message) {
+        if (jitlessPattern.test(message || '')) {
+            document.documentElement.classList.add('app-boot-jitless');
+        }
+    }
+
+    window.addEventListener('error', function (event) {
+        showJitlessHint((event.error && event.error.message) || event.message);
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+        const reason = event.reason;
+        showJitlessHint((reason && reason.message) || String(reason));
+    });
+
     if (!window.Blazor || typeof window.Blazor.start !== 'function') {
         reportBoot('The Blazor WebAssembly script did not load.', '');
         return;
@@ -24,6 +44,8 @@
             window.appClientErrors.started();
         }
     }).catch(function (error) {
-        reportBoot((error && error.message) || String(error), error && error.stack);
+        const message = (error && error.message) || String(error);
+        showJitlessHint(message);
+        reportBoot(message, error && error.stack);
     });
 })();
