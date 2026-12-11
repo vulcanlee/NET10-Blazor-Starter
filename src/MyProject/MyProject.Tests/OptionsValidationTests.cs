@@ -50,6 +50,90 @@ public sealed class OptionsValidationTests
         AssertInvalid(result, "SystemInformation:SystemName");
     }
 
+    // ---------- 相對於 DataRootPath 的路徑（0.10.59 起） ----------
+
+    [Theory]
+    [InlineData("DB", @"C:\temp\app\DB")]
+    [InlineData(@"Data\Keys", @"C:\temp\app\Data\Keys")]
+    [InlineData(@"..\Outside", @"C:\temp\Outside")]
+    [InlineData(@"D:\backup\app", @"D:\backup\app")]
+    [InlineData(@"\\fileserver\share\Keys", @"\\fileserver\share\Keys")]
+    public void ResolveRelativePaths_ShouldCombineRelativePathsWithDataRoot(string value, string expected)
+    {
+        var settings = ValidSystemSettings();
+        settings.ExternalFileSystem.DatabasePath = value;
+
+        settings.ExternalFileSystem.ResolveRelativePaths();
+
+        Assert.Equal(expected, settings.ExternalFileSystem.DatabasePath);
+        Assert.Equal(@"C:\temp\app", settings.ExternalFileSystem.DataRootPath);
+    }
+
+    [Fact]
+    public void ResolveRelativePaths_ShouldCoverEveryPathProperty()
+    {
+        // 以反射列舉：每個路徑屬性都寫相對值，換算後都要在根目錄底下（日後新增的路徑不必改換算程式）。
+        var paths = new ExternalFileSystem { DataRootPath = @"C:\temp\app" };
+        var pathProperties = typeof(ExternalFileSystem).GetProperties()
+            .Where(p => p.PropertyType == typeof(string) && p.Name.EndsWith("Path", StringComparison.Ordinal) && p.Name != nameof(ExternalFileSystem.DataRootPath))
+            .ToList();
+        Assert.Equal(12, pathProperties.Count);
+        pathProperties.ForEach(p => p.SetValue(paths, p.Name));
+
+        paths.ResolveRelativePaths();
+
+        Assert.All(pathProperties, p => Assert.Equal(@"C:\temp\app\" + p.Name, (string?)p.GetValue(paths)));
+    }
+
+    [Theory]
+    [InlineData(@"\DB")]
+    [InlineData("C:DB")]
+    public void DriveRelativePath_ShouldNotBeResolved_AndShouldFailValidation(string value)
+    {
+        var settings = ValidSystemSettings();
+        settings.ExternalFileSystem.DatabasePath = value;
+
+        settings.ExternalFileSystem.ResolveRelativePaths();
+
+        Assert.Equal(value, settings.ExternalFileSystem.DatabasePath);
+        AssertInvalid(new SystemSettingsValidator().Validate(null, settings), "SystemSettings:ExternalFileSystem:DatabasePath");
+    }
+
+    [Fact]
+    public void RelativePath_WithoutDataRoot_ShouldFailValidation_AndPointToDataRootPath()
+    {
+        var settings = ValidSystemSettings();
+        settings.ExternalFileSystem.DataRootPath = "";
+        settings.ExternalFileSystem.DatabasePath = "DB";
+
+        settings.ExternalFileSystem.ResolveRelativePaths();
+        var result = new SystemSettingsValidator().Validate(null, settings);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("SystemSettings:ExternalFileSystem:DatabasePath", StringComparison.Ordinal)
+            && f.Contains("DataRootPath", StringComparison.Ordinal) && f.Contains("相對路徑", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ShippedConfiguration_ShouldResolveEveryDataFolderUnderTheDataRoot()
+    {
+        // 出貨的 appsettings.json 其他 12 個路徑都是相對路徑：正式環境只改 DataRootPath，Options 讀到的就是根目錄底下的完整路徑。
+        var root = Path.Combine(Path.GetTempPath(), "relative-root-" + Guid.NewGuid().ToString("N"));
+        var configuration = ShippedConfiguration()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["SystemSettings:ExternalFileSystem:DataRootPath"] = root })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddConfiguredOptions(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        var paths = provider.GetRequiredService<IOptions<SystemSettings>>().Value.ExternalFileSystem;
+
+        Assert.Equal(Path.Combine(root, "DB"), paths.DatabasePath);
+        Assert.Equal(Path.Combine(root, "Backup"), paths.BackupPath);
+        Assert.Equal(Path.Combine(root, "AuditKey"), paths.AuditKeyPath);
+        await ValidateRegisteredOptions(ShippedConfiguration(), new() { ["SystemSettings:ExternalFileSystem:DataRootPath"] = root });
+    }
+
     // ---------- BootstrapSettings ----------
 
     [Theory]

@@ -28,8 +28,43 @@ public class ExternalFileSystem
     /// 資料根目錄（0.10.58 起）：系統備份把這個資料夾底下<b>全部</b>的目錄與檔案打包（使用者 2026/12/10 決定），
     /// 只排除 <see cref="BackupPath"/>（備份本身）、<see cref="AuditKeyPath"/>（刻意不進備份）與資料庫原檔（改放快照）。
     /// 其他資料目錄通常都在它底下；設在外面的也會另外打包。不可是磁碟根目錄、不可在 BackupPath 底下或網站目錄底下。
+    /// 0.10.59 起其他路徑可寫成相對於它的相對路徑（例 <c>DB</c>），見 <see cref="ResolveRelativePaths"/>。
     /// </summary>
     public string DataRootPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 把其他路徑中的相對路徑換算成 <see cref="DataRootPath"/> 底下的完整路徑（0.10.59 起，使用者 2026/12/11 決定）。
+    /// 列舉所有名稱以 Path 結尾的字串屬性，日後新增的路徑自動適用；完整路徑照用，<c>..\X</c> 照一般規則換算（可落在根目錄外）。
+    /// 根目錄不是完整路徑時不換算，留給啟動驗證報錯。
+    /// </summary>
+    public void ResolveRelativePaths()
+    {
+        foreach (var property in typeof(ExternalFileSystem).GetProperties())
+        {
+            if (property.PropertyType != typeof(string) || !property.Name.EndsWith("Path", StringComparison.Ordinal)
+                || property.Name == nameof(DataRootPath) || !property.CanWrite)
+            {
+                continue;
+            }
+
+            property.SetValue(this, Resolve(DataRootPath, (string?)property.GetValue(this)));
+        }
+    }
+
+    /// <summary>
+    /// 單一路徑的換算：<paramref name="value"/> 是相對路徑（沒有磁碟或 <c>\</c> 開頭）且 <paramref name="root"/> 是完整路徑時，
+    /// 回傳 <c>root\value</c> 的完整路徑；其他情況原樣回傳（<c>\DB</c>、<c>C:DB</c> 這類寫法交給驗證器擋）。
+    /// </summary>
+    public static string Resolve(string? root, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || Path.IsPathRooted(value)
+            || string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
+        {
+            return value ?? string.Empty;
+        }
+
+        return Path.GetFullPath(Path.Combine(root, value));
+    }
 
     public string DatabasePath { get; set; } = string.Empty;
     public string DownloadPath { get; set; } = string.Empty;

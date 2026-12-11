@@ -51,7 +51,10 @@ namespace MyProject.Web
                 // 系統參數覆寫層（0.9.98 起）：疊在 appsettings、環境變數、命令列之上，管理員在「系統參數」頁修改的值。
                 // ⚠️ 必須是最後加入的設定來源（最後加入的優先權最高）；內容在資料庫初始化之後才由 SystemParameterRuntime 載入。
                 var systemParameterProvider = builder.Configuration.AddSystemParameterOverrides();
-                exceptionPath = builder.Configuration["SystemSettings:ExternalFileSystem:ExceptionPath"];
+                // 相對路徑以 DataRootPath 為基準（0.10.59 起），與 Options 的換算相同。
+                exceptionPath = ExternalFileSystem.Resolve(
+                    builder.Configuration["SystemSettings:ExternalFileSystem:DataRootPath"],
+                    builder.Configuration["SystemSettings:ExternalFileSystem:ExceptionPath"]);
 
                 // PDF 報告的中文字型解析器。GlobalFontSettings.FontResolver 是 process 全域且
                 // write-once，必須在建立第一個 XFont 之前註冊，所以擺在啟動最前段。
@@ -297,6 +300,8 @@ namespace MyProject.Web
                 // 取得 系統設定物件 SystemSettings
                 var systemSettings = builder.Configuration.GetSection(nameof(SystemSettings)).Get<SystemSettings>()
                     ?? new SystemSettings();
+                // 手動綁定不經 Options 的 PostConfigure，相對路徑要自己換算（0.10.59 起）。
+                systemSettings.ExternalFileSystem.ResolveRelativePaths();
                 EnsureDirectoryExists(systemSettings.ExternalFileSystem.DataRootPath, "data root");
                 EnsureDirectoryExists(systemSettings.ExternalFileSystem.DatabasePath, "database");
                 EnsureDirectoryExists(systemSettings.ExternalFileSystem.DownloadPath, "download");

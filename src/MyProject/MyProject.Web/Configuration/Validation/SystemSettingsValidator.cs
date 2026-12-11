@@ -9,7 +9,8 @@ namespace MyProject.Web.Configuration.Validation;
 ///
 /// 路徑留空時沒有任何錯誤，而是靜默地用錯地方：<c>DatabasePath</c> 空白 → 資料庫建在工作目錄；
 /// <c>ExceptionPath</c>／<c>TokenUsagePath</c>／<c>AiCallLogPath</c> 空白 → 檔案存放器直接跳過寫入。
-/// 相對路徑則會隨工作目錄漂移（IIS 的工作目錄不是網站目錄），所以一律要求完整路徑。
+/// 相對路徑則會隨工作目錄漂移（IIS 的工作目錄不是網站目錄）：0.10.59 起其他路徑可寫相對於 `DataRootPath` 的路徑，
+/// 由 `PostConfigure` 在驗證前換算成完整路徑（`ExternalFileSystem.ResolveRelativePaths`），這裡看到的相對路徑都是沒換算成功的。
 /// </summary>
 public sealed class SystemSettingsValidator : IValidateOptions<SystemSettings>
 {
@@ -181,11 +182,18 @@ public sealed class SystemSettingsValidator : IValidateOptions<SystemSettings>
         var key = $"SystemSettings:ExternalFileSystem:{field}";
         if (string.IsNullOrWhiteSpace(value))
         {
-            errors.Add(key, "不可留空。請填寫完整路徑，例如 C:\\Data\\MyProject\\DB。");
+            errors.Add(key, field == nameof(ExternalFileSystem.DataRootPath)
+                ? "不可留空。請填寫完整路徑，例如 C:\\Data\\MyProject。"
+                : "不可留空。請填寫相對於 DataRootPath 的路徑（例如 DB）或完整路徑。");
+        }
+        else if (!Path.IsPathRooted(value) && field != nameof(ExternalFileSystem.DataRootPath))
+        {
+            errors.Add(key, $"「{value}」是相對路徑，以 SystemSettings:ExternalFileSystem:DataRootPath 為基準換算，但 DataRootPath 沒有設成完整路徑；請先設定 DataRootPath。");
         }
         else if (!Path.IsPathFullyQualified(value))
         {
-            errors.Add(key, $"必須是完整路徑（含磁碟機代號或 UNC），目前是「{value}」。相對路徑會隨工作目錄改變，IIS 下尤其容易寫錯地方。");
+            errors.Add(key, $"必須是完整路徑（含磁碟機代號或 UNC），目前是「{value}」。相對路徑會隨工作目錄改變，IIS 下尤其容易寫錯地方。"
+                + (field == nameof(ExternalFileSystem.DataRootPath) ? "" : "也可以寫相對於 DataRootPath 的路徑（例如 DB，開頭不要有 \\ 或磁碟機代號）。"));
         }
     }
 }

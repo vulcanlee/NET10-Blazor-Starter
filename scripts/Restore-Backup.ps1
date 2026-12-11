@@ -185,6 +185,16 @@ $targets = @{
     DataProtectionKeyPath = Resolve-SettingPath $DataProtectionKeyPath 'DataProtectionKeyPath'
 }
 
+# 0.10.59 起設定檔裡的資料目錄可寫相對於 DataRootPath 的路徑（例 "DB"），與網站相同換算成完整路徑；參數給的值照用。
+if ($targets.DataRootPath -and [System.IO.Path]::IsPathRooted($targets.DataRootPath)) {
+    foreach ($key in @($targets.Keys)) {
+        $value = $targets[$key]
+        if ($key -ne 'DataRootPath' -and $value -and -not [System.IO.Path]::IsPathRooted($value)) {
+            $targets[$key] = [System.IO.Path]::GetFullPath((Join-Path $targets.DataRootPath $value))
+        }
+    }
+}
+
 if (-not $targets.DatabasePath) {
     throw '找不到資料庫目錄：請給 -SitePath（含 appsettings.json）或 -DatabasePath。'
 }

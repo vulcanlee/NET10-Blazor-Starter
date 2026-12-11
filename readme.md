@@ -161,7 +161,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 
 預設帳號 / 密碼由 `appsettings.json` 之 `BootstrapSettings`（`SupportAccount` / `SupportPassword`）定義，首次啟動會自動建立 `support` 管理員帳號；`MagicObjectHelper.開發者帳號` 則用於後續識別並保護該開發者帳號。
 
-外部目錄與資料庫檔位置由 `appsettings.json` 之 `SystemSettings.ExternalFileSystem` 控制，預設位於 `C:\Data\MyProject\…`（0.10.48 起不放 `C:\Data`：暫存區常被清理，資料、金鑰、備份會被誤刪），啟動時若不存在會自動建立。
+外部目錄與資料庫檔位置由 `appsettings.json` 之 `SystemSettings.ExternalFileSystem` 控制，預設位於 `C:\Data\MyProject\…`（0.10.48 起不放 `C:\Data`：暫存區常被清理，資料、金鑰、備份會被誤刪），啟動時若不存在會自動建立。0.10.59 起只有資料根目錄 `DataRootPath` 寫完整路徑，其他 12 個寫相對於它的路徑（例如 `DB`），正式環境通常只要改 `DataRootPath`。
 
 關於 EF Core Migration 指令請見 [docs/guides/EFCore.md](docs/guides/EFCore.md)。
 
@@ -264,7 +264,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 | `SystemSettings.SystemInformation.SystemName` | 顯示用系統名稱。 |
 | `SystemSettings.SystemInformation.SystemDescription` | 顯示用系統描述。 |
 | **`SystemSettings.SystemInformation.SystemVersion`** | **唯一版本來源**，有建置內容的異動必須遞增（見第 8 節）。 |
-| `SystemSettings.ExternalFileSystem.DataRootPath` | 資料根目錄（0.10.58 起，預設 `C:\Data\MyProject`）：系統備份打包它底下全部的目錄與檔案（不含 `BackupPath`、`AuditKeyPath`，資料庫改放快照）；不可是磁碟根目錄。 |
+| `SystemSettings.ExternalFileSystem.DataRootPath` | 資料根目錄（0.10.58 起，預設 `C:\Data\MyProject`）：系統備份打包它底下全部的目錄與檔案（不含 `BackupPath`、`AuditKeyPath`，資料庫改放快照）；不可是磁碟根目錄。0.10.59 起下列 12 個資料目錄可寫相對於它的路徑（出貨值 `DB`、`Download`…；完整路徑照原樣使用）。 |
 | `SystemSettings.ExternalFileSystem.DatabasePath` | SQLite 資料庫檔放置目錄。 |
 | `SystemSettings.ExternalFileSystem.DownloadPath` | 下載用的實體目錄（0.10.8 起不再掛成 `/UploadFiles` 靜態路徑；下載一律走一次性票證）。 |
 | `SystemSettings.ExternalFileSystem.UploadPath` | 通用上傳暫存目錄。 |

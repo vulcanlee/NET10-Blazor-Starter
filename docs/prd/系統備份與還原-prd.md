@@ -1,10 +1,10 @@
 ﻿# 系統備份與還原 PRD
 
-- 文件版本：1.12
+- 文件版本：1.13
 - 文件狀態：已實作
-- 現行系統版本：0.10.58
+- 現行系統版本：0.10.59
 - 首次實作版本：0.9.99
-- 最後核對日期：2026/12/10
+- 最後核對日期：2026/12/11
 
 ## 一、目標與範圍
 
@@ -55,7 +55,7 @@
   2. 每個項目都解壓縮一遍，算出的 CRC32 要和壓縮檔記錄的相同；各資料夾的檔案數要和 manifest 相同。
   3. 資料庫解到 `{BackupPath}/.work/verify-<guid>/`：SHA-256 要和 manifest 相同、`PRAGMA integrity_check` 是 ok、`__EFMigrationsHistory` 的最後一筆與筆數和 manifest 相同。
   結果分三種：`Passed`（可以還原）、`Failed`（備份有問題）、`Unverifiable`（這次沒辦法驗證：可用空間不到資料庫大小 ×1.1、備份檔在驗證前被清理、讀取時 IO 錯誤）。**不碰正在用的資料庫、不改備份檔**，暫存目錄做完就刪（被強制結束時由下一次備份清掉 `.work/`）；結果只有數字與固定用語、不含路徑。系統巡檢報告的規則 `BKP-VERIFY`：`Failed` 紅燈「最新的備份無法還原」，`Unverifiable` 黃燈「這次沒有完成備份可還原驗證」；驗證明細在報告的「備份可還原驗證」一節，見[系統巡檢報告 PRD](系統巡檢報告-prd.md)。日誌 `Backup verification finished. FileName=…, Outcome=…, Failed=…, ElapsedMs=…`（Information）。
-- **設定**：`ExternalFileSystem:DataRootPath`（0.10.58 起；啟動驗證：完整路徑、不是磁碟根目錄、不與 `BackupPath`／`AuditKeyPath` 相同或位於其下、不在網站目錄底下；其他資料目錄在它底下是正常的）、`ExternalFileSystem:BackupPath`（啟動驗證：完整路徑、不與其他 11 個資料目錄重疊〔0.9.175 起含 `AuditKeyPath`〕、不在網站目錄底下；在資料根目錄底下可以）、`BackupSettings { KeepCount = 7 }`（系統參數「備份」分類）。0.10.57 以前另有 `IncludeAiCallLogs`、`IncludeAiAgentConversations`（「備份 AI 對話內容」「備份 Agent 對話」，預設關閉），0.10.58 起移除、一律備份；資料庫裡留著的覆寫列成為系統參數頁的孤兒鍵。
+- **設定**：`ExternalFileSystem:DataRootPath`（0.10.58 起；啟動驗證：完整路徑、不是磁碟根目錄、不與 `BackupPath`／`AuditKeyPath` 相同或位於其下、不在網站目錄底下；其他資料目錄在它底下是正常的）、`ExternalFileSystem:BackupPath`（預設 `Backup`，0.10.59 起其他 12 個資料目錄可寫相對於 `DataRootPath` 的路徑，啟動前換算成完整路徑，換算後落在根目錄外的就是「根目錄外的資料目錄」；啟動驗證：換算後是完整路徑、不與其他 11 個資料目錄重疊〔0.9.175 起含 `AuditKeyPath`〕、不在網站目錄底下；在資料根目錄底下可以）、`BackupSettings { KeepCount = 7 }`（系統參數「備份」分類）。0.10.57 以前另有 `IncludeAiCallLogs`、`IncludeAiAgentConversations`（「備份 AI 對話內容」「備份 Agent 對話」，預設關閉），0.10.58 起移除、一律備份；資料庫裡留著的覆寫列成為系統參數頁的孤兒鍵。
 - **Agent 對話不備份時**（0.10.57 以前的備份）：還原後資料表 `AiAgentConversation` 的列還在（在資料庫裡），「我的對話」清單照常列出，但點開會提示「這段對話無法接續」，使用者刪除即可。0.9.161 起定時巡檢報告的內容檔也放在 `{AiAgentConversationPath}\AdminPatrol`、跟著同一個開關；不備份時還原後巡檢報告清單照常列出，內容檔不見。0.10.39 起系統巡檢報告的內容檔（`.json`）放在同一個目錄、規則相同：不備份時還原後打開報告會提示「找不到這份報告的內容檔」，可在「系統巡檢報告」頁重新產生那一天；容量快照在資料庫裡，一律跟著資料庫備份。
 
 ## 五、權限與安全
