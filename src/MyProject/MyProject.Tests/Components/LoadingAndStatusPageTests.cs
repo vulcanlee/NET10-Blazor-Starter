@@ -52,6 +52,31 @@ public sealed class LoadingAndStatusPageTests : ComponentTestBase
         Assert.Matches(@"\.app-loading-stuck\s*\{[^}]*animation:[^;]*\d+s forwards", AppCss);
     }
 
+    /// <summary>
+    /// 瀏覽器關掉 JIT 時（0.10.61 起；例如 Edge 的「增強您在網路上的安全性」套用在不常去的網站），WebAssembly 由直譯器執行、
+    /// 不支援 .NET 11 用到的例外處理（exnref），永遠啟動不了。卡片要立刻說明原因與處理步驟，不是 30 秒後才說「請重新整理」（重新整理沒用）。
+    /// 這個錯誤是未處理的 Promise 拒絕，所以 app-start.js 要另外監聽 unhandledrejection。
+    /// </summary>
+    [Fact]
+    public void LoadingCard_WhenTheBrowserDisablesJit_ShouldExplainHowToFixIt()
+    {
+        var app = Regex.Match(IndexHtml, "<div id=\"app\">(?<content>[\\s\\S]*?)</div>\\s*<script", RegexOptions.None).Groups["content"].Value;
+        Assert.Matches("class=\"app-loading-jitless\"[^>]*>[^<]*增強安全性[^<]*重新整理", app);
+
+        Assert.Matches(@"\.app-loading-jitless\s*\{[^}]*display:\s*none", AppCss);
+        Assert.Matches(@"\.app-boot-jitless\s+\.app-loading-jitless\s*\{[^}]*display:\s*block", AppCss);
+        foreach (var replaced in new[] { "app-loading-text", "app-loading-hint", "app-loading-stuck" })
+        {
+            Assert.Matches($@"\.app-boot-jitless\s+\.{replaced}[^{{]*\{{[^}}]*display:\s*none", AppCss);
+        }
+
+        var script = File.ReadAllText(Path.Combine(SourceTree.ClientWebRoot, "js", "app-start.js"));
+        Assert.Contains("window.addEventListener('unhandledrejection', ", script, StringComparison.Ordinal);
+        Assert.Contains("doesn't support WASM exception handling", script, StringComparison.Ordinal);
+        Assert.Contains("exnref", script, StringComparison.Ordinal);
+        Assert.Contains("classList.add('app-boot-jitless')", script, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void LoadingStyles_ShouldFollowBlazorsDownloadProgress()
     {

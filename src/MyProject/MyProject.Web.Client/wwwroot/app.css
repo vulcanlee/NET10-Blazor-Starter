@@ -170,3 +170,21 @@ h1:focus {
         visibility: visible;
     }
 }
+
+/* 瀏覽器關掉 JIT、WebAssembly 啟動不了（js/app-start.js 加上的 class，0.10.61 起）：立刻說明原因與處理步驟，不再說「正在載入」。 */
+.app-loading-jitless {
+    color: var(--app-error);
+    display: none;
+    font-size: 0.85rem;
+    margin: 0.9rem 0 0;
+}
+
+.app-boot-jitless .app-loading-jitless {
+    display: block;
+}
+
+.app-boot-jitless .app-loading-text,
+.app-boot-jitless .app-loading-hint,
+.app-boot-jitless .app-loading-stuck {
+    display: none;
+}
