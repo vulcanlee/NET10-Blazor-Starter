@@ -70,7 +70,10 @@ namespace MyProject.Web.Client.Views.Admins
         private string sortField = string.Empty;
         private string sortDirection = "None";
 
-        private bool isLoading;
+        private bool isLoading;
+
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
 
@@ -99,8 +102,8 @@ namespace MyProject.Web.Client.Views.Admins
                 return;
             }
 
-            await ReloadOptionsAsync();
-            await ReloadAsync();
+            // 0.10.60 起選項與清單平行讀（之前依序，等待時間是兩次往返）。
+            await Task.WhenAll(ReloadOptionsAsync(), ReloadAsync());
         }
 
         /// <summary>清除天數、筆數上限與 AI 設定。</summary>
@@ -146,7 +149,8 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                isLoading = false;
+                isLoading = false;
+                hasLoaded = true;
                 StateHasChanged();
             }
         }

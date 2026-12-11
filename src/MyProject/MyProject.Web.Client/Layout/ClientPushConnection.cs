@@ -3,6 +3,7 @@ using MyProject.Dtos.Commons;
 using MyProject.Dtos.Shell;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 
 namespace MyProject.Web.Client.Layout;
 
@@ -71,7 +72,11 @@ public sealed class ClientPushConnection : IAsyncDisposable
         }
 
         running = new CancellationTokenSource();
-        loop = RunAsync(running.Token);
+        // 推播連線與它觸發的更新都是背景請求：迴圈帶著啟動當下的背景標記一直跑（0.10.60 起，ClientActivity）。
+        using (ClientActivity.Background())
+        {
+            loop = RunAsync(running.Token);
+        }
     }
 
     /// <summary>停止並中斷目前的連線（伺服器端隨即取消訂閱）。</summary>

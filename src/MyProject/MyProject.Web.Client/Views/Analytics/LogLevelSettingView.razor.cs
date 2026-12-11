@@ -50,6 +50,9 @@ namespace MyProject.Web.Client.Views.Analytics
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
 
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時內容區顯示骨架（0.10.60 起，之前資料到了才畫、整片空白）。</summary>
+        private bool hasLoaded;
+
         /// <summary>前端診斷記錄可以選的時間（分鐘），與伺服器 <c>ClientDiagnosticsRegistry.DurationMinutes</c> 相同。</summary>
         private static readonly int[] DiagnosticsDurations = [15, 30, 60, 120, 240, 480];
 
@@ -71,8 +74,10 @@ namespace MyProject.Web.Client.Views.Analytics
             }
 
             // 每次進頁與每次操作後都重讀真實狀態，不快取（伺服器的 Singleton 才是唯一來源）。
-            var result = await Api.GetAsync();
+            // 0.10.60 起先畫框架，讀到之前顯示骨架。
             isAccessChecked = true;
+            var result = await Api.GetAsync();
+            hasLoaded = true;
             if (!result.Success || result.Data is not { } state)
             {
                 RoleMessage = result.UserMessage();

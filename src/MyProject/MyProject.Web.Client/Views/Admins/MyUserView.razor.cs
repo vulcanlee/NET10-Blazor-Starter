@@ -10,6 +10,7 @@ using MyProject.Models.AdapterModel;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Views.Admins
@@ -97,6 +98,13 @@ namespace MyProject.Web.Client.Views.Admins
         string RoleMessage = string.Empty;
         bool isAccessChecked;
 
+        /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        bool hasLoaded;
+
+        /// <summary>修改／新增窗與複製窗「先開窗、再讀資料」的狀態（0.10.60 起）。</summary>
+        readonly FormLoadGate formLoad = new();
+        readonly FormLoadGate copyLoad = new();
+
         /// <summary>
         /// 未儲存變更偵測。開窗時 Capture、按取消／儲存時比對，
         /// 「改了又改回原值」視為無變更，不會白問使用者一次。
@@ -121,13 +129,11 @@ namespace MyProject.Web.Client.Views.Admins
                 return;
             }
 
-            await LoadFormOptionsAsync();
-
-            // ⚠️ 勾選欄要在表格第一次畫出來之前定案（見分類頁的說明）：選項讀完才開始畫。
-            isAccessChecked = true;
-
+            // ⚠️ 勾選欄要在表格第一次畫出來之前定案（見分類頁的說明）：它只看權限與「顯示已刪除」，不必等選項。
+            // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀（之前要等選項讀完才畫，內容區整片空白）。
             showDeleted = InitialShowDeleted;
-            await ReloadAsync();
+            isAccessChecked = true;
+            await Task.WhenAll(LoadFormOptionsAsync(), ReloadAsync());
         }
 
         /// <summary>目前的搜尋、排序、分頁與「顯示已刪除」（清單與匯出共用）。</summary>
@@ -158,6 +164,7 @@ namespace MyProject.Web.Client.Views.Admins
 
             // 「顯示已刪除」開啟時改讀已刪除的資料（0.9.95 起）；搜尋稽核由伺服器寫（只有按「搜尋」才帶 RecordSearch）。
             var result = await Api.SearchAsync(BuildRequest(recordSearch));
+            hasLoaded = true;
             if (!result.Success || result.Data is null)
             {
                 ViewNotification.Error(notificationService, result.UserMessage());
@@ -202,24 +209,34 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>開修改窗：向伺服器讀這一筆的最新資料、額外角色、團隊與版本號（伺服器寫「查看」稽核）。</summary>
         async Task OnEditAsync(MyUserAdapterModel myUserAdapterModel)
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "修改使用者";
+            modalVisible = true;
             await LoadFormOptionsAsync();
             var result = await Api.GetAsync(myUserAdapterModel.Id);
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             if (!result.Success || result.Data is null)
             {
+                formLoad.Cancel();
+                modalVisible = false;
                 ViewNotification.Error(notificationService, result.UserMessage());
                 await ReloadAsync();
                 return;
             }
 
             isNewRecordMode = false;
-            modalTitle = "修改使用者";
             CurrentRecord = UserDtoMapper.ToModel(result.Data);
 
-            // ⚠️ 必須是開窗前的最後一步：任何預設值與關聯資料都要先塞完，
+            // ⚠️ 必須是讀完前（formLoad.Complete 之前）的最後一步：任何預設值與關聯資料都要先塞完，
             //    否則那些值會被當成「使用者的變更」。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             logger.LogDebug("Opened edit modal for user. UserId={UserId}", myUserAdapterModel.Id);
         }
 
@@ -512,7 +529,15 @@ namespace MyProject.Web.Client.Views.Admins
 
         async Task OnAddAsync(bool continueOnCapturedContext)
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "新增使用者";
+            modalVisible = true;
             await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
 
             CurrentRecord = new();
             if (defaultRoleId is { } roleId)
@@ -525,14 +550,13 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             isNewRecordMode = true;
-            modalTitle = "新增使用者";
             // 新帳號的密碼是管理員設的，預設要求本人第一次登入時換掉（0.9.101 起）。
             CurrentRecord.MustChangePassword = true;
 
-            // ⚠️ 必須是開窗前的最後一步：預設角色已經塞完才拍快照。
+            // ⚠️ 必須是讀完前的最後一步：預設角色已經塞完才拍快照。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             logger.LogDebug("Opened create modal for user.");
         }
 
@@ -561,6 +585,12 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         private async Task<bool> SaveAsync()
         {
+            // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
+            if (formLoad.IsLoading)
+            {
+                return false;
+            }
+
             if (LocalEditContext is not null && await LocalEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
             {
                 IEnumerable<string> allErrors = LocalEditContext.GetValidationMessages();
@@ -699,6 +729,14 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task OnModalCancelHandleAsync(MouseEventArgs args)
         {
             modalVisible = true;
+            if (formLoad.IsLoading)
+            {
+                // 讀取中關窗：還沒有任何輸入，不必問；之後回來的資料丟掉（0.10.60 起）。
+                formLoad.Cancel();
+                modalVisible = false;
+                return;
+            }
+
             modalVisible = await FormModalFlow.ConfirmCloseAsync(modalService, dirtyTracker.IsDirty(CurrentRecord));
 
             if (modalVisible == false)
@@ -760,10 +798,21 @@ namespace MyProject.Web.Client.Views.Admins
         {
             try
             {
+                // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與範本（FormLoadGate）。
+                var load = copyLoad.Begin();
+                copyModalTitle = $"複製使用者（來源：{source.Account} {source.Name}）";
+                copyModalVisible = true;
                 await LoadFormOptionsAsync();
                 var copy = await Api.CopyDraftAsync(source.Id);
+                if (!copyLoad.IsCurrent(load))
+                {
+                    return;
+                }
+
                 if (!copy.Success || copy.Data is null)
                 {
+                    copyLoad.Cancel();
+                    copyModalVisible = false;
                     ViewNotification.Caution(notificationService, "這位使用者不能當作複製範本，或已不存在，請重新整理後再試。");
                     return;
                 }
@@ -771,17 +820,18 @@ namespace MyProject.Web.Client.Views.Admins
                 copyRecord = UserDtoMapper.ToModel(copy.Data.Draft);
                 copySkippedTeams = copy.Data.SkippedTeamNames;
                 copySourceAccount = source.Account;
-                copyModalTitle = $"複製使用者（來源：{source.Account} {source.Name}）";
                 copyPasswordVisible = false;
 
-                // ⚠️ 必須是開窗前的最後一步：範本內容不算使用者的變更。
+                // ⚠️ 必須是讀完前的最後一步：範本內容不算使用者的變更。
                 copyDirtyTracker.Capture(copyRecord);
 
-                copyModalVisible = true;
+                copyLoad.Complete(load);
                 logger.LogDebug("Opened copy modal for user. SourceUserId={SourceUserId}, SourceAccount={SourceAccount}", source.Id, source.Account);
             }
             catch (Exception ex)
             {
+                copyLoad.Cancel();
+                copyModalVisible = false;
                 logger.LogError(ex, "Unhandled exception while opening user copy modal.");
                 ViewNotification.UnexpectedError(notificationService, "開啟複製視窗時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
             }
@@ -818,6 +868,11 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         private async Task<bool> SaveCopyAsync()
         {
+            if (copyLoad.IsLoading)
+            {
+                return false;
+            }
+
             if (copyEditContext is not null && await copyEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
             {
                 foreach (var error in copyEditContext.GetValidationMessages())
@@ -899,6 +954,13 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task OnCopyModalCancelHandleAsync(MouseEventArgs args)
         {
             copyModalVisible = true;
+            if (copyLoad.IsLoading)
+            {
+                copyLoad.Cancel();
+                copyModalVisible = false;
+                return;
+            }
+
             copyModalVisible = await FormModalFlow.ConfirmCloseAsync(modalService, copyDirtyTracker.IsDirty(copyRecord));
 
             if (copyModalVisible == false)

@@ -10,6 +10,7 @@ using MyProject.Models.Admins;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 using MyProject.Web.Components.Views.Admins;
 
@@ -70,6 +71,12 @@ namespace MyProject.Web.Client.Views.Admins
         string RoleMessage = string.Empty;
         bool isAccessChecked;
 
+        /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        bool hasLoaded;
+
+        /// <summary>對話窗「先開窗、再讀資料」的狀態（0.10.60 起）。</summary>
+        readonly FormLoadGate formLoad = new();
+
 
         /// <summary>「資料保留與清理」頁的「前往」帶 <c>?deleted=1</c> 進來時為 true：一進頁面就顯示已刪除的資料（0.9.133 起）。</summary>
         [Parameter]
@@ -88,12 +95,10 @@ namespace MyProject.Web.Client.Views.Admins
                 return;
             }
 
-            await LoadFormOptionsAsync();
-
-            isAccessChecked = true;
-
+            // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀（之前要等選項讀完才畫，內容區整片空白）。
             showDeleted = InitialShowDeleted;
-            await ReloadAsync();
+            isAccessChecked = true;
+            await Task.WhenAll(LoadFormOptionsAsync(), ReloadAsync());
         }
 
         /// <summary>
@@ -139,6 +144,7 @@ namespace MyProject.Web.Client.Views.Admins
                 Deleted = showDeleted,
                 RecordSearch = recordSearch,
             });
+            hasLoaded = true;
             if (!result.Success || result.Data is null)
             {
                 ViewNotification.Error(notificationService, result.UserMessage());
@@ -182,23 +188,33 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>開修改窗：向伺服器讀這一筆的最新矩陣與版本號（伺服器寫「查看」稽核）。</summary>
         async Task OnEditAsync(RoleViewAdapterModel roleViewAdapterModel)
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "修改角色";
+            modalVisible = true;
             await LoadFormOptionsAsync();
             var result = await Api.GetAsync(roleViewAdapterModel.Id);
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             if (!result.Success || result.Data is null)
             {
+                formLoad.Cancel();
+                modalVisible = false;
                 ViewNotification.Error(notificationService, result.UserMessage());
                 await ReloadAsync();
                 return;
             }
 
             isNewRecordMode = false;
-            modalTitle = "修改角色";
             CurrentRecord = RoleDtoMapper.ToModel(result.Data);
             InitExpandedGroups();
-            // ⚠️ 必須是開窗前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
+            // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             logger.LogDebug("Opened edit modal for role view. RoleViewId={RoleViewId}", roleViewAdapterModel.Id);
         }
 
@@ -348,17 +364,25 @@ namespace MyProject.Web.Client.Views.Admins
 
         async Task OnAddAsync(bool continueOnCapturedContext)
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "新增角色";
+            modalVisible = true;
             await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             CurrentRecord = new();
             CurrentRecord.RolePermission = RoleDtoMapper.ToModel(emptyPermission);
 
             isNewRecordMode = true;
-            modalTitle = "新增角色";
             InitExpandedGroups();
-            // ⚠️ 必須是開窗前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
+            // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             logger.LogDebug("Opened create modal for role view.");
         }
 
@@ -368,18 +392,26 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         async Task OnCopyAsync(RoleViewAdapterModel source)
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = $"複製角色（來源：{source.Name}）";
+            modalVisible = true;
             await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             CurrentRecord = RolePermissionMatrix.CreateCopy(source);
             // 複製出來的是新角色：已停用或已刪除的預設團隊不帶過去（伺服器也會擋下新選的停用團隊）。
             CurrentRecord.DefaultTeams = CurrentRecord.DefaultTeams.Where(t => availableTeams.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
 
             isNewRecordMode = true;
-            modalTitle = $"複製角色（來源：{source.Name}）";
             InitExpandedGroups();
-            // ⚠️ 必須是開窗前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
+            // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             logger.LogDebug("Opened copy modal for role view. SourceRoleViewId={RoleViewId}, SourceName={RoleName}", source.Id, source.Name);
         }
 
@@ -412,6 +444,12 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         private async Task<bool> SaveAsync()
         {
+            // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
+            if (formLoad.IsLoading)
+            {
+                return false;
+            }
+
             if (LocalEditContext is not null && await LocalEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
             {
                 IEnumerable<string> allErrors = LocalEditContext.GetValidationMessages();
@@ -494,6 +532,14 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task OnModalCancelHandleAsync(MouseEventArgs args)
         {
             modalVisible = true;
+            if (formLoad.IsLoading)
+            {
+                // 讀取中關窗：還沒有任何輸入，不必問；之後回來的資料丟掉（0.10.60 起）。
+                formLoad.Cancel();
+                modalVisible = false;
+                return;
+            }
+
             modalVisible = await FormModalFlow.ConfirmCloseAsync(modalService, dirtyTracker.IsDirty(CurrentRecord));
 
             if (modalVisible)

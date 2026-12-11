@@ -7,13 +7,6 @@
  * ⚠️ 刻意不用 em：em 在巢狀清單與 pre code 上會複合相乘。
  * 顏色一律取 theme.css 的變數（ThemeConventionTests 守門）。
  */
-.ai-call-log-loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 40vh;
-}
-
 .ai-call-log-toolbar,
 .ai-call-log-views {
     display: flex;

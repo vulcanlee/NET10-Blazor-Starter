@@ -83,6 +83,9 @@ public partial class AdminAssistantView : IDisposable
     private readonly List<AiAgentTranscriptEntry> entries = [];
 
     private bool isAccessChecked;
+
+    /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時內容區顯示骨架（0.10.60 起，之前資料到了才畫、整片空白）。</summary>
+    private bool hasLoaded;
     private string? unavailableReason;
     private string displayName = string.Empty;
     private int retentionDays;
@@ -164,6 +167,7 @@ public partial class AdminAssistantView : IDisposable
             return;
         }
 
+        isAccessChecked = true;
         var info = await Api.InfoAsync();
         if (info.Success && info.Data is { } data)
         {
@@ -179,7 +183,7 @@ public partial class AdminAssistantView : IDisposable
         }
 
         await LoadConversationsAsync();
-        isAccessChecked = true;
+        hasLoaded = true;
 
         if (InitialConversationId is { } initial && unavailableReason is null)
         {

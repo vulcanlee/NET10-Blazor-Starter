@@ -15,7 +15,8 @@
     <div class="system-report-body">
         @if (isLoading)
         {
-            <div class="system-report-empty"><Spin Tip="讀取中…" /></div>
+            @* 讀取中：延遲顯示的骨架（0.10.60 起，之前是轉圈）。 *@
+            @LoadingPlaceholders.Block
         }
         else if (detail is null)
         {

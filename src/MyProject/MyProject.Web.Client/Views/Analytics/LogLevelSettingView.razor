@@ -10,6 +10,11 @@ else if (string.IsNullOrEmpty(RoleMessage) == false)
         @RoleMessage
     </div>
 }
+else if (!hasLoaded)
+{
+    @* 第一次讀取中：骨架（0.10.60 起）。 *@
+    <DelayedContent><FormSkeleton Fields="4" /></DelayedContent>
+}
 else if (isAvailable == false)
 {
     <div class="alert alert-danger" role="alert">

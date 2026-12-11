@@ -1,0 +1,64 @@
+@implements IDisposable
+
+@*
+    延遲顯示（0.10.60 起，使用者 2026/12/11 決定）：放進畫面超過 Delay（預設 200 毫秒）還在，才顯示內容。
+    用來包骨架屏：網路快的時候資料直接出現，骨架不會一閃而過；慢的時候才看到骨架。
+    呼叫端在「讀取中」時渲染它、讀完就拿掉（元件被釋放時取消計時）。
+*@
+@if (visible)
+{
+    @ChildContent
+}
+
+@code {
+    /// <summary>骨架屏與頂端進度條共用的延遲。</summary>
+    public static readonly TimeSpan DefaultDelay = TimeSpan.FromMilliseconds(200);
+
+    private readonly CancellationTokenSource disposing = new();
+    private bool visible;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>延遲多久才顯示；0 或負值立即顯示。沒給用 <see cref="DefaultDelay"/>。</summary>
+    [Parameter]
+    public TimeSpan? Delay { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var delay = Delay ?? DefaultDelay;
+        if (delay <= TimeSpan.Zero)
+        {
+            visible = true;
+            return;
+        }
+
+        _ = ShowLaterAsync(delay, disposing.Token);
+    }
+
+    private async Task ShowLaterAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(delay, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        visible = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        disposing.Cancel();
+        disposing.Dispose();
+    }
+}

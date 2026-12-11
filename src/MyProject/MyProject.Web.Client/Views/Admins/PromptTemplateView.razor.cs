@@ -38,6 +38,9 @@ namespace MyProject.Web.Client.Views.Admins
         private List<PromptTemplateDto> templates = [];
         private string activeKey = FirstKey;
         private bool isLoading;
+
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時顯示骨架（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
 
@@ -104,6 +107,7 @@ namespace MyProject.Web.Client.Views.Admins
             finally
             {
                 isLoading = false;
+                hasLoaded = true;
             }
         }
 

@@ -3,6 +3,11 @@
 @if (!isAccessChecked)
 {
 }
+else if (!hasLoaded)
+{
+    @* 第一次讀取中：骨架（0.10.60 起）。 *@
+    <DelayedContent><FormSkeleton Fields="5" /></DelayedContent>
+}
 else if (profile is null)
 {
     <div class="alert alert-danger" role="alert">

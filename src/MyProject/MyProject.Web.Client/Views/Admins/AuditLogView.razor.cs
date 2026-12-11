@@ -67,6 +67,9 @@ namespace MyProject.Web.Client.Views.Admins
         private string sortDirection = "None";
 
         private bool isLoading;
+
+        /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
 
@@ -100,8 +103,8 @@ namespace MyProject.Web.Client.Views.Admins
                 return;
             }
 
-            await ReloadActionOptionsAsync();
-            await ReloadAsync();
+            // 0.10.60 起選項與清單平行讀（之前依序，等待時間是兩次往返）。
+            await Task.WhenAll(ReloadActionOptionsAsync(), ReloadAsync());
         }
 
         /// <summary>
@@ -162,6 +165,7 @@ namespace MyProject.Web.Client.Views.Admins
             finally
             {
                 isLoading = false;
+                hasLoaded = true;
                 StateHasChanged();
             }
         }

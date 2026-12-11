@@ -34,12 +34,14 @@ public class ApiClient
     private readonly ClientConnectivity? connectivity;
     private readonly ClientErrorCapture? errorCapture;
     private readonly ClientDiagnosticsState? diagnostics;
+    private readonly ClientActivity? activity;
 
     /// <param name="connectivity">瀏覽器的連線狀態（0.10.11 起）；沒有時一律用 <see cref="OfflineMessage"/>。</param>
     /// <param name="errorCapture">前端錯誤回報（0.10.36 起）：每次呼叫記進操作軌跡，連不上時由 JS 記成一段連線中斷；沒有時不記。</param>
     /// <param name="diagnostics">前端診斷記錄的狀態（0.10.37 起）：帶 Token 的回應有沒有 <c>X-Client-Diagnostics</c> 標頭，決定要不要把日誌送去伺服器。</param>
+    /// <param name="activity">前景請求計數（0.10.60 起）：頂端細進度條依它顯示；背景請求由呼叫端以 <see cref="ClientActivity.Background"/> 排除。</param>
     public ApiClient(HttpClient http, ClientSession session, NavigationManager navigation, ILogger<ApiClient> logger, ClientConnectivity? connectivity = null,
-        ClientErrorCapture? errorCapture = null, ClientDiagnosticsState? diagnostics = null)
+        ClientErrorCapture? errorCapture = null, ClientDiagnosticsState? diagnostics = null, ClientActivity? activity = null)
     {
         this.http = http;
         this.session = session;
@@ -48,6 +50,7 @@ public class ApiClient
         this.connectivity = connectivity;
         this.errorCapture = errorCapture;
         this.diagnostics = diagnostics;
+        this.activity = activity;
     }
 
     /// <summary>回應標頭：這位使用者的前端診斷記錄開著（0.10.37 起，見 <see cref="ClientDiagnosticsState"/>）。</summary>
@@ -72,6 +75,8 @@ public class ApiClient
     private async Task<HttpResponseMessage> TrackAsync(HttpRequestMessage request, Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
+        // 頂端進度條（0.10.60 起）：送出回報本身不算；背景範圍內 Begin 回 null。
+        using var foreground = IsQuiet(request.RequestUri?.OriginalString ?? string.Empty) ? null : activity?.Begin();
         try
         {
             var response = await send();
@@ -301,6 +306,9 @@ public class ApiClient
     private async Task<HttpResponseMessage> SendStreamOnceAsync(string url, object? body, CancellationToken cancellationToken)
     {
         using var request = await CreateRequestAsync(HttpMethod.Post, url, body);
+
+        // 串流（AI 回應、推播）有自己的畫面，不算前景請求（頂端進度條不跟著它跑，0.10.60 起）。
+        using var background = ClientActivity.Background();
 
         // 讓瀏覽器的 fetch 邊收邊交給程式（不等整個回應收齊）。
         request.SetBrowserResponseStreamingEnabled(true);

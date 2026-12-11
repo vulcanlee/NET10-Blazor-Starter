@@ -122,6 +122,11 @@ else
             }
         </div>
         }
+        else if (!hasLoaded)
+        {
+            @* 第一次讀取中：骨架（0.10.60 起，LoadingPlaceholders）。 *@
+            @LoadingPlaceholders.Block
+        }
 
         @*
             編輯窗：刻意不用 EditForm（含 EditForm 的窗依慣例是 95vw 的大窗，見 FormModalConventionTests）。

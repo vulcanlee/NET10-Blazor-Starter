@@ -1,0 +1,35 @@
+@*
+    版面骨架（0.10.60 起，使用者 2026/12/11 決定）：ClientMainLayout 確認登入狀態期間顯示，取代原本的載入卡片。
+    外觀與真正的版面同位置（左側選單、上方列、內容區），確認完直接換成真的內容，看起來不是「等完才出現」。
+    ⚠️ 只有灰色區塊，不含任何選單文字、使用者資料或系統名稱以外的內容（還沒確認登入；PageAuthorizationTests 守門），
+       也刻意不用 sidebar、top-row 這些真正版面的 class。樣式在 wwwroot/theme.css「載入狀態」一節。
+*@
+<div class="app-shell-skeleton" role="status" aria-live="polite">
+    <div class="app-shell-skeleton-rail" aria-hidden="true">
+        <span class="app-skeleton-bar app-shell-skeleton-brand"></span>
+        @for (var item = 0; item < 8; item++)
+        {
+            <span class="app-skeleton-bar app-shell-skeleton-menu"></span>
+        }
+    </div>
+    <div class="app-shell-skeleton-main">
+        <div class="app-shell-skeleton-header" aria-hidden="true">
+            <span class="app-skeleton-bar app-shell-skeleton-title"></span>
+        </div>
+        <div class="app-shell-skeleton-content">
+            <span class="visually-hidden">@Message</span>
+            <div class="app-shell-skeleton-toolbar" aria-hidden="true">
+                <span class="app-skeleton-bar"></span>
+                <span class="app-skeleton-bar"></span>
+                <span class="app-skeleton-bar"></span>
+            </div>
+            <TableSkeleton Rows="8" />
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>給螢幕閱讀器的說明，例如「正在確認登入狀態…」（畫面上不顯示）。</summary>
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = string.Empty;
+}

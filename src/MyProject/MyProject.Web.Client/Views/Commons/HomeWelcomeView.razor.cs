@@ -31,6 +31,9 @@ public partial class HomeWelcomeView
     private string RoleMessage = string.Empty;
     private bool isAccessChecked;
 
+    /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時內容區顯示骨架（0.10.60 起，之前資料到了才畫、整片空白）。</summary>
+    private bool hasLoaded;
+
     private string SystemName = string.Empty;
     private string SystemDescription = string.Empty;
     private string SystemVersion = string.Empty;
@@ -51,6 +54,8 @@ public partial class HomeWelcomeView
             return;
         }
 
+        // 0.10.60 起先畫框架，資料到之前顯示骨架（之前等資料到了才畫，避免歡迎列先以空白的系統名稱出現再跳動）。
+        isAccessChecked = true;
         var result = await Api.GetAsync();
         if (result.Success && result.Data is { } dashboard)
         {
@@ -66,7 +71,6 @@ public partial class HomeWelcomeView
             ViewNotification.Error(NotificationService, $"讀取首頁失敗：{result.UserMessage()}");
         }
 
-        // 資料到了才畫：避免歡迎列先以空白的系統名稱出現再跳動。
-        isAccessChecked = true;
+        hasLoaded = true;
     }
 }

@@ -72,7 +72,8 @@ else
                    ScrollX="950"
                    Class="backup-table"
                    DataSource="@backups"
-                   Loading="@isLoading"
+                   Loading="@(isLoading && hasLoaded)"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
                    HidePagination="true"
                    @bind-SelectedRows="selectedRows">

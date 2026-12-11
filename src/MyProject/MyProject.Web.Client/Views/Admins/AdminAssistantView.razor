@@ -18,6 +18,11 @@ else if (string.IsNullOrEmpty(RoleMessage) == false)
         @RoleMessage
     </div>
 }
+else if (!hasLoaded)
+{
+    @* 第一次讀取中：骨架（0.10.60 起）。 *@
+    @LoadingPlaceholders.Block
+}
 else
 {
     <div class="agent-playground-layout">

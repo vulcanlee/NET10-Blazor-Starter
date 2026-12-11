@@ -57,6 +57,7 @@ else
                    Class="team-view-table"
                    RemoteDataSource="true"
                    DataSource="@teamAdapterModels"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    OnChange="OnTableChange"
                    TreeChildren="ChildrenOf"
                    @bind-PageIndex="_pageIndex"
@@ -166,55 +167,58 @@ else
            Keyboard="true"
            MaskClosable="false"
            OkText="@("儲存")"
+           OkButtonProps="@(new ButtonProps { Disabled = formLoad.IsLoading })"
            CancelText="@("取消")"
            OnOk="OnModalOKHandleAsync"
            OnCancel="OnModalCancelHandleAsync">
-        <EditForm Model="@CurrentRecord" Context="editContext">
-            <DataAnnotationsValidator />
-            <ValidationSummary />
-            <InputWatcher EditContextActionChanged="OnEditContestChanged" />
+        <FormLoading Loading="@formLoad.IsLoading">
+            <EditForm Model="@CurrentRecord" Context="editContext">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <InputWatcher EditContextActionChanged="OnEditContestChanged" />
 
-            <AntDesign.Form TModel="TeamAdapterModel" Model="@CurrentRecord" Layout="FormLayout.Vertical" Context="formContext">
-                <FormSection Title="團隊資料">
-                    <FormItem Label="名稱" Required>
-                        <Input @bind-Value="CurrentRecord.Name" Placeholder="請輸入團隊名稱" />
-                        <ValidationMessage For="() => CurrentRecord.Name" />
-                        @* 名稱是否已被使用：離開欄位後就檢查，不必等按儲存（0.10.15 起，.NET 11 的非同步表單驗證）。 *@
-                        <AsyncFieldCheck For="() => CurrentRecord.Name" Check="CheckNameAvailableAsync" SaveContext="editContext" />
-                        @if (!isNewRecordMode)
-                        {
-                            <div class="team-view-hint">改名時，專案、分類與角色預設團隊裡的這個名稱會一起改。</div>
-                        }
-                    </FormItem>
-
-                    <FormItem Label="上層團隊">
-                        <Select TItem="string" TItemValue="string" @bind-Value="ParentIdText"
-                                Placeholder="（最上層）" AllowClear EnableSearch Style="width: 100%;">
-                            @foreach (var candidate in parentCandidates)
+                <AntDesign.Form TModel="TeamAdapterModel" Model="@CurrentRecord" Layout="FormLayout.Vertical" Context="formContext">
+                    <FormSection Title="團隊資料">
+                        <FormItem Label="名稱" Required>
+                            <Input @bind-Value="CurrentRecord.Name" Placeholder="請輸入團隊名稱" />
+                            <ValidationMessage For="() => CurrentRecord.Name" />
+                            @* 名稱是否已被使用：離開欄位後就檢查，不必等按儲存（0.10.15 起，.NET 11 的非同步表單驗證）。 *@
+                            <AsyncFieldCheck For="() => CurrentRecord.Name" Check="CheckNameAvailableAsync" SaveContext="editContext" />
+                            @if (!isNewRecordMode)
                             {
-                                <SelectOption TItemValue="string" TItem="string" Value="@candidate.Id.ToString()" Label="@candidate.Name">@candidate.Name</SelectOption>
+                                <div class="team-view-hint">改名時，專案、分類與角色預設團隊裡的這個名稱會一起改。</div>
                             }
-                        </Select>
-                        <div class="team-view-hint">上層團隊的成員看得到這個團隊與它所有下屬團隊的資料。自己和自己的下屬團隊不在選項裡。</div>
-                    </FormItem>
+                        </FormItem>
 
-                    <FormItem Label="代號">
-                        <Input @bind-Value="CurrentRecord.Code" Placeholder="請輸入團隊代號（選填，有填則需唯一）" />
-                        <ValidationMessage For="() => CurrentRecord.Code" />
-                    </FormItem>
+                        <FormItem Label="上層團隊">
+                            <Select TItem="string" TItemValue="string" @bind-Value="ParentIdText"
+                                    Placeholder="（最上層）" AllowClear EnableSearch Style="width: 100%;">
+                                @foreach (var candidate in parentCandidates)
+                                {
+                                    <SelectOption TItemValue="string" TItem="string" Value="@candidate.Id.ToString()" Label="@candidate.Name">@candidate.Name</SelectOption>
+                                }
+                            </Select>
+                            <div class="team-view-hint">上層團隊的成員看得到這個團隊與它所有下屬團隊的資料。自己和自己的下屬團隊不在選項裡。</div>
+                        </FormItem>
 
-                    @* 多行文字獨占整行：擠在半欄裡會逼使用者在窄框裡讀長句。 *@
-                    <FormItem Label="描述" Class="form-field-full">
-                        <TextArea @bind-Value="CurrentRecord.Description" Rows="4" Placeholder="請輸入團隊描述" />
-                        <ValidationMessage For="() => CurrentRecord.Description" />
-                    </FormItem>
+                        <FormItem Label="代號">
+                            <Input @bind-Value="CurrentRecord.Code" Placeholder="請輸入團隊代號（選填，有填則需唯一）" />
+                            <ValidationMessage For="() => CurrentRecord.Code" />
+                        </FormItem>
 
-                    <FormItem Label="啟用狀態">
-                        <Switch @bind-Value="CurrentRecord.IsEnabled" CheckedChildren="啟用" UnCheckedChildren="停用" />
-                    </FormItem>
-                </FormSection>
-            </AntDesign.Form>
-        </EditForm>
+                        @* 多行文字獨占整行：擠在半欄裡會逼使用者在窄框裡讀長句。 *@
+                        <FormItem Label="描述" Class="form-field-full">
+                            <TextArea @bind-Value="CurrentRecord.Description" Rows="4" Placeholder="請輸入團隊描述" />
+                            <ValidationMessage For="() => CurrentRecord.Description" />
+                        </FormItem>
+
+                        <FormItem Label="啟用狀態">
+                            <Switch @bind-Value="CurrentRecord.IsEnabled" CheckedChildren="啟用" UnCheckedChildren="停用" />
+                        </FormItem>
+                    </FormSection>
+                </AntDesign.Form>
+            </EditForm>
+        </FormLoading>
     </Modal>
 
     @* 異動歷程（0.9.173 起）：只有管理員看得到按鈕，一頁一個對話窗。 *@

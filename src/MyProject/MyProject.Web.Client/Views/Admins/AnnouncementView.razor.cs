@@ -8,6 +8,7 @@ using MyProject.Models.AdapterModel;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Client.Layout;
 using MyProject.Web.Components.Commons;
 
@@ -46,8 +47,15 @@ namespace MyProject.Web.Client.Views.Admins
         private List<AnnouncementTargetOptionDto> roleOptions = [];
         private List<AnnouncementTargetOptionDto> teamOptions = [];
         private bool isLoading;
+
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
+
+        /// <summary>對話窗「先開窗、再讀選項」的狀態與標題（0.10.60 起；標題在開窗當下就定，不等資料）。</summary>
+        private readonly FormLoadGate formLoad = new();
+        private string modalTitle = "新增公告";
 
         /// <summary>上次讀取時伺服器的「現在」（本地時間）與讀到的時刻；之後的「現在」＝它加上經過的時間。</summary>
         private DateTime serverNowAtLoad;
@@ -99,6 +107,7 @@ namespace MyProject.Web.Client.Views.Admins
             finally
             {
                 isLoading = false;
+                hasLoaded = true;
             }
         }
 
@@ -133,18 +142,36 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task OnAddAsync()
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "新增公告";
+            modalVisible = true;
             await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             var now = ServerNow();
             Open(new AnnouncementAdapterModel
             {
                 StartAt = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0),
                 TargetKind = AnnouncementTargetKinds.All,
             });
+            formLoad.Complete(load);
         }
 
         private async Task OnEditAsync(AnnouncementAdapterModel item)
         {
+            var load = formLoad.Begin();
+            modalTitle = "修改公告";
+            modalVisible = true;
             await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             Open(new AnnouncementAdapterModel
             {
                 Id = item.Id,
@@ -156,6 +183,7 @@ namespace MyProject.Web.Client.Views.Admins
                 TargetId = item.TargetId,
                 ConcurrencyStamp = item.ConcurrencyStamp,
             });
+            formLoad.Complete(load);
         }
 
         private void Open(AnnouncementAdapterModel model)
@@ -163,7 +191,6 @@ namespace MyProject.Web.Client.Views.Admins
             editing = model;
             openedSnapshot = Snapshot(model);
             errorMessage = string.Empty;
-            modalVisible = true;
         }
 
         private async Task OnModalOkAsync()
@@ -176,12 +203,26 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task OnModalCancelAsync()
         {
             modalVisible = true;
+            if (formLoad.IsLoading)
+            {
+                // 讀取中關窗：還沒有任何輸入，不必問；之後回來的資料丟掉（0.10.60 起）。
+                formLoad.Cancel();
+                modalVisible = false;
+                return;
+            }
+
             modalVisible = await FormModalFlow.ConfirmCloseAsync(modalService, Snapshot(editing) != openedSnapshot);
         }
 
         /// <summary>存檔（建立者由伺服器取目前登入的帳號；伺服器寫 <c>Announcement.Create</c>／<c>Update</c> 稽核）。</summary>
         private async Task<bool> SaveAsync()
         {
+            // 讀取中「儲存」已停用；萬一還是走到這裡，不存、窗留著。
+            if (formLoad.IsLoading)
+            {
+                return false;
+            }
+
             errorMessage = string.Empty;
             var isNew = editing.Id == 0;
             var result = isNew

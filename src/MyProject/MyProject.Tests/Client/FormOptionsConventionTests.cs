@@ -6,7 +6,7 @@ namespace MyProject.Tests.Client;
 /// 畫面選項資料一致性（0.10.15 起）：前後端分離後，下拉、樹狀選單的選項是畫面向伺服器讀的；別的使用者可能在這之後新增、刪除或停用了分類、團隊、角色。
 /// 規則（使用者 2026/11/14 決定）：
 /// <list type="number">
-/// <item><b>開窗時重讀</b>：有表單選項的頁面以 <c>LoadFormOptionsAsync</c> 讀選項，每個開窗方法（新增、修改、複製）一開始就呼叫它。</item>
+/// <item><b>開窗時重讀</b>：有表單選項的頁面以 <c>LoadFormOptionsAsync</c> 讀選項，每個開窗方法（新增、修改、複製）一開始就呼叫它（0.10.60 起可以先開窗、窗內顯示骨架，但第一個 await 仍是它）。</item>
 /// <item><b>存檔失敗後重讀</b>：伺服器擋下已不存在或已停用的選項時（<c>SelectedOptionGuard</c>），畫面換成最新的選項。</item>
 /// <item><b>查詢條件下拉</b>：只有查詢用選項的頁面，按「重新整理」時重讀。</item>
 /// </list>
@@ -94,18 +94,31 @@ public sealed class FormOptionsConventionTests
         var template = File.ReadAllText(Path.Combine(SourceTree.Scripts, "crud-templates", "Web.Client", "Views", "__Plural__", "__Name__ViewView.razor.cs.tmpl"));
 
         Assert.Contains("private async Task<bool> LoadFormOptionsAsync()", template, StringComparison.Ordinal);
-        Assert.Matches(@"Task OnAddAsync\(\)\s*\{\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
-        Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
+        // 0.10.60 起先開窗再讀：開始讀取、標題、開窗之後，第一個 await 是 LoadFormOptionsAsync。
+        Assert.Matches(@"Task OnAddAsync\(\)\s*\{(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
+        Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
         Assert.Matches(@"(?s)ViewNotification\.Error\(NotificationService, result\.Message\);\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\)", template);
     }
 
     private static List<string> OpenerNames(string code)
         => Regex.Matches(code, @"\bTask (?<name>On(Add|Edit|Copy)Async)\(").Select(m => m.Groups["name"].Value).Distinct().ToList();
 
+    /// <summary>
+    /// 開窗方法的第一個 await 是 <c>LoadFormOptionsAsync()</c>（包在 try 裡也算：例外由 catch 統一顯示）。
+    /// 0.10.60 起先開窗再讀（FormLoadGate）：在它之前只能有開始讀取、設定標題與開窗這幾行，不可以先做別的。
+    /// </summary>
     private static bool BodyStartsWithOptionsReload(string code, string method)
     {
-        // 第一行（包在 try 裡也算：例外由 catch 統一顯示）。
-        var match = Regex.Match(code, $@"\bTask {method}\([^)]*\)\s*\{{\s*(try\s*\{{\s*)?(?<first>[^\r\n]*)");
-        return match.Success && match.Groups["first"].Value.Trim() == "await LoadFormOptionsAsync();";
+        var match = Regex.Match(code, $@"\bTask {method}\([^)]*\)\s*\{{(?<before>[\s\S]*?)\bawait (?<first>[^;]*);");
+        if (!match.Success || match.Groups["first"].Value.Trim() != "LoadFormOptionsAsync()")
+        {
+            return false;
+        }
+
+        return match.Groups["before"].Value
+            .Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal) && line is not "try" and not "{")
+            .All(line => Regex.IsMatch(line, @"^(var load = \w+\.Begin\(\);|\w*[mM]odalVisible = true;|\w*[mM]odalTitle = .*;)$"));
     }
 }

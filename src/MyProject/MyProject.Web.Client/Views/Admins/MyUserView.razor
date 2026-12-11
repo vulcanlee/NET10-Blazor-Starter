@@ -52,6 +52,7 @@ else
                    ScrollX="1000"
                    RemoteDataSource="true"
                    DataSource="@myUserAdapterModels"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    OnChange=OnTableChange
                    @bind-PageIndex="_pageIndex"
                    @bind-PageSize="_pageSize"
@@ -195,109 +196,113 @@ else
            Keyboard="true"
            MaskClosable="false"
            OkText="@("儲存")"
+           OkButtonProps="@(new ButtonProps { Disabled = formLoad.IsLoading })"
            CancelText="@("取消")"
            OnOk="OnModalOKHandleAsync"
            OnCancel="OnModalCancelHandleAsync">
-        <EditForm Model="@CurrentRecord" Context="editContext">
-            <DataAnnotationsValidator />
-            <ValidationSummary />
-            <InputWatcher EditContextActionChanged="OnEditContestChanged" />
+        @* 0.10.60 起先開窗再讀資料：讀取中顯示表單骨架，表單本體讀完才渲染（FormLoading）。 *@
+        <FormLoading Loading="@formLoad.IsLoading" Fields="8">
+            <EditForm Model="@CurrentRecord" Context="editContext">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <InputWatcher EditContextActionChanged="OnEditContestChanged" />
 
-            <AntDesign.Form TModel="MyUserAdapterModel" Model="@CurrentRecord" Layout="FormLayout.Vertical" Context="formContext">
+                <AntDesign.Form TModel="MyUserAdapterModel" Model="@CurrentRecord" Layout="FormLayout.Vertical" Context="formContext">
 
-                <FormSection Title="帳號與登入">
-                    <FormItem Label="帳號" Required>
-                        <Input @bind-Value="CurrentRecord.Account" Placeholder="請輸入帳號" />
-                        <ValidationMessage For="() => CurrentRecord.Account" />
-                        @* 帳號是否已被使用（只在新增時；0.10.15 起，.NET 11 的非同步表單驗證）。 *@
-                        <AsyncFieldCheck For="() => CurrentRecord.Account" Check="CheckAccountAvailableAsync" SaveContext="editContext" />
-                    </FormItem>
+                    <FormSection Title="帳號與登入">
+                        <FormItem Label="帳號" Required>
+                            <Input @bind-Value="CurrentRecord.Account" Placeholder="請輸入帳號" />
+                            <ValidationMessage For="() => CurrentRecord.Account" />
+                            @* 帳號是否已被使用（只在新增時；0.10.15 起，.NET 11 的非同步表單驗證）。 *@
+                            <AsyncFieldCheck For="() => CurrentRecord.Account" Check="CheckAccountAvailableAsync" SaveContext="editContext" />
+                        </FormItem>
 
-                    <FormItem Label="密碼" Required="@isNewRecordMode">
-                        <Input Password @bind-Value="CurrentRecord.Password" @bind-Value:after="OnPasswordTyped" Placeholder="新增時請輸入密碼，編輯時留白表示不變更" />
-                        <div class="form-field-hint">@(isNewRecordMode ? string.Empty : "留白表示沿用既有密碼。")密碼規則：@passwordRule</div>
-                        <ValidationMessage For="() => CurrentRecord.Password" />
-                    </FormItem>
+                        <FormItem Label="密碼" Required="@isNewRecordMode">
+                            <Input Password @bind-Value="CurrentRecord.Password" @bind-Value:after="OnPasswordTyped" Placeholder="新增時請輸入密碼，編輯時留白表示不變更" />
+                            <div class="form-field-hint">@(isNewRecordMode ? string.Empty : "留白表示沿用既有密碼。")密碼規則：@passwordRule</div>
+                            <ValidationMessage For="() => CurrentRecord.Password" />
+                        </FormItem>
 
-                    <FormItem>
-                        <Checkbox Checked="@CurrentRecord.MustChangePassword"
-                                  CheckedChanged="@(value => CurrentRecord.MustChangePassword = value)">
-                            下次登入須變更密碼
-                        </Checkbox>
-                        <div class="form-field-hint">勾選後，這位使用者登入時會先被帶到「變更密碼」頁。新增帳號與替使用者設定密碼時預設勾選。</div>
-                    </FormItem>
-                </FormSection>
+                        <FormItem>
+                            <Checkbox Checked="@CurrentRecord.MustChangePassword"
+                                      CheckedChanged="@(value => CurrentRecord.MustChangePassword = value)">
+                                下次登入須變更密碼
+                            </Checkbox>
+                            <div class="form-field-hint">勾選後，這位使用者登入時會先被帶到「變更密碼」頁。新增帳號與替使用者設定密碼時預設勾選。</div>
+                        </FormItem>
+                    </FormSection>
 
-                <FormSection Title="基本資料">
-                    <FormItem Label="名稱" Required>
-                        <Input @bind-Value="CurrentRecord.Name" Placeholder="請輸入名稱" />
-                        <ValidationMessage For="() => CurrentRecord.Name" />
-                    </FormItem>
+                    <FormSection Title="基本資料">
+                        <FormItem Label="名稱" Required>
+                            <Input @bind-Value="CurrentRecord.Name" Placeholder="請輸入名稱" />
+                            <ValidationMessage For="() => CurrentRecord.Name" />
+                        </FormItem>
 
-                    <FormItem Label="Email">
-                        <Input @bind-Value="CurrentRecord.Email" Placeholder="請輸入 Email" />
-                        <ValidationMessage For="() => CurrentRecord.Email" />
-                    </FormItem>
-                </FormSection>
+                        <FormItem Label="Email">
+                            <Input @bind-Value="CurrentRecord.Email" Placeholder="請輸入 Email" />
+                            <ValidationMessage For="() => CurrentRecord.Email" />
+                        </FormItem>
+                    </FormSection>
 
-                <FormSection Title="角色與團隊" Hint="多選欄位獨占整行">
-                    <FormItem Label="角色" Required>
-                        <Select TItem="RoleViewAdapterModel" TItemValue="int?"
-                                DataSource="@roleViewAdapterModels"
-                                @bind-Value="CurrentRecord.RoleViewId"
-                                LabelName="@nameof(RoleViewAdapterModel.Name)"
-                                ValueName="@nameof(RoleViewAdapterModel.Id)"
-                                Placeholder="請選擇角色"
-                                Style="width: 100%;" />
-                        <ValidationMessage For="() => CurrentRecord.RoleViewId" />
-                    </FormItem>
+                    <FormSection Title="角色與團隊" Hint="多選欄位獨占整行">
+                        <FormItem Label="角色" Required>
+                            <Select TItem="RoleViewAdapterModel" TItemValue="int?"
+                                    DataSource="@roleViewAdapterModels"
+                                    @bind-Value="CurrentRecord.RoleViewId"
+                                    LabelName="@nameof(RoleViewAdapterModel.Name)"
+                                    ValueName="@nameof(RoleViewAdapterModel.Id)"
+                                    Placeholder="請選擇角色"
+                                    Style="width: 100%;" />
+                            <ValidationMessage For="() => CurrentRecord.RoleViewId" />
+                        </FormItem>
 
-                    @* 多選：選項一多就換行，半欄寬度會讓它一直長高、把右邊欄位擠歪，因此獨占整行。 *@
-                    <FormItem Label="額外角色（多角色，權限取聯集）" Class="form-field-full">
-                        <Select TItem="int" TItemValue="int" Mode="SelectMode.Multiple"
-                                Values="CurrentRecord.AdditionalRoleIds" OnSelectedItemsChanged="OnAdditionalRolesChanged"
-                                Placeholder="可另外指派多個角色（與主要角色權限取聯集）"
-                                AllowClear EnableSearch Style="width: 100%;">
-                            @foreach (var r in roleViewAdapterModels)
-                            {
-                                <SelectOption TItemValue="int" TItem="int" Value="@r.Id" Label="@r.Name">@r.Name</SelectOption>
-                            }
-                        </Select>
-                    </FormItem>
+                        @* 多選：選項一多就換行，半欄寬度會讓它一直長高、把右邊欄位擠歪，因此獨占整行。 *@
+                        <FormItem Label="額外角色（多角色，權限取聯集）" Class="form-field-full">
+                            <Select TItem="int" TItemValue="int" Mode="SelectMode.Multiple"
+                                    Values="CurrentRecord.AdditionalRoleIds" OnSelectedItemsChanged="OnAdditionalRolesChanged"
+                                    Placeholder="可另外指派多個角色（與主要角色權限取聯集）"
+                                    AllowClear EnableSearch Style="width: 100%;">
+                                @foreach (var r in roleViewAdapterModels)
+                                {
+                                    <SelectOption TItemValue="int" TItem="int" Value="@r.Id" Label="@r.Name">@r.Name</SelectOption>
+                                }
+                            </Select>
+                        </FormItem>
 
-                    <FormItem Label="團隊（直接綁定此使用者）" Class="form-field-full">
-                        <Select TItem="string" TItemValue="string" Mode="SelectMode.Multiple"
-                                Values="CurrentRecord.TeamNames" OnSelectedItemsChanged="OnUserTeamsChanged"
-                                Placeholder="指派此使用者可存取的團隊（不設定則沿用其角色的預設團隊）"
-                                AllowClear EnableSearch Style="width: 100%;">
-                            @foreach (var t in availableTeams)
-                            {
-                                <SelectOption TItemValue="string" TItem="string" Value="@t" Label="@t">@t</SelectOption>
-                            }
-                        </Select>
-                    </FormItem>
-                </FormSection>
+                        <FormItem Label="團隊（直接綁定此使用者）" Class="form-field-full">
+                            <Select TItem="string" TItemValue="string" Mode="SelectMode.Multiple"
+                                    Values="CurrentRecord.TeamNames" OnSelectedItemsChanged="OnUserTeamsChanged"
+                                    Placeholder="指派此使用者可存取的團隊（不設定則沿用其角色的預設團隊）"
+                                    AllowClear EnableSearch Style="width: 100%;">
+                                @foreach (var t in availableTeams)
+                                {
+                                    <SelectOption TItemValue="string" TItem="string" Value="@t" Label="@t">@t</SelectOption>
+                                }
+                            </Select>
+                        </FormItem>
+                    </FormSection>
 
-                <FormSection Title="狀態">
-                    <FormItem>
-                        <Checkbox Checked="@CurrentRecord.Status"
-                                  CheckedChanged="@(value => CurrentRecord.Status = value)">
-                            啟用
-                        </Checkbox>
-                        <div class="form-field-hint">停用後無法登入，但保留歷史紀錄。</div>
-                    </FormItem>
+                    <FormSection Title="狀態">
+                        <FormItem>
+                            <Checkbox Checked="@CurrentRecord.Status"
+                                      CheckedChanged="@(value => CurrentRecord.Status = value)">
+                                啟用
+                            </Checkbox>
+                            <div class="form-field-hint">停用後無法登入，但保留歷史紀錄。</div>
+                        </FormItem>
 
-                    <FormItem>
-                        <Checkbox Checked="@CurrentRecord.IsAdmin"
-                                  CheckedChanged="@(value => CurrentRecord.IsAdmin = value)">
-                            管理員
-                        </Checkbox>
-                        <div class="form-field-hint">管理員不受角色權限限制，可以使用所有功能。</div>
-                    </FormItem>
-                </FormSection>
+                        <FormItem>
+                            <Checkbox Checked="@CurrentRecord.IsAdmin"
+                                      CheckedChanged="@(value => CurrentRecord.IsAdmin = value)">
+                                管理員
+                            </Checkbox>
+                            <div class="form-field-hint">管理員不受角色權限限制，可以使用所有功能。</div>
+                        </FormItem>
+                    </FormSection>
 
-            </AntDesign.Form>
-        </EditForm>
+                </AntDesign.Form>
+            </EditForm>
+        </FormLoading>
     </Modal>
 
     @*
@@ -311,74 +316,77 @@ else
            Keyboard="true"
            MaskClosable="false"
            OkText="@("建立")"
+           OkButtonProps="@(new ButtonProps { Disabled = copyLoad.IsLoading })"
            CancelText="@("取消")"
            OnOk="OnCopyModalOKHandleAsync"
            OnCancel="OnCopyModalCancelHandleAsync">
-        <EditForm Model="@copyRecord" Context="copyFormEditContext">
-            <DataAnnotationsValidator />
-            <ValidationSummary />
-            <InputWatcher EditContextActionChanged="OnCopyEditContextChanged" />
+        <FormLoading Loading="@copyLoad.IsLoading">
+            <EditForm Model="@copyRecord" Context="copyFormEditContext">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <InputWatcher EditContextActionChanged="OnCopyEditContextChanged" />
 
-            <AntDesign.Form TModel="MyUserAdapterModel" Model="@copyRecord" Layout="FormLayout.Vertical" Context="copyFormContext">
+                <AntDesign.Form TModel="MyUserAdapterModel" Model="@copyRecord" Layout="FormLayout.Vertical" Context="copyFormContext">
 
-                <FormSection Title="新帳號">
-                    <FormItem Label="帳號" Required>
-                        <Input @bind-Value="copyRecord.Account" Placeholder="請輸入帳號" />
-                        <ValidationMessage For="() => copyRecord.Account" />
-                        <AsyncFieldCheck For="() => copyRecord.Account" Check="CheckCopyAccountAvailableAsync" SaveContext="copyFormEditContext" />
-                    </FormItem>
+                    <FormSection Title="新帳號">
+                        <FormItem Label="帳號" Required>
+                            <Input @bind-Value="copyRecord.Account" Placeholder="請輸入帳號" />
+                            <ValidationMessage For="() => copyRecord.Account" />
+                            <AsyncFieldCheck For="() => copyRecord.Account" Check="CheckCopyAccountAvailableAsync" SaveContext="copyFormEditContext" />
+                        </FormItem>
 
-                    <FormItem Label="名稱" Required>
-                        <Input @bind-Value="copyRecord.Name" Placeholder="請輸入名稱" />
-                        <ValidationMessage For="() => copyRecord.Name" />
-                    </FormItem>
+                        <FormItem Label="名稱" Required>
+                            <Input @bind-Value="copyRecord.Name" Placeholder="請輸入名稱" />
+                            <ValidationMessage For="() => copyRecord.Name" />
+                        </FormItem>
 
-                    <FormItem Label="密碼" Required>
-                        <Input Password="@(!copyPasswordVisible)" @bind-Value="copyRecord.Password" Placeholder="請輸入密碼，或按「產生」" />
-                        <Button Size="ButtonSize.Small" OnClick="OnGeneratePassword">產生</Button>
-                        <div class="form-field-hint">密碼規則：@passwordRule</div>
-                    </FormItem>
+                        <FormItem Label="密碼" Required>
+                            <Input Password="@(!copyPasswordVisible)" @bind-Value="copyRecord.Password" Placeholder="請輸入密碼，或按「產生」" />
+                            <Button Size="ButtonSize.Small" OnClick="OnGeneratePassword">產生</Button>
+                            <div class="form-field-hint">密碼規則：@passwordRule</div>
+                        </FormItem>
 
-                    <FormItem Label="Email">
-                        <Input @bind-Value="copyRecord.Email" Placeholder="請輸入 Email" />
-                    </FormItem>
+                        <FormItem Label="Email">
+                            <Input @bind-Value="copyRecord.Email" Placeholder="請輸入 Email" />
+                        </FormItem>
 
-                    <FormItem>
-                        <Checkbox Checked="@copyRecord.MustChangePassword"
-                                  CheckedChanged="@(value => copyRecord.MustChangePassword = value)">
-                            下次登入須變更密碼
-                        </Checkbox>
-                    </FormItem>
-                </FormSection>
+                        <FormItem>
+                            <Checkbox Checked="@copyRecord.MustChangePassword"
+                                      CheckedChanged="@(value => copyRecord.MustChangePassword = value)">
+                                下次登入須變更密碼
+                            </Checkbox>
+                        </FormItem>
+                    </FormSection>
 
-                <FormSection Title="將從來源帶入" Hint="要調整請建立後按「修改」">
-                    <FormItem Label="角色">
-                        <div>@CopyRoleSummary</div>
-                    </FormItem>
-                    <FormItem Label="團隊">
-                        <div>@(copyRecord.TeamNames.Count > 0 ? string.Join("、", copyRecord.TeamNames) : "（未直接綁定）")</div>
-                        @if (copySkippedTeams.Count > 0)
-                        {
-                            <div class="form-field-hint">已停用、不帶入：@string.Join("、", copySkippedTeams)</div>
-                        }
-                    </FormItem>
-                    <FormItem Label="狀態">
-                        <div>@copyRecord.StatusText</div>
-                    </FormItem>
-                    <FormItem Label="管理員">
-                        @if (copyRecord.IsAdmin)
-                        {
-                            <strong>是（新帳號將擁有所有權限）</strong>
-                        }
-                        else
-                        {
-                            <div>否</div>
-                        }
-                    </FormItem>
-                </FormSection>
+                    <FormSection Title="將從來源帶入" Hint="要調整請建立後按「修改」">
+                        <FormItem Label="角色">
+                            <div>@CopyRoleSummary</div>
+                        </FormItem>
+                        <FormItem Label="團隊">
+                            <div>@(copyRecord.TeamNames.Count > 0 ? string.Join("、", copyRecord.TeamNames) : "（未直接綁定）")</div>
+                            @if (copySkippedTeams.Count > 0)
+                            {
+                                <div class="form-field-hint">已停用、不帶入：@string.Join("、", copySkippedTeams)</div>
+                            }
+                        </FormItem>
+                        <FormItem Label="狀態">
+                            <div>@copyRecord.StatusText</div>
+                        </FormItem>
+                        <FormItem Label="管理員">
+                            @if (copyRecord.IsAdmin)
+                            {
+                                <strong>是（新帳號將擁有所有權限）</strong>
+                            }
+                            else
+                            {
+                                <div>否</div>
+                            }
+                        </FormItem>
+                    </FormSection>
 
-            </AntDesign.Form>
-        </EditForm>
+                </AntDesign.Form>
+            </EditForm>
+        </FormLoading>
     </Modal>
 
     @* 複製建立成功後的交付資訊：建立時已嘗試自動複製；被瀏覽器拒絕時用「複製」再試一次。 *@

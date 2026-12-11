@@ -32,7 +32,8 @@ else
                    ScrollX="950"
                    Class="announcement-table"
                    DataSource="@items"
-                   Loading="@isLoading"
+                   Loading="@(isLoading && hasLoaded)"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
                    PageSize="20"
                    OnPageIndexChange="OnPageIndexChange"
@@ -71,62 +72,65 @@ else
             編輯窗：小型表單，刻意不用 EditForm（含 EditForm 的窗依慣例是 95vw 的大窗，見 FormModalConventionTests）。
             尺寸寫在 MyProject.Web.Client/Commons/OverlayStyles.razor 的 .announcement-modal（速查 §6.4）。
         *@
-        <Modal Title="@(editing.Id == 0 ? "新增公告" : "修改公告")"
+        <Modal Title="@modalTitle"
                Class="announcement-modal"
                @bind-Visible="@modalVisible"
                Keyboard="true"
                MaskClosable="false"
                OkText="@("儲存")"
+               OkButtonProps="@(new ButtonProps { Disabled = formLoad.IsLoading })"
                CancelText="@("取消")"
                OnOk="OnModalOkAsync"
                OnCancel="OnModalCancelAsync">
-            <AntDesign.Form TModel="AnnouncementAdapterModel" Model="@editing" Layout="FormLayout.Vertical">
-                <FormItem Label="標題" Required>
-                    <Input @bind-Value="editing.Title" MaxLength="100" Placeholder="請輸入標題" />
-                </FormItem>
-                <FormItem Label="內容" Required>
-                    <TextArea @bind-Value="editing.Content" Rows="5" MaxLength="2000" Placeholder="純文字，換行會保留" />
-                </FormItem>
-                <FormItem Label="開始時間" Required>
-                    <DatePicker TValue="DateTime" @bind-Value="editing.StartAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
-                </FormItem>
-                <FormItem Label="結束時間（留空＝一直顯示到刪除）">
-                    <DatePicker TValue="DateTime?" @bind-Value="editing.EndAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
-                </FormItem>
-                <FormItem Label="對象" Required>
-                    <Select TItem="string" TItemValue="string" @bind-Value="editing.TargetKind" Style="width: 100%;">
-                        <SelectOption TItemValue="string" TItem="string" Value="@AnnouncementTargetKinds.All" Label="全體" />
-                        <SelectOption TItemValue="string" TItem="string" Value="@AnnouncementTargetKinds.Role" Label="某個角色" />
-                        <SelectOption TItemValue="string" TItem="string" Value="@AnnouncementTargetKinds.Team" Label="某個團隊" />
-                    </Select>
-                </FormItem>
-                @if (editing.TargetKind == AnnouncementTargetKinds.Role)
-                {
-                    <FormItem Label="角色" Required>
-                        <Select TItem="int?" TItemValue="int?" @bind-Value="editing.TargetId" EnableSearch Style="width: 100%;">
-                            @foreach (var role in roleOptions)
-                            {
-                                <SelectOption TItemValue="int?" TItem="int?" Value="@role.Id" Label="@role.Name" />
-                            }
+            <FormLoading Loading="@formLoad.IsLoading">
+                <AntDesign.Form TModel="AnnouncementAdapterModel" Model="@editing" Layout="FormLayout.Vertical">
+                    <FormItem Label="標題" Required>
+                        <Input @bind-Value="editing.Title" MaxLength="100" Placeholder="請輸入標題" />
+                    </FormItem>
+                    <FormItem Label="內容" Required>
+                        <TextArea @bind-Value="editing.Content" Rows="5" MaxLength="2000" Placeholder="純文字，換行會保留" />
+                    </FormItem>
+                    <FormItem Label="開始時間" Required>
+                        <DatePicker TValue="DateTime" @bind-Value="editing.StartAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
+                    </FormItem>
+                    <FormItem Label="結束時間（留空＝一直顯示到刪除）">
+                        <DatePicker TValue="DateTime?" @bind-Value="editing.EndAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
+                    </FormItem>
+                    <FormItem Label="對象" Required>
+                        <Select TItem="string" TItemValue="string" @bind-Value="editing.TargetKind" Style="width: 100%;">
+                            <SelectOption TItemValue="string" TItem="string" Value="@AnnouncementTargetKinds.All" Label="全體" />
+                            <SelectOption TItemValue="string" TItem="string" Value="@AnnouncementTargetKinds.Role" Label="某個角色" />
+                            <SelectOption TItemValue="string" TItem="string" Value="@AnnouncementTargetKinds.Team" Label="某個團隊" />
                         </Select>
                     </FormItem>
-                }
-                else if (editing.TargetKind == AnnouncementTargetKinds.Team)
-                {
-                    <FormItem Label="團隊" Required>
-                        <Select TItem="int?" TItemValue="int?" @bind-Value="editing.TargetId" EnableSearch Style="width: 100%;">
-                            @foreach (var team in teamOptions)
-                            {
-                                <SelectOption TItemValue="int?" TItem="int?" Value="@team.Id" Label="@team.Name" />
-                            }
-                        </Select>
-                    </FormItem>
-                }
-                @if (!string.IsNullOrEmpty(errorMessage))
-                {
-                    <AntDesign.Alert Message="@errorMessage" Type="@AntDesign.AlertType.Error" ShowIcon="true" />
-                }
-            </AntDesign.Form>
+                    @if (editing.TargetKind == AnnouncementTargetKinds.Role)
+                    {
+                        <FormItem Label="角色" Required>
+                            <Select TItem="int?" TItemValue="int?" @bind-Value="editing.TargetId" EnableSearch Style="width: 100%;">
+                                @foreach (var role in roleOptions)
+                                {
+                                    <SelectOption TItemValue="int?" TItem="int?" Value="@role.Id" Label="@role.Name" />
+                                }
+                            </Select>
+                        </FormItem>
+                    }
+                    else if (editing.TargetKind == AnnouncementTargetKinds.Team)
+                    {
+                        <FormItem Label="團隊" Required>
+                            <Select TItem="int?" TItemValue="int?" @bind-Value="editing.TargetId" EnableSearch Style="width: 100%;">
+                                @foreach (var team in teamOptions)
+                                {
+                                    <SelectOption TItemValue="int?" TItem="int?" Value="@team.Id" Label="@team.Name" />
+                                }
+                            </Select>
+                        </FormItem>
+                    }
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <AntDesign.Alert Message="@errorMessage" Type="@AntDesign.AlertType.Error" ShowIcon="true" />
+                    }
+                </AntDesign.Form>
+            </FormLoading>
         </Modal>
     </div>
 }

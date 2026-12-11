@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
+using MyProject.Web.Client.Commons;
 
 namespace MyProject.Web.Client.Layout;
 
@@ -105,6 +106,8 @@ public sealed class PeriodicRefresh : IAsyncDisposable
 
         try
         {
+            // 背景請求：頂端進度條不跟著閃（0.10.60 起，ClientActivity）。
+            using var background = ClientActivity.Background();
             await refresh();
         }
         catch (Exception ex)

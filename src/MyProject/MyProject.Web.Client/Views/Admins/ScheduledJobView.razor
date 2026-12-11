@@ -43,7 +43,8 @@ else
                    ScrollX="950"
                    Class="scheduled-job-table"
                    DataSource="@(overview?.Items ?? [])"
-                   Loading="@isLoading"
+                   Loading="@(isLoading && hasLoaded)"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
                    HidePagination="true">
                 <ColumnDefinitions>
@@ -119,7 +120,8 @@ else
             <Table TItem="ScheduledJobRunDto"
                    ScrollX="820"
                    DataSource="@runs"
-                   Loading="@isRunsLoading"
+                   Loading="@(isRunsLoading && runsLoaded)"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(runsLoaded)"
                    Size="TableSize.Small"
                    PageSize="20">
                 <ColumnDefinitions Context="item">

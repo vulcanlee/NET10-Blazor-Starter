@@ -47,7 +47,8 @@ else
                    Class="data-retention-table"
                    ScrollX="1240"
                    DataSource="@(overview?.Rows ?? [])"
-                   Loading="@isLoading"
+                   Loading="@(isLoading && hasLoaded)"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
                    HidePagination="true">
                 <ColumnDefinitions>
