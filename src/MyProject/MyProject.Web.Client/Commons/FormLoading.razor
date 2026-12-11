@@ -1,0 +1,26 @@
+@*
+    對話窗內容的讀取狀態（0.10.60 起）：Loading 時顯示表單骨架（超過 200 毫秒才出現，見 DelayedContent），讀完才渲染表單本體。
+    表單本體在讀取中完全不渲染：EditForm 的 Model 這時可能還是上一筆或空的。搭配 FormLoadGate 使用。
+*@
+@if (Loading)
+{
+    <DelayedContent>
+        <FormSkeleton Fields="@Fields" />
+    </DelayedContent>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public bool Loading { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>骨架的欄位數，約等於表單的欄位數，窗的高度才不會讀完後大跳。</summary>
+    [Parameter]
+    public int Fields { get; set; } = 6;
+}

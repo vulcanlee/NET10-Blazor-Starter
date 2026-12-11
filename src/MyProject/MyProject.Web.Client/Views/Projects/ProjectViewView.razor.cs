@@ -119,6 +119,12 @@ public partial class ProjectViewView
     private string RoleMessage = string.Empty;
     private bool isAccessChecked;
 
+    /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+    private bool hasLoaded;
+
+    /// <summary>對話窗「先開窗、再讀資料」的狀態（0.10.60 起）。</summary>
+    private readonly FormLoadGate formLoad = new();
+
     /// <summary>
     /// 未儲存變更偵測。開窗時 Capture、按取消／儲存時比對，
     /// 「改了又改回原值」視為無變更，不會白問使用者一次。
@@ -146,15 +152,14 @@ public partial class ProjectViewView
             return;
         }
 
-        await LoadFormOptionsAsync();
-
         // 只有看得到「顯示已刪除」按鈕的人（刪除權限）才套用。
         canDelete = Permissions.CanAccessAction(MagicObjectHelper.角色_專案項目, PermissionActions.Delete);
         showDeleted = InitialShowDeleted && canDelete;
 
         // ⚠️ 勾選欄是否出現（canDelete）要在表格第一次畫出來之前定案（見分類頁的說明：之後才加上 <Selection /> 會在釋放時出錯）。
+        // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀（之前要等選項讀完才畫，內容區整片空白）。
         isAccessChecked = true;
-        await ReloadAsync();
+        await Task.WhenAll(LoadFormOptionsAsync(), ReloadAsync());
     }
 
     /// <summary>
@@ -206,6 +211,7 @@ public partial class ProjectViewView
             string.IsNullOrWhiteSpace(searchText) == false, sortField, sortDirection, _pageIndex, _pageSize);
 
         var result = await Api.SearchAsync(BuildRequest(recordSearch));
+        hasLoaded = true;
         if (!result.Success || result.Data is null)
         {
             ViewNotification.Error(NotificationService, result.UserMessage());
@@ -298,28 +304,38 @@ public partial class ProjectViewView
     /// <summary>開修改窗：向伺服器讀這一筆的最新資料、附件與版本號（伺服器寫「查看」稽核），並重讀表單選項。</summary>
     private async Task OnEditAsync(ProjectAdapterModel projectAdapterModel)
     {
+        // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
+        var load = formLoad.Begin();
+        modalTitle = "修改專案";
+        modalVisible = true;
         await LoadFormOptionsAsync();
         var result = await Api.GetAsync(projectAdapterModel.Id);
+        if (!formLoad.IsCurrent(load))
+        {
+            return;
+        }
+
         if (!result.Success || result.Data is null)
         {
+            formLoad.Cancel();
+            modalVisible = false;
             ViewNotification.Error(NotificationService, result.UserMessage());
             await ReloadAsync();
             return;
         }
 
         isNewRecordMode = false;
-        modalTitle = "修改專案";
         CurrentRecord = ProjectDtoMapper.ToModel(result.Data);
         await ClearPendingFilesAsync();
         removedFileIds.Clear();
         BuildModalCategoryOptions();
 
-        // ⚠️ 必須是開窗前的最後一步：任何預設值與關聯資料都要先塞完。
+        // ⚠️ 必須是讀完前（formLoad.Complete 之前）的最後一步：任何預設值與關聯資料都要先塞完。
         //    第二個參數是檔案指紋 —— 待上傳與待刪除的檔案不在 ProjectAdapterModel 裡，
         //    不納入比對的話，「只加了檔案、沒動欄位」會被判定為無變更而直接關窗。
         dirtyTracker.Capture(CurrentRecord, UploadStateFingerprint);
 
-        modalVisible = true;
+        formLoad.Complete(load);
         Logger.LogDebug("Opened edit modal for project. ProjectId={ProjectId}", projectAdapterModel.Id);
     }
 
@@ -467,7 +483,16 @@ public partial class ProjectViewView
 
     private async Task OnAddAsync(bool continueOnCapturedContext)
     {
+        // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+        var load = formLoad.Begin();
+        modalTitle = "新增專案";
+        modalVisible = true;
         await LoadFormOptionsAsync();
+        if (!formLoad.IsCurrent(load))
+        {
+            return;
+        }
+
         CurrentRecord = new ProjectAdapterModel
         {
             Status = StatusOptions.First(),
@@ -484,12 +509,11 @@ public partial class ProjectViewView
         removedFileIds.Clear();
         BuildModalCategoryOptions();
         isNewRecordMode = true;
-        modalTitle = "新增專案";
 
-        // ⚠️ 必須是開窗前的最後一步；第二個參數見 OnEditAsync 的說明。
+        // ⚠️ 必須是讀完前的最後一步；第二個參數見 OnEditAsync 的說明。
         dirtyTracker.Capture(CurrentRecord, UploadStateFingerprint);
 
-        modalVisible = true;
+        formLoad.Complete(load);
         Logger.LogDebug("Opened create modal for project.");
     }
 
@@ -582,6 +606,12 @@ public partial class ProjectViewView
     /// </summary>
     private async Task<bool> SaveAsync()
     {
+        // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
+        if (formLoad.IsLoading)
+        {
+            return false;
+        }
+
         if (LocalEditContext is not null && await LocalEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
         {
             IEnumerable<string> allErrors = LocalEditContext.GetValidationMessages();
@@ -664,6 +694,14 @@ public partial class ProjectViewView
     private async Task OnModalCancelHandleAsync(MouseEventArgs args)
     {
         modalVisible = true;
+        if (formLoad.IsLoading)
+        {
+            // 讀取中關窗：還沒有任何輸入，不必問；之後回來的資料丟掉（0.10.60 起）。
+            formLoad.Cancel();
+            modalVisible = false;
+            return;
+        }
+
         modalVisible = await FormModalFlow.ConfirmCloseAsync(ModalService, dirtyTracker.IsDirty(CurrentRecord));
 
         if (modalVisible)

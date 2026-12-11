@@ -11,6 +11,7 @@ using MyProject.Models.Systems;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Views.__Plural__;
@@ -67,6 +68,12 @@ public partial class __Name__ViewView
     private string RoleMessage = string.Empty;
     private bool isAccessChecked;
 
+    /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（LoadingPlaceholders）。</summary>
+    private bool hasLoaded;
+
+    /// <summary>對話窗「先開窗、再讀資料」的狀態（FormLoadGate）。</summary>
+    private readonly FormLoadGate formLoad = new();
+
     private string modalTitle = "__Item__維護";
     private bool modalVisible;
     private bool isNewRecordMode;
@@ -98,16 +105,17 @@ public partial class __Name__ViewView
             return;
         }
 
-#IF TEAMS
-        await LoadFormOptionsAsync();
-
-#ENDIF
         canDelete = Permissions.CanAccessAction(MagicObjectHelper.__PermConst__, PermissionActions.Delete);
 
         // ⚠️ 勾選欄是否出現（canDelete）要在表格第一次畫出來之前定案：表格畫好後才加上 <Selection />，
         // AntDesign 之後釋放它時會丟 NullReferenceException（整頁出現錯誤列）。
+        // 權限判定完就畫出框架，資料讀到之前表格顯示骨架列（LoadingExperienceConventionTests）。
         isAccessChecked = true;
+#IF TEAMS
+        await Task.WhenAll(LoadFormOptionsAsync(), ReloadAsync());
+#ELSE
         await ReloadAsync();
+#ENDIF
     }
 
     /// <summary>目前的搜尋、排序、分頁與「顯示已刪除」（清單與匯出共用）。</summary>
@@ -128,6 +136,7 @@ public partial class __Name__ViewView
         // 換頁、排序、搜尋、切換與刪除後都會走到這裡：勾選只在目前這一頁有效。
         selectedRows = [];
         var result = await Api.SearchAsync(CurrentRequest(recordSearch));
+        hasLoaded = true;
         if (!result.Success || result.Data is null)
         {
             ViewNotification.Error(NotificationService, result.UserMessage());
@@ -210,15 +219,23 @@ public partial class __Name__ViewView
 #ENDIF
     private async Task OnAddAsync()
     {
+        // 先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+        var load = formLoad.Begin();
+        modalTitle = "新增__Item__";
+        modalVisible = true;
 #IF TEAMS
         await LoadFormOptionsAsync();
+        if (!formLoad.IsCurrent(load))
+        {
+            return;
+        }
+
 #ENDIF
         CurrentRecord = new();
         isNewRecordMode = true;
-        modalTitle = "新增__Item__";
-        // ⚠️ 必須是開窗前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
+        // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
         dirtyTracker.Capture(CurrentRecord);
-        modalVisible = true;
+        formLoad.Complete(load);
         await Task.CompletedTask; // 沒有團隊選項的模組不必讀任何東西；保留 async 讓兩種變化的簽章一致
     }
 
@@ -228,22 +245,32 @@ public partial class __Name__ViewView
     /// <summary>開修改窗：向伺服器讀這一筆的最新資料與版本號（伺服器寫「查看」稽核）。</summary>
     private async Task OnEditAsync(__Name__AdapterModel record)
     {
+        // 先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
+        var load = formLoad.Begin();
+        modalTitle = "修改__Item__";
+        modalVisible = true;
 #IF TEAMS
         await LoadFormOptionsAsync();
 #ENDIF
         var result = await Api.GetAsync(record.Id);
+        if (!formLoad.IsCurrent(load))
+        {
+            return;
+        }
+
         if (!result.Success || result.Data is null)
         {
+            formLoad.Cancel();
+            modalVisible = false;
             ViewNotification.Error(NotificationService, result.UserMessage());
             await ReloadAsync();
             return;
         }
 
         isNewRecordMode = false;
-        modalTitle = "修改__Item__";
         CurrentRecord = __Name__DtoMapper.ToModel(result.Data);
         dirtyTracker.Capture(CurrentRecord);
-        modalVisible = true;
+        formLoad.Complete(load);
     }
 
     /// <summary>
@@ -259,6 +286,12 @@ public partial class __Name__ViewView
     /// <summary>實際存檔。回傳 true 表示已完成、可以關窗；驗證失敗或使用者中止都 return false。</summary>
     private async Task<bool> SaveAsync()
     {
+        // 讀取中「儲存」已停用；萬一還是走到這裡，不存、窗留著。
+        if (formLoad.IsLoading)
+        {
+            return false;
+        }
+
         if (LocalEditContext is not null && await LocalEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
         {
             foreach (var error in LocalEditContext.GetValidationMessages())
@@ -313,6 +346,14 @@ public partial class __Name__ViewView
     private async Task OnModalCancelHandleAsync(MouseEventArgs args)
     {
         modalVisible = true;
+        if (formLoad.IsLoading)
+        {
+            // 讀取中關窗：還沒有任何輸入，不必問；之後回來的資料丟掉。
+            formLoad.Cancel();
+            modalVisible = false;
+            return;
+        }
+
         modalVisible = await FormModalFlow.ConfirmCloseAsync(ModalService, dirtyTracker.IsDirty(CurrentRecord));
         if (modalVisible == false)
         {

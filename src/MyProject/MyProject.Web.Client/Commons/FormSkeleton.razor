@@ -1,0 +1,19 @@
+@*
+    對話窗的表單骨架（0.10.60 起）：開窗後讀選項與資料期間顯示，排版與 form-modal 的兩欄一致（標籤＋輸入框的灰條）。
+    經 FormLoading 使用（讀取中顯示它、讀完顯示表單）；也可單獨放在明細窗裡。樣式在 wwwroot/theme.css「載入狀態」一節。
+*@
+<div class="app-skeleton app-skeleton-form" role="status" aria-label="資料讀取中">
+    @for (var field = 0; field < Fields; field++)
+    {
+        <div class="app-skeleton-field">
+            <span class="app-skeleton-bar app-skeleton-label"></span>
+            <span class="app-skeleton-bar app-skeleton-input"></span>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>欄位數。</summary>
+    [Parameter]
+    public int Fields { get; set; } = 6;
+}

@@ -11,6 +11,7 @@ using MyProject.Models.Systems;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Views.Categories
@@ -98,6 +99,12 @@ namespace MyProject.Web.Client.Views.Categories
         string RoleMessage = string.Empty;
         bool isAccessChecked;
 
+        /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        bool hasLoaded;
+
+        /// <summary>對話窗「先開窗、再讀資料」的狀態（0.10.60 起）。</summary>
+        readonly FormLoadGate formLoad = new();
+
         /// <summary>「資料保留與清理」頁的「前往」帶 <c>?deleted=1</c> 進來時為 true：一進頁面就顯示已刪除的資料（0.9.133 起）。</summary>
         [Parameter]
         public bool InitialShowDeleted { get; set; }
@@ -113,16 +120,15 @@ namespace MyProject.Web.Client.Views.Categories
                 return;
             }
 
-            await LoadFormOptionsAsync();
-
             // 只有看得到「顯示已刪除」按鈕的人（刪除權限）才套用。
             canDelete = Permissions.CanAccessAction(MagicObjectHelper.角色_分類清單, PermissionActions.Delete);
             showDeleted = InitialShowDeleted && canDelete;
 
-            // ⚠️ 勾選欄是否出現（canDelete）要在表格第一次畫出來之前定案：WASM 版等 options 回來時會先畫一次，
-            // 表格畫好後才加上 <Selection />，AntDesign 之後釋放它時會丟 NullReferenceException（整頁出現錯誤列）。
+            // ⚠️ 勾選欄是否出現（canDelete）要在表格第一次畫出來之前定案：表格畫好後才加上 <Selection />，
+            // AntDesign 之後釋放它時會丟 NullReferenceException（整頁出現錯誤列）。canDelete 只看權限，不必等選項。
+            // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀（之前要等選項讀完才畫，內容區整片空白）。
             isAccessChecked = true;
-            await ReloadAsync();
+            await Task.WhenAll(LoadFormOptionsAsync(), ReloadAsync());
         }
 
         /// <summary>目前的搜尋、排序、分頁與「顯示已刪除」（清單與匯出共用）。</summary>
@@ -147,6 +153,7 @@ namespace MyProject.Web.Client.Views.Categories
                 string.IsNullOrWhiteSpace(searchText) == false, sortField, sortDirection, _pageIndex, _pageSize);
 
             var result = await Api.SearchAsync(BuildRequest(recordSearch));
+            hasLoaded = true;
             if (!result.Success || result.Data is null)
             {
                 ViewNotification.Error(NotificationService, result.UserMessage());
@@ -223,22 +230,32 @@ namespace MyProject.Web.Client.Views.Categories
         /// <summary>開修改窗：向伺服器讀這一筆的最新資料與版本號（伺服器寫「查看」稽核），並重讀表單選項。</summary>
         async Task OnEditAsync(CategoryAdapterModel categoryAdapterModel)
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "修改分類";
+            modalVisible = true;
             await LoadFormOptionsAsync();
             var result = await Api.GetAsync(categoryAdapterModel.Id);
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             if (!result.Success || result.Data is null)
             {
+                formLoad.Cancel();
+                modalVisible = false;
                 ViewNotification.Error(NotificationService, result.UserMessage());
                 await ReloadAsync();
                 return;
             }
 
             isNewRecordMode = false;
-            modalTitle = "修改分類";
             CurrentRecord = CategoryDtoMapper.ToModel(result.Data);
-            // ⚠️ 必須是開窗前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
+            // ⚠️ 必須是讀完前（formLoad.Complete 之前）的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             Logger.LogDebug("Opened edit modal for category. CategoryId={CategoryId}", categoryAdapterModel.Id);
         }
 
@@ -421,14 +438,22 @@ namespace MyProject.Web.Client.Views.Categories
 
         async Task OnAddAsync()
         {
+            // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
+            var load = formLoad.Begin();
+            modalTitle = "新增分類";
+            modalVisible = true;
             await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
             CurrentRecord = new();
             isNewRecordMode = true;
-            modalTitle = "新增分類";
-            // ⚠️ 必須是開窗前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
+            // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
             dirtyTracker.Capture(CurrentRecord);
 
-            modalVisible = true;
+            formLoad.Complete(load);
             Logger.LogDebug("Opened create modal for category.");
         }
 
@@ -457,6 +482,12 @@ namespace MyProject.Web.Client.Views.Categories
         /// </summary>
         private async Task<bool> SaveAsync()
         {
+            // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
+            if (formLoad.IsLoading)
+            {
+                return false;
+            }
+
             if (LocalEditContext is not null && await LocalEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
             {
                 IEnumerable<string> allErrors = LocalEditContext.GetValidationMessages();
@@ -574,6 +605,14 @@ namespace MyProject.Web.Client.Views.Categories
         private async Task OnModalCancelHandleAsync(MouseEventArgs args)
         {
             modalVisible = true;
+            if (formLoad.IsLoading)
+            {
+                // 讀取中關窗：還沒有任何輸入，不必問；之後回來的資料丟掉（0.10.60 起）。
+                formLoad.Cancel();
+                modalVisible = false;
+                return;
+            }
+
             modalVisible = await FormModalFlow.ConfirmCloseAsync(ModalService, dirtyTracker.IsDirty(CurrentRecord));
 
             if (modalVisible == false)

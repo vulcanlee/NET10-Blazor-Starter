@@ -37,6 +37,9 @@ namespace MyProject.Web.Client.Views.Admins
         private SystemParameterOverviewDto? overview;
         private bool isLoading;
 
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時顯示骨架（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
+
         /// <summary>要捲到的分類（例如「資料保留」）；「資料保留與清理」頁的「修改」帶 <c>?group=</c> 進來（0.9.133 起）。</summary>
         [Parameter]
         public string? FocusGroup { get; set; }
@@ -111,6 +114,7 @@ namespace MyProject.Web.Client.Views.Admins
             finally
             {
                 isLoading = false;
+                hasLoaded = true;
             }
         }
 

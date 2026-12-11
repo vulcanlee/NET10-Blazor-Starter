@@ -74,6 +74,12 @@ namespace MyProject.Web.Client.Views.Analytics
         private string sortDirection = "None";
 
         private bool isLoading;
+
+        /// <summary>第一次讀清單結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
+
+        /// <summary>記錄開關與保留天數讀到了沒：讀到前說明框不寫天數，不會先閃一下錯的天數（0.10.60 起與清單平行讀）。</summary>
+        private bool optionsLoaded;
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
 
@@ -97,10 +103,9 @@ namespace MyProject.Web.Client.Views.Analytics
                 return;
             }
 
-            // 先取得記錄開關與保留天數再開始渲染，說明框不會先閃一下錯的天數。
-            await ReloadFilterOptionsAsync();
+            // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀；保留天數讀到前說明框不寫天數（optionsLoaded）。
             isAccessChecked = true;
-            await ReloadAsync();
+            await Task.WhenAll(ReloadFilterOptionsAsync(), ReloadAsync());
         }
 
         /// <summary>
@@ -180,6 +185,7 @@ namespace MyProject.Web.Client.Views.Analytics
             IsRecordingEnabled = options.Enabled;
             RetentionDays = options.RetentionDays;
             ContentScanLimit = options.ContentScanLimit;
+            optionsLoaded = true;
 
             // 目前選取的值若已不存在（例如被清除），退回「不限」，避免停在查不到東西的狀態。
             if (string.IsNullOrEmpty(selectedOperation) == false && filterOptions.Operations.Contains(selectedOperation) == false)
@@ -273,6 +279,7 @@ namespace MyProject.Web.Client.Views.Analytics
                 {
                     isScanning = false;
                     isLoading = false;
+                    hasLoaded = true;
                     StateHasChanged();
                 }
             }

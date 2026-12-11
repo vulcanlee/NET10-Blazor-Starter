@@ -94,7 +94,10 @@ namespace MyProject.Web.Client.Views.Analytics
         private string keyword = string.Empty;
         private string traceCode = string.Empty;
 
-        private bool isLoading;
+        private bool isLoading;
+
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private string statusMessage = string.Empty;
         private List<string> warnings = new();
 
@@ -277,7 +280,8 @@ namespace MyProject.Web.Client.Views.Analytics
             }
             finally
             {
-                isLoading = false;
+                isLoading = false;
+                hasLoaded = true;
                 StateHasChanged();
             }
         }

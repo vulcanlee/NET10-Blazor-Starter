@@ -1,0 +1,78 @@
+@implements IDisposable
+@inject ClientActivity Activity
+
+@*
+    頂端細進度條（0.10.60 起，使用者 2026/12/11 決定）：有使用者觸發的 API 請求超過 200 毫秒還沒回來時，畫面最上方出現一條細線。
+    背景請求（定期更新、推播、串流）不算，見 ClientActivity。放在根元件 ClientRoutes，登入頁也有。樣式在 wwwroot/theme.css「載入狀態」一節。
+*@
+@if (visible)
+{
+    <div class="app-top-progress" role="progressbar" aria-label="讀取中" aria-busy="true">
+        <div class="app-top-progress-bar"></div>
+    </div>
+}
+
+@code {
+    private CancellationTokenSource? pending;
+    private bool visible;
+
+    /// <summary>請求超過多久才顯示；沒給用 <see cref="DelayedContent.DefaultDelay"/>。</summary>
+    [Parameter]
+    public TimeSpan? Delay { get; set; }
+
+    protected override void OnInitialized() => Activity.Changed += OnActivityChanged;
+
+    private void OnActivityChanged() => _ = InvokeAsync(UpdateAsync);
+
+    private async Task UpdateAsync()
+    {
+        if (!Activity.IsBusy)
+        {
+            pending?.Cancel();
+            pending = null;
+            if (visible)
+            {
+                visible = false;
+                StateHasChanged();
+            }
+
+            return;
+        }
+
+        if (visible || pending is not null)
+        {
+            return;
+        }
+
+        var waiting = pending = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(Delay ?? DelayedContent.DefaultDelay, waiting.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(pending, waiting))
+            {
+                pending = null;
+            }
+
+            waiting.Dispose();
+        }
+
+        if (Activity.IsBusy && !visible)
+        {
+            visible = true;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        Activity.Changed -= OnActivityChanged;
+        pending?.Cancel();
+    }
+}

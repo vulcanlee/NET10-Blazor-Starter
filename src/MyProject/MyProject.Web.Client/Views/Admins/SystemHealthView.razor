@@ -13,7 +13,15 @@ else if (!string.IsNullOrWhiteSpace(roleMessage))
 }
 else if (report is null)
 {
-    <div class="system-health-loading">正在讀取系統健康狀態...</div>
+    @* 讀取中：骨架（0.10.60 起，LoadingPlaceholders）；讀不到時改顯示文字，不要一直轉。 *@
+    @if (loadFailed)
+    {
+        <div class="system-health-loading">讀取系統健康狀態失敗，請稍後重新整理頁面。</div>
+    }
+    else
+    {
+        @LoadingPlaceholders.Block
+    }
 }
 else
 {

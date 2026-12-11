@@ -1,0 +1,30 @@
+@*
+    表格的骨架列（0.10.60 起）：清單第一次讀資料、還沒有任何一筆時，在表格的空白區顯示灰色條，取代整片空白或轉圈。
+    一般不直接用，經 LoadingPlaceholders.TableFirstLoad 放進 Table 的 EmptyTemplate（已經有資料時重新查詢仍用表格自己的 Loading）。
+    樣式在 wwwroot/theme.css「載入狀態」一節。
+*@
+<div class="app-skeleton app-skeleton-table" role="status" aria-label="資料讀取中">
+    @for (var row = 0; row < Rows; row++)
+    {
+        <div class="app-skeleton-row">
+            @for (var column = 0; column < Columns; column++)
+            {
+                <span class="app-skeleton-bar" style="@BarStyle(row, column)"></span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>列數。</summary>
+    [Parameter]
+    public int Rows { get; set; } = 6;
+
+    /// <summary>每列幾段灰條。</summary>
+    [Parameter]
+    public int Columns { get; set; } = 5;
+
+    /// <summary>每段灰條長短不一，看起來像真的資料而不是格線。</summary>
+    private static string BarStyle(int row, int column)
+        => $"--app-skeleton-width: {55 + ((row * 7 + column * 13) % 40)}%";
+}

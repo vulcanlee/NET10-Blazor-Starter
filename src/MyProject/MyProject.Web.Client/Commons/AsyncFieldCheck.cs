@@ -122,6 +122,8 @@ public sealed class AsyncFieldCheck : ComponentBase, IDisposable
         string? message;
         try
         {
+            // 打字時的檢查是背景請求（頂端進度條不跟著閃）；存檔時的檢查算前景（0.10.60 起，ClientActivity）。
+            using var background = debounce ? ClientActivity.Background() : null;
             message = await Check();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

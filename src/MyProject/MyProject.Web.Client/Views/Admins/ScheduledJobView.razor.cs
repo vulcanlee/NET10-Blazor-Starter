@@ -24,11 +24,17 @@ namespace MyProject.Web.Client.Views.Admins
 
         private ScheduledJobOverviewDto? overview;
         private bool isLoading;
+
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private string RoleMessage = string.Empty;
         private bool isAccessChecked;
 
         private bool runsVisible;
         private bool isRunsLoading;
+
+        /// <summary>這次開窗的執行紀錄讀完了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool runsLoaded;
         private string runsTitle = "執行紀錄";
         private List<ScheduledJobRunDto> runs = [];
 
@@ -106,6 +112,7 @@ namespace MyProject.Web.Client.Views.Admins
             finally
             {
                 isLoading = false;
+                hasLoaded = true;
             }
 
             await UpdateAutoRefreshAsync();
@@ -188,6 +195,9 @@ namespace MyProject.Web.Client.Views.Admins
         {
             runsTitle = $"執行紀錄：{item.DisplayName}";
             runsVisible = true;
+            // 0.10.60 起每次開窗先清掉上一個作業的紀錄，讀到前顯示骨架（不會先看到別的作業的資料）。
+            runs = [];
+            runsLoaded = false;
             isRunsLoading = true;
             try
             {
@@ -209,6 +219,7 @@ namespace MyProject.Web.Client.Views.Admins
             finally
             {
                 isRunsLoading = false;
+                runsLoaded = true;
             }
         }
 

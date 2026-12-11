@@ -22,7 +22,10 @@ else
                 內容可能含整份日誌、例外堆疊與使用者帳號，<strong>僅管理員可見</strong>。
             </p>
             <p>
-                @if (IsRecordingEnabled)
+                @if (!optionsLoaded)
+                {
+                }
+                else if (IsRecordingEnabled)
                 {
                     <span>紀錄保留 <strong>@RetentionDays 天</strong>，超過的連同內容檔每日自動清除。</span>
                 }
@@ -126,7 +129,8 @@ else
                    ScrollX="1240"
                    RemoteDataSource="true"
                    DataSource="@items"
-                   Loading="@isLoading"
+                   Loading="@(isLoading && hasLoaded)"
+                   EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
                    OnChange="OnTableChange"
                    @bind-PageIndex="_pageIndex"

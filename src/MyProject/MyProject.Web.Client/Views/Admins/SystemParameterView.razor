@@ -55,6 +55,11 @@ else
                 </div>
             }
         }
+        else if (!hasLoaded)
+        {
+            @* 第一次讀取中：骨架（0.10.60 起，LoadingPlaceholders）。 *@
+            @LoadingPlaceholders.Block
+        }
 
         @foreach (var group in Groups)
         {

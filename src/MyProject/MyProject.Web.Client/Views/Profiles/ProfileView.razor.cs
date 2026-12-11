@@ -18,6 +18,9 @@ public partial class ProfileView
     private const int HistorySize = 20;
 
     private bool isAccessChecked;
+
+    /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時內容區顯示骨架（0.10.60 起，之前資料到了才畫、整片空白）。</summary>
+    private bool hasLoaded;
     private bool isSaving;
     private ProfileDto? profile;
     private List<LoginRecordDto> logins = [];
@@ -39,9 +42,10 @@ public partial class ProfileView
 
     protected override async Task OnInitializedAsync()
     {
-        // 版面已完成登入檢查；這裡等到資料讀回來才渲染（與搬遷前相同，不先閃出空白框架）。
-        await LoadAsync();
+        // 版面已完成登入檢查；0.10.60 起先畫框架，資料讀回來之前顯示表單骨架（之前等資料到了才畫，整片空白）。
         isAccessChecked = true;
+        await LoadAsync();
+        hasLoaded = true;
     }
 
     private async Task LoadAsync()

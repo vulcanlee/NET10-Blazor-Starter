@@ -143,14 +143,14 @@ public sealed class LoadingAndStatusPageTests : ComponentTestBase
     }
 
     [Fact]
-    public void MainLayout_ShouldShowTheLoadingScreen_WhileCheckingTheSession()
+    public void MainLayout_ShouldShowTheShellSkeleton_WhileCheckingTheSession()
     {
         var markup = File.ReadAllText(Path.Combine(SourceTree.Client, "Layout", "ClientMainLayout.razor"));
 
-        // 閘門維持：登入檢查通過（isAuthenticated）前不渲染任何頁面內容，只有載入卡片（不含任何資料）。
+        // 閘門維持：登入檢查通過（isAuthenticated）前不渲染任何頁面內容。0.10.60 起顯示版面骨架（只有灰色區塊，不含任何資料；0.10.13～0.10.59 是載入卡片）。
         var lastElse = markup.LastIndexOf("else\n", StringComparison.Ordinal) is var lf and >= 0 ? lf : markup.LastIndexOf("else\r\n", StringComparison.Ordinal);
-        Assert.True(lastElse > markup.IndexOf("@if (isAuthenticated)", StringComparison.Ordinal), "ClientMainLayout 的最後一個 else 分支要顯示載入卡片。");
-        Assert.Contains("<ClientLoadingScreen", markup[lastElse..], StringComparison.Ordinal);
+        Assert.True(lastElse > markup.IndexOf("@if (isAuthenticated)", StringComparison.Ordinal), "ClientMainLayout 的最後一個 else 分支要顯示版面骨架。");
+        Assert.Contains("<ShellSkeleton", markup[lastElse..], StringComparison.Ordinal);
     }
 
     /// <summary>登入相關頁面在讀取設定（或登出、完成 Google 登入）期間也顯示載入卡片，接續下載期間的那一張（0.10.13 實機：登入頁讀設定時一閃空白）。</summary>

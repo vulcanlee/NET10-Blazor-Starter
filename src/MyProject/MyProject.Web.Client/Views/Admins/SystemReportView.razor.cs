@@ -66,7 +66,10 @@ namespace MyProject.Web.Client.Views.Admins
         public Guid? InitialLegacyReportId { get; set; }
 
         private bool isAccessChecked;
-        private bool isLoading;
+        private bool isLoading;
+
+        /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
+        private bool hasLoaded;
         private List<SystemReportSummaryDto> items = [];
         private int _pageIndex = 1;
         private int _pageSize = MagicObjectHelper.PageSize;
@@ -157,7 +160,8 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                isLoading = false;
+                isLoading = false;
+                hasLoaded = true;
             }
         }
 

@@ -4,12 +4,6 @@
     gap: 18px;
 }
 
-.db-usage-loading {
-    padding: 16px;
-    border: 1px solid var(--app-line);
-    background: #fff;
-}
-
 /*
  * 卡片固定六張，刻意用 repeat(3, ...) 而非系統健康監控頁的 auto-fit：
  * auto-fit 搭 minmax(280px, 1fr) 在常見寬度下會排成 4 + 2，末列留下孤兒；

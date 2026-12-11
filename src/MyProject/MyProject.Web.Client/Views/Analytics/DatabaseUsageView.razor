@@ -13,7 +13,8 @@ else if (string.IsNullOrEmpty(RoleMessage) == false)
 }
 else if (report is null)
 {
-    <div class="db-usage-loading">正在讀取資料庫用量...</div>
+    @* 讀取中：骨架（0.10.60 起，LoadingPlaceholders）。 *@
+    @LoadingPlaceholders.Block
 }
 else if (string.IsNullOrWhiteSpace(report.ErrorMessage) == false)
 {
