@@ -172,6 +172,25 @@ public sealed class SystemBackupTests : IDisposable
     }
 
     [Fact]
+    public void RelativePathLeavingTheRoot_ShouldBeResolvedOutside_AndPackedSeparately()
+    {
+        // 0.10.59 起允許 ..\X：照一般路徑規則換算，落在根目錄外就是根目錄外的資料目錄（使用者 2026/12/11 決定）。
+        var paths = new ExternalFileSystem
+        {
+            DataRootPath = @"C:\Data\App",
+            DatabasePath = "DB",
+            ProjectFilePath = @"..\Files",
+            BackupPath = "Backup",
+        };
+
+        paths.ResolveRelativePaths();
+        var folders = SystemBackupService.SelectFolders(paths);
+
+        Assert.Equal(@"C:\Data\Files", paths.ProjectFilePath);
+        Assert.Equal(["root", "external/ProjectFilePath"], folders.Select(x => x.Entry));
+    }
+
+    [Fact]
     public async Task FileThatCannotBeOpened_ShouldBeCountedAsMissing_NotFailTheBackup()
     {
         var locked = Path.Combine(settings.ExternalFileSystem.ExceptionPath, "locked.txt");

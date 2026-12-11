@@ -398,6 +398,8 @@ public static class ServiceCollectionExtensions
         // 規則在 Configuration/Validation/ 各類別的 IValidateOptions；Program.cs 會在資料庫初始化之前就執行驗證。
         // 沒有欄位規則的類別（Security、Swagger）也要 ValidateOnStart：型別錯誤（bool 填了 "yes"）才會在啟動時就失敗。
         services.AddValidatedOptions<SystemSettings, SystemSettingsValidator>(configuration, nameof(SystemSettings));
+        // 資料目錄可寫成相對於 DataRootPath 的路徑（0.10.59 起）：PostConfigure 在驗證之前換算，之後讀到的一律是完整路徑。
+        services.PostConfigure<SystemSettings>(settings => settings.ExternalFileSystem.ResolveRelativePaths());
         services.AddValidatedOptions<BootstrapSettings, BootstrapSettingsValidator>(configuration, nameof(BootstrapSettings));
         services.AddValidatedOptions<CorsSettings, CorsSettingsValidator>(configuration, CorsSettings.SectionName);
         // 前端在哪裡（0.10.10 起，WASM 遷移 M11）：留空＝同站台，有值＝獨立的靜態站台。

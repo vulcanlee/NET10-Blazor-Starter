@@ -21,18 +21,6 @@ public sealed class AppSettingsCommentConventionTests
     /// <summary>正式環境要用 appsettings.Production.json 覆蓋的鍵（含 <c>StartupSafetyValidator</c> 會擋的非機密鍵）。</summary>
     private static readonly string[] Production =
     [
-        "SystemSettings:ExternalFileSystem:DatabasePath",
-        "SystemSettings:ExternalFileSystem:DownloadPath",
-        "SystemSettings:ExternalFileSystem:UploadPath",
-        "SystemSettings:ExternalFileSystem:ProjectFilePath",
-        "SystemSettings:ExternalFileSystem:ExceptionPath",
-        "SystemSettings:ExternalFileSystem:TokenUsagePath",
-        "SystemSettings:ExternalFileSystem:AiCallLogPath",
-        "SystemSettings:ExternalFileSystem:AiAgentConversationPath",
-        "SystemSettings:ExternalFileSystem:AuditContentPath",
-        "SystemSettings:ExternalFileSystem:DataProtectionKeyPath",
-        "SystemSettings:ExternalFileSystem:BackupPath",
-        "SystemSettings:ExternalFileSystem:AuditKeyPath",
         "SystemSettings:ExternalFileSystem:DataRootPath",
         "NLog:BasePath",
         "AllowedHosts",

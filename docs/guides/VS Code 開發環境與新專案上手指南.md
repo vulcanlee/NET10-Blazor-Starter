@@ -1,10 +1,10 @@
 ﻿# VS Code 開發環境與新專案上手指南
 
-- 文件版本：3.22
+- 文件版本：3.23
 - 文件狀態：已實作
-- 現行系統版本：0.10.58
+- 現行系統版本：0.10.59
 - 首次實作版本：0.9.1
-- 最後核對日期：2026/12/10
+- 最後核對日期：2026/12/11
 
 > 本文是「拿到這個腳手架之後怎麼開始」的單一入口，涵蓋 **VS Code 環境啟動 → 機密設定檔（User Secrets）→ 品牌客製化 → 複製成新專案並更名 → 驗證**全程。
 >
@@ -110,6 +110,8 @@ dotnet run --project src/MyProject/MyProject.Web/MyProject.Web.csproj --launch-p
 | `C:\Data\Logs\MyProject.Web\` | NLog 日誌 | `NLog:BasePath` + 組件命名空間 |
 
 > 預設不放 `C:\temp`（0.10.48 起）：暫存區常被系統或人工清理，資料庫、金鑰、備份會被誤刪。
+>
+> 0.10.59 起 `appsettings.json` 只有資料根目錄 `DataRootPath` 寫完整路徑（`C:\Data\MyProject`），其他 12 個寫相對於它的路徑（`DB`、`Download`、`Keys`、`Backup`…），啟動時換算成上表的完整路徑；要換位置通常只改 `DataRootPath`。
 
 `ExternalFileSystem` 的十三個目錄（0.10.58 起含資料根目錄 `DataRootPath`、0.9.99 起含 `BackupPath`、0.9.131 起含 `AuditContentPath`、0.9.143 起含 `AiAgentConversationPath`、0.9.175 起含 `AuditKeyPath`）若不存在，`Program.cs` 的「系統使用的目錄準備」區段會在啟動時自動建立。
 
@@ -568,7 +570,7 @@ pwsh ./scripts/New-StarterProject.ps1 `
 | 品牌圖檔 | `MyProject.Web.Client/wwwroot/images/brand-logo.png`、`MyProject.Web.Client/wwwroot/favicon.png`、PWA 圖示 `images/icon-192.png`／`icon-512.png`（0.10.11 起）是二進位檔，腳本不會動；`manifest.webmanifest` 的名稱也不會改 —— 規格與作法見 [§7 品牌客製化](#7-品牌客製化圖示圖片產品名稱與說明) |
 | 產品名稱與說明 | `appsettings.json` 的 `SystemSettings:SystemInformation`（`SystemName` / `SystemDescription`）—— 見 [§7.4](#74-更換產品名稱與簡短說明)。`SystemVersion` 腳本已重設為 `1.0.0`，不必再改 |
 | 文件內文 | `docs/**` 與 `readme.md` 裡描述舊系統的敘述句（不只是代號） |
-| 外部目錄路徑 | `ExternalFileSystem` 十三個路徑會被換成 `C:\Data\Acme.Erp\...`，確認是你要的位置 |
+| 外部目錄路徑 | `ExternalFileSystem:DataRootPath` 會被換成 `C:\Data\Acme.Erp`，確認是你要的位置；其他 12 個路徑是相對於它的 `DB`、`Keys`…（0.10.59 起），腳本不動、跟著它走 |
 | 機密 | 用新的 `UserSecretsId` 重新設定一次 User Secrets（見 [§5](#5-機密設定檔user-secrets)） |
 
 即使用了腳本，仍**強烈建議**照 [§8.3 高風險清單](#83-高風險清單) 逐條核對，再跑 [§9 驗證清單](#9-更名後驗證清單)。
@@ -672,7 +674,7 @@ MyProject.slnx                                    → Acme.Erp.slnx
 | 鍵 | 建議值 |
 |----|--------|
 | `SystemSettings:SystemInformation:*` | 產品名稱、簡短說明與版本 —— 完整說明見 [§7.4](#74-更換產品名稱與簡短說明)；版本建議比照腳本重設為 `1.0.0 (當天日期)` |
-| `SystemSettings:ExternalFileSystem:*` | 十三個路徑，確認 `C:\Data\Acme.Erp\...` 是你要的 |
+| `SystemSettings:ExternalFileSystem:*` | `DataRootPath` 確認 `C:\Data\Acme.Erp` 是你要的；其他 12 個是相對於它的路徑（0.10.59 起），通常不用改 |
 | `JwtSettings:Issuer` / `Audience` | `Acme.Erp` / `Acme.Erp.WebApi` |
 | `JwtSettings:SigningKey` | 換成你自己的值；建議直接搬進 User Secrets |
 | `BootstrapSettings:*` | 改掉預設的 `support` / `support` |
