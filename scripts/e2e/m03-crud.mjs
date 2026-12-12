@@ -9,7 +9,7 @@ import {
   apiAsPageUser, createRecorder, createScopedUser, isWasmPage, launchBrowser, login, newContext, outDir, query, screenshot,
 } from './common.mjs';
 import {
-  addRecord, clickRowAction, clickToolbar, closeForm, closeToasts, confirm, deleteRecord, editRecord, formField, openList,
+  addRecord, clickRowAction, clickToolbar, closeForm, closeToasts, confirm, deleteRecord, editRecord, ERROR_NOTICE, formField, openList,
   purgeRecord, restoreRecord, rowTexts, submitForm, waitForToast, watchErrors,
 } from './crud-ui.mjs';
 import { readerAccount, readerPassword, seedFixedData } from './m03-views.mjs';
@@ -62,7 +62,7 @@ try {
 
   // C2：重名（不分大小寫、前後空白）被擋。
   await addRecord(page, { 名稱: ' e2e 硬體 ' }, { expect: '分類名稱已存在' }).catch(() => null);
-  const duplicateToast = await page.locator('.ant-notification-notice', { hasText: '分類名稱已存在' }).count();
+  const duplicateToast = await page.locator(ERROR_NOTICE, { hasText: '分類名稱已存在' }).count();
   await closeForm(page);
   await closeToasts(page);
   recorder.add('C2', '分類重名被擋', duplicateToast > 0, duplicateToast > 0 ? '顯示「分類名稱已存在，無法新增。」' : '沒有擋下');

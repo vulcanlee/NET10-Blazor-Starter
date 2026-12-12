@@ -14,7 +14,7 @@
 // 結果寫到 E2E_OUT_DIR/explore-edge-results.json，截圖 explore-edge-*.png。
 import { readFileSync } from 'node:fs';
 import { createRecorder, execute, launchBrowser, login, newContext, query, screenshot } from './common.mjs';
-import { clickToolbar, closeToasts, confirm, confirmIfShown, formField, openList, rowTexts, submitForm, waitForToast } from './crud-ui.mjs';
+import { clickToolbar, closeToasts, ERROR_NOTICE, confirm, confirmIfShown, formField, openList, rowTexts, submitForm, waitForToast } from './crud-ui.mjs';
 import { collectProblems, insertRows } from './explore-common.mjs';
 import { authenticatedRoutes } from './smoke-routes.mjs';
 
@@ -183,7 +183,7 @@ try {
     await closeToasts(page);
     await context.setOffline(true);
     await clickToolbar(page, '重新整理');
-    const offlineToast = await page.locator('.ant-notification-notice').last().innerText({ timeout: 10000 }).catch(() => '');
+    const offlineToast = await page.locator(ERROR_NOTICE).last().innerText({ timeout: 10000 }).catch(() => '');
     const offlineBar = await page.locator('.app-offline-bar').count();
     await screenshot(page, 'explore-edge-E3-離線');
     const rowsOffline = await rowTexts(page);

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { apiUrl, baseUrl, createRecorder, execute, launchBrowser, login, newContext, screenshot, waitForPredicate } from './common.mjs';
-import { clickToolbar } from './crud-ui.mjs';
+import { clickToolbar, ERROR_NOTICE, NOTICE } from './crud-ui.mjs';
 import { seedProjects } from './m04-views.mjs';
 import { runSmoke } from './smoke-routes.mjs';
 
@@ -111,10 +111,10 @@ try {
   const offlineBar = await page.locator('.app-offline-bar').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
   // 按清單的「重新整理」（一定會呼叫 API）。
   await clickToolbar(page, '重新整理').catch(() => {});
-  const offlineToast = await page.locator('.ant-notification-notice', { hasText: '目前離線' }).first().innerText({ timeout: 10000 }).catch(() => '');
+  const offlineToast = await page.locator(ERROR_NOTICE, { hasText: '目前離線' }).first().innerText({ timeout: 10000 }).catch(() => '');
   // 0.10.11 實機發現：讀取失敗時不可再說「已更新最新資料」。
   await page.waitForTimeout(1500);
-  const falseSuccess = await page.locator('.ant-notification-notice', { hasText: '已更新最新資料' }).count();
+  const falseSuccess = await page.locator(NOTICE, { hasText: '已更新最新資料' }).count();
   await screenshot(page, 'W3-離線提示列');
   await page.reload({ timeout: 60000 }).catch(() => {});
   // 離線開頁從 Service Worker 的快取啟動 WebAssembly，再讀身分失敗；離線偵測在第一次渲染後才啟動，最多等 20 秒。

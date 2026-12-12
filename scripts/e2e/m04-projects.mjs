@@ -12,7 +12,7 @@ import {
   apiAsPageUser, createRecorder, createScopedUser, databaseFile, execute, isWasmPage, launchBrowser, login, newContext, outDir, query, screenshot,
 } from './common.mjs';
 import {
-  clickRowAction, clickToolbar, closeForm, closeToasts, confirm, confirmSave, deleteRecord, formField, openList, purgeRecord, restoreRecord, rowTexts, submitForm, waitForToast, watchErrors,
+  clickRowAction, clickToolbar, closeForm, closeToasts, confirm, confirmSave, deleteRecord, ERROR_NOTICE, formField, openList, purgeRecord, restoreRecord, rowTexts, submitForm, waitForToast, watchErrors,
 } from './crud-ui.mjs';
 import { readerAccount, readerPassword } from './m03-views.mjs';
 import { seedProjects } from './m04-views.mjs';
@@ -184,7 +184,7 @@ try {
 
   // P7：重名（前後空白不算不同）被擋。
   await addProject(page, ' E2E 專案甲 ', [], { expect: '專案名稱已存在' }).catch(() => null);
-  const dupToast = await page.locator('.ant-notification-notice', { hasText: '專案名稱已存在' }).count();
+  const dupToast = await page.locator(ERROR_NOTICE, { hasText: '專案名稱已存在' }).count();
   await closeForm(page);
   await closeToasts(page);
   recorder.add('P7', '專案重名被擋', dupToast > 0, dupToast > 0 ? '顯示「專案名稱已存在，無法新增。」' : '沒有擋下');
