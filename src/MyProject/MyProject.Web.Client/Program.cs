@@ -34,6 +34,8 @@ public static class ClientProgram
         builder.Services.AddScoped<ClientSession>();
         // 瀏覽器的連線狀態（0.10.11 起，WASM 遷移 M12）：離線提示列、ApiClient 的離線訊息。
         builder.Services.AddScoped<ClientConnectivity>();
+        // 伺服器連不連得上（0.10.63 起）：ApiClient 回報、頂端連線狀態列顯示；連不上的期間不送出一般請求。
+        builder.Services.AddScoped<ServerReachability>();
         // 前景請求計數（0.10.60 起）：頂端細進度條；ApiClient 每次送出時計數。
         builder.Services.AddSingleton<ClientActivity>();
         builder.Services.AddScoped<ApiClient>();

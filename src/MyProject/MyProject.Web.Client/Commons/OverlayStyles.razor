@@ -585,6 +585,13 @@
                     0 14px 34px rgba(var(--app-shadow-rgb), 0.22) !important;
     }
 
+    /* 對話窗開著時，右下角的卡片往上讓開「儲存」「取消」（0.10.63 起，使用者 2026/12/12 決定）：
+       卡片原本固定在右下角 24px，正好蓋住對話窗的頁尾按鈕（頁尾離底約 25～87px），按「取消」其實點到卡片，看起來像窗關不掉。
+       自製提示卡（ToastHost.razor.css 的 .app-toasts）用同一個高度。 */
+    body:has(.ant-modal-root.ant-modal-open) .ant-notification.ant-notification-bottomRight {
+        bottom: 104px !important;
+    }
+
     .ant-notification-notice-message {
         color: var(--app-text) !important;
     }

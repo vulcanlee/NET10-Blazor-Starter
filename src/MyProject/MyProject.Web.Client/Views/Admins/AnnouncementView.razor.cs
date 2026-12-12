@@ -21,6 +21,10 @@ namespace MyProject.Web.Client.Views.Admins
     /// </summary>
     public partial class AnnouncementView
     {
+        /// <summary>伺服器連不連得上（0.10.63 起）：連不上時開窗方法直接說明、不開窗。</summary>
+        [Inject]
+        public ServerReachability Reachability { get; set; } = default!;
+
         [Inject]
         public AnnouncementApi Api { get; set; } = default!;
 
@@ -142,6 +146,11 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task OnAddAsync()
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "新增公告";
@@ -163,6 +172,11 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task OnEditAsync(AnnouncementAdapterModel item)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             var load = formLoad.Begin();
             modalTitle = "修改公告";
             modalVisible = true;

@@ -23,6 +23,10 @@ namespace MyProject.Web.Client.Views.Admins
     /// </summary>
     public partial class RoleViewView
     {
+        /// <summary>伺服器連不連得上（0.10.63 起）：連不上時開窗方法直接說明、不開窗。</summary>
+        [Inject]
+        public ServerReachability Reachability { get; set; } = default!;
+
         [Inject]
         public RoleApi Api { get; set; } = default!;
 
@@ -192,6 +196,11 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>開修改窗：向伺服器讀這一筆的最新矩陣與版本號（伺服器寫「查看」稽核）。</summary>
         async Task OnEditAsync(RoleViewAdapterModel roleViewAdapterModel)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "修改角色";
@@ -368,6 +377,11 @@ namespace MyProject.Web.Client.Views.Admins
 
         async Task OnAddAsync(bool continueOnCapturedContext)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "新增角色";
@@ -396,6 +410,11 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         async Task OnCopyAsync(RoleViewAdapterModel source)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = $"複製角色（來源：{source.Name}）";
