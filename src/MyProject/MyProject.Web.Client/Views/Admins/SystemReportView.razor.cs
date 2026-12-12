@@ -184,7 +184,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             if (await ReloadAsync())
             {
-                ViewNotification.Warning(NotificationService, "已更新最新資料");
+                ViewNotification.Success(NotificationService, "已更新最新資料");
             }
         }
 
@@ -240,7 +240,7 @@ namespace MyProject.Web.Client.Views.Admins
 
                 generateVisible = false;
                 Logger.LogInformation("System report generation requested. Frequency={Frequency}, SendToAdmins={SendToAdmins}", generateFrequency, generateSendToAdmins);
-                ViewNotification.Warning(NotificationService, result.Message);
+                ViewNotification.Success(NotificationService, result.Message);
             }
             finally
             {

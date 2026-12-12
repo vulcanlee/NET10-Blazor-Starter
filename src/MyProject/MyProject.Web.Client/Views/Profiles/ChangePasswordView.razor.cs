@@ -34,10 +34,10 @@ public partial class ChangePasswordView
     public NavigationManager NavigationManager { get; set; } = default!;
 
     [Inject]
-    public MessageService MessageService { get; set; } = default!;
-
-    [Inject]
     public NotificationService NotificationService { get; set; } = default!;
+
+    /// <summary>變更成功後，重新載入前停留的毫秒數（讓右下角的「密碼已變更。」看得到）。</summary>
+    private const int ReloadDelayAfterSuccessMilliseconds = 2000;
 
     [Inject]
     public ILogger<ChangePasswordView> Logger { get; set; } = default!;
@@ -82,7 +82,7 @@ public partial class ChangePasswordView
                 return;
             }
 
-            await MessageService.SuccessAsync("密碼已變更。");
+            ViewNotification.Success(NotificationService, "密碼已變更。");
 
             // 改了密碼，其他裝置都已登出；這台換成伺服器給的新 Token 繼續使用。
             if (result.Data?.Tokens is { } tokens)
@@ -90,6 +90,8 @@ public partial class ChangePasswordView
                 await Session.ApplyTokensAsync(tokens);
             }
 
+            // 整頁重新載入會把右下角的提示卡一起帶走：先停一下讓使用者看到「密碼已變更。」（以前是等頂端訊息的 3 秒，0.10.62 起統一用 ViewNotification）。
+            await Task.Delay(ReloadDelayAfterSuccessMilliseconds);
             NavigationManager.NavigateTo("/App", forceLoad: true);
         }
         catch (Exception ex)

@@ -57,6 +57,7 @@ else
                    Class="category-view-table"
                    RemoteDataSource="true"
                    DataSource="@categoryAdapterModels"
+                   RowClassName="SavedRowClass"
                    EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    OnChange="OnTableChange"
                    @bind-PageIndex="_pageIndex"
@@ -157,6 +158,7 @@ else
            MaskClosable="false"
            OkText="@("儲存")"
            OkButtonProps="@(new ButtonProps { Disabled = formLoad.IsLoading })"
+           ConfirmLoading="@saveFeedback.IsSaving"
            CancelText="@("取消")"
            OnOk="OnModalOKHandleAsync"
            OnCancel="OnModalCancelHandleAsync">

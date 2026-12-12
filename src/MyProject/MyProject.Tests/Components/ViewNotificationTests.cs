@@ -12,7 +12,7 @@ namespace MyProject.Tests.Components;
 
 /// <summary>
 /// 右下角通知（0.9.129 起）：錯誤與真正的警告附「複製」按鈕、不自動關閉，並在顯示當下寫一筆日誌；
-/// 成功訊息（沿用 Warning）與 Info 維持原樣。
+/// 成功（<see cref="ViewNotification.Success"/>，0.10.62 起綠色）、提醒（Warning）與 Info 自動關閉、不寫日誌。
 ///
 /// 放進 <see cref="IntegrationHostCollection"/>：<see cref="ViewNotification"/> 的 logger 是行程層級的靜態欄位，
 /// 啟動真實 host 的測試會把它換掉，平行執行時這裡收到的日誌就不準。
@@ -160,10 +160,43 @@ public sealed class ViewNotificationTests : ComponentTestBase
     [Fact]
     public void PlainConfig_ShouldKeepTheDefaultDuration_AndHaveNoButton()
     {
-        var config = ViewNotification.BuildConfig("系統訊息", "新增成功", NotificationType.Warning);
+        var config = ViewNotification.BuildConfig("系統訊息", "目前沒有可複製的日誌。", NotificationType.Warning);
 
         Assert.Null(config.Duration);
         Assert.Null(config.Btn);
+    }
+
+    /// <summary>
+    /// 成功通知停留 8 秒（0.10.62 使用者實測）：存檔時視線在畫面中央的對話窗，
+    /// 預設的 4.5 秒常常等到注意到右下角時已經快消失了。
+    /// </summary>
+    [Fact]
+    public void SuccessConfig_ShouldBeGreen_StayLongerThanTheDefault_AndHaveNoButton()
+    {
+        var config = ViewNotification.BuildSuccessConfig("新增成功");
+
+        Assert.Equal(NotificationType.Success, config.NotificationType);
+        Assert.Equal(8, config.Duration);
+        Assert.Equal(NotificationPlacement.BottomRight, config.Placement);
+        Assert.Null(config.Btn);
+    }
+
+    /// <summary>
+    /// 0.10.62 起成功訊息是綠色打勾（以前沿用橘色警告圖示，使用者會學到「橘色＝沒事」而忽略真正的警告）。
+    /// </summary>
+    [Fact]
+    public void Success_ShouldShowTheGreenSuccessIcon_AndCloseByItself()
+    {
+        var notificationService = Services.GetRequiredService<NotificationService>();
+        var container = Render<AntContainer>();
+
+        ViewNotification.Success(notificationService, "新增成功");
+
+        container.WaitForAssertion(() =>
+            Assert.Equal("新增成功", container.Find(".ant-notification-notice-description").TextContent.Trim()));
+        Assert.NotEmpty(container.FindAll(".ant-notification-notice-icon-success"));
+        Assert.Empty(container.FindAll(".ant-notification-notice-icon-warning"));
+        Assert.Empty(container.FindComponents<ToastCopyButton>());
     }
 
     [Fact]
@@ -174,7 +207,8 @@ public sealed class ViewNotificationTests : ComponentTestBase
         ViewNotification.UseLoggerFactory(factory);
         try
         {
-            ViewNotification.Warning(notificationService, "新增成功");
+            ViewNotification.Success(notificationService, "新增成功");
+            ViewNotification.Warning(notificationService, "目前沒有可複製的日誌。");
             ViewNotification.Info(notificationService, "正在送出");
             ViewNotification.Error(notificationService, "名稱重複");
             ViewNotification.UnexpectedError(notificationService, "匯出失敗", new InvalidOperationException("boom"));

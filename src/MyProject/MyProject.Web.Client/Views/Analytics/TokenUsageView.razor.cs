@@ -524,7 +524,7 @@ namespace MyProject.Web.Client.Views.Analytics
             var result = await Api.DeleteAsync(item.Id);
             if (result.Success)
             {
-                ViewNotification.Warning(notificationService, "刪除成功");
+                ViewNotification.Success(notificationService, "刪除成功");
                 await ReloadAsync();
             }
             else

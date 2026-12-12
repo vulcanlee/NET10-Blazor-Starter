@@ -235,7 +235,7 @@ namespace MyProject.Web.Client.Views.Admins
                 return false;
             }
 
-            ViewNotification.Warning(notificationService, isNew ? "已新增公告。" : "已更新公告。");
+            ViewNotification.Success(notificationService, isNew ? "已新增公告。" : "已更新公告。");
             await ReloadAsync();
             AnnouncementSignal.RequestRefresh();
             return true;
@@ -259,7 +259,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                ViewNotification.Warning(notificationService, $"已刪除「{item.Title}」。");
+                ViewNotification.Success(notificationService, $"已刪除「{item.Title}」。");
                 await ReloadAsync();
                 AnnouncementSignal.RequestRefresh();
             }

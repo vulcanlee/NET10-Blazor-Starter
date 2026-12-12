@@ -324,7 +324,7 @@ public partial class AdminAssistantView : IDisposable
         }
 
         renameVisible = false;
-        ViewNotification.Warning(NotificationService, "已重新命名。");
+        ViewNotification.Success(NotificationService, "已重新命名。");
         await LoadConversationsAsync();
     }
 
@@ -358,7 +358,7 @@ public partial class AdminAssistantView : IDisposable
             SyncUrl();
         }
 
-        ViewNotification.Warning(NotificationService, "已刪除對話。");
+        ViewNotification.Success(NotificationService, "已刪除對話。");
         await LoadConversationsAsync();
     }
 

@@ -139,7 +139,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             if (await ReloadAsync())
             {
-                ViewNotification.Warning(NotificationService, "已更新最新資料");
+                ViewNotification.Success(NotificationService, "已更新最新資料");
             }
         }
 

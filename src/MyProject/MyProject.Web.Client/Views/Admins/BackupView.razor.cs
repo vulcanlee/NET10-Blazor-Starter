@@ -149,7 +149,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 Logger.LogInformation("Backup triggered manually from the backup page.");
-                ViewNotification.Warning(NotificationService, "已開始備份。");
+                ViewNotification.Success(NotificationService, "已開始備份。");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -196,7 +196,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                ViewNotification.Warning(NotificationService, $"已刪除「{item.FileName}」。");
+                ViewNotification.Success(NotificationService, $"已刪除「{item.FileName}」。");
                 await ReloadAsync();
             }
             catch (Exception ex)

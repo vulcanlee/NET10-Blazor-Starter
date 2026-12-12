@@ -40,9 +40,6 @@ public partial class ProjectViewView
     public ModalService ModalService { get; set; } = default!;
 
     [Inject]
-    public MessageService MessageService { get; set; } = default!;
-
-    [Inject]
     public NotificationService NotificationService { get; set; } = default!;
 
     [Inject]
@@ -130,6 +127,12 @@ public partial class ProjectViewView
     /// 「改了又改回原值」視為無變更，不會白問使用者一次。
     /// </summary>
     private readonly FormDirtyTracker dirtyTracker = new();
+
+    /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
+    private readonly FormSaveFeedback saveFeedback = new();
+
+    /// <summary>清單上剛存的那一列淡綠色（Table 的 RowClassName）。</summary>
+    string SavedRowClass(RowData<ProjectAdapterModel> row) => saveFeedback.RowClass(row.Data.Id);
 
     private IReadOnlyList<string> StatusOptions => ProjectAdapterModel.StatusOptions;
     private IReadOnlyList<string> PriorityOptions => ProjectAdapterModel.PriorityOptions;
@@ -297,7 +300,7 @@ public partial class ProjectViewView
         // 工具列的分類、團隊過濾選項也一起更新（0.10.15 起）。
         if (await LoadFormOptionsAsync() & await ReloadAsync())
         {
-            ViewNotification.Warning(NotificationService, "已更新最新資料");
+            ViewNotification.Success(NotificationService, "已更新最新資料");
         }
     }
 
@@ -375,7 +378,7 @@ public partial class ProjectViewView
 
         Logger.LogInformation("Project delete completed. ProjectId={ProjectId}", projectAdapterModel.Id);
 
-        ViewNotification.Warning(NotificationService, "刪除成功");
+        ViewNotification.Success(NotificationService, "刪除成功");
 
         await ReloadAsync();
     }
@@ -438,7 +441,7 @@ public partial class ProjectViewView
             }
 
             Logger.LogInformation("Project restore completed. ProjectId={ProjectId}", record.Id);
-            ViewNotification.Warning(NotificationService, "還原成功");
+            ViewNotification.Success(NotificationService, "還原成功");
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -471,7 +474,7 @@ public partial class ProjectViewView
             }
 
             Logger.LogInformation("Project purge completed. ProjectId={ProjectId}", record.Id);
-            ViewNotification.Warning(NotificationService, "已永久刪除");
+            ViewNotification.Success(NotificationService, "已永久刪除");
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -607,7 +610,7 @@ public partial class ProjectViewView
     private async Task<bool> SaveAsync()
     {
         // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
-        if (formLoad.IsLoading)
+        if (formLoad.IsLoading || saveFeedback.IsSaving)
         {
             return false;
         }
@@ -653,7 +656,9 @@ public partial class ProjectViewView
 
         // 欄位規則、重名、附件大小與類型都由伺服器在存檔前檢查（任何一項不過就什麼都不存），訊息與 Server 版相同。
         var dto = ProjectDtoMapper.ToDto(CurrentRecord);
-        var actionResult = await Api.SaveAsync(dto, isNewRecordMode, pendingUploadFiles.Select(x => x.Id), removedFileIds);
+        // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）。
+        var (actionResult, savedId) = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.SaveAsync(dto, isNewRecordMode, pendingUploadFiles.Select(x => x.Id), removedFileIds));
+
         Logger.LogInformation("Project save submitted. IsNew={IsNew}, ProjectId={ProjectId}, Files={Files}", isNewRecordMode, CurrentRecord.Id, pendingUploadFiles.Count);
 
         if (!actionResult.Success)
@@ -668,15 +673,12 @@ public partial class ProjectViewView
         await ClearPendingFilesAsync();
         removedFileIds.Clear();
 
-        ViewNotification.Warning(NotificationService, isNewRecordMode ? "新增成功" : "修改成功");
-
-        if (isNewRecordMode)
-        {
-            _ = MessageService.SuccessAsync("新增成功");
-        }
-
-        await ReloadAsync();
+        ViewNotification.Success(NotificationService, isNewRecordMode ? "新增成功" : "修改成功");
         dirtyTracker.Clear();
+
+        // 存檔成功直接關窗，結果由右下角提示卡告知；清單在背景重讀（失敗時 ReloadAsync 自己會顯示錯誤），讀回來後剛存的那一列淡綠（0.10.62 起）。
+        _ = ReloadAsync();
+        _ = saveFeedback.HighlightAsync(savedId, () => InvokeAsync(StateHasChanged));
 
         return true;
     }

@@ -172,7 +172,7 @@ namespace MyProject.Web.Client.Views.Admins
                 return false;
             }
 
-            ViewNotification.Warning(notificationService, $"已存成第 {saved.Version} 版，下一次 AI 分析就會使用。");
+            ViewNotification.Success(notificationService, $"已存成第 {saved.Version} 版，下一次 AI 分析就會使用。");
             await ReloadAsync();
             return true;
         }
@@ -203,7 +203,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                ViewNotification.Warning(notificationService, $"「{TitleOf(key)}」已改用{label}。");
+                ViewNotification.Success(notificationService, $"「{TitleOf(key)}」已改用{label}。");
                 await ReloadAsync();
             }
             catch (Exception ex)

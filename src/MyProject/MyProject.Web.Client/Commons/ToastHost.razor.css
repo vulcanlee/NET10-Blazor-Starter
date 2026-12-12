@@ -1,0 +1,144 @@
+/* 會自動消失的提示卡（0.10.62 起，ToastHost：成功綠、資訊藍、提醒橘）：右下角，與原本 AntDesign 通知卡同一個位置與外觀。
+   z-index 與 AntDesign 通知同層（1010），高於對話窗（1000），編輯對話窗開著時也看得到。
+   容器本身不接收點擊（沒有卡片時不擋住底下的按鈕），卡片自己再打開。
+   ⚠️ 停留時間由整段 CSS 動畫決定（animation-duration 由元件依 DurationSeconds 寫在 style 上）：
+      動畫在卡片真的畫到畫面上才開始計時，瀏覽器忙著重畫時晚出現也不會少顯示。不要改回用計時器移除。 */
+.app-toasts {
+    bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: calc(100vw - 2rem);
+    pointer-events: none;
+    position: fixed;
+    right: 24px;
+    width: 384px;
+    z-index: 1010;
+}
+
+.app-toast {
+    align-items: flex-start;
+    animation-fill-mode: both;
+    animation-name: app-toast-life;
+    animation-timing-function: linear;
+    background: rgba(var(--app-tint-rgb), 0.97);
+    border: 2px solid var(--toast-line);
+    border-radius: 18px;
+    box-shadow: 0 14px 34px rgba(var(--app-shadow-rgb), 0.22);
+    color: var(--app-text);
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    pointer-events: auto;
+}
+
+/* 滑鼠停在卡上時暫停倒數，移開再繼續。 */
+.app-toast:hover {
+    animation-play-state: paused;
+}
+
+.app-toast-icon {
+    flex: none;
+    height: 26px;
+    width: 26px;
+}
+
+.app-toast-icon circle {
+    fill: var(--toast-color);
+}
+
+/* 種類的顏色：成功綠與提醒琥珀刻意不轉粉（介面視覺設計規範 §3.1）。 */
+.app-toast-success {
+    --toast-color: var(--app-ok);
+    --toast-line: var(--app-ok-line);
+}
+
+.app-toast-info {
+    --toast-color: var(--app-info);
+    --toast-line: var(--app-info-line);
+}
+
+.app-toast-warning {
+    --toast-color: var(--app-warn);
+    --toast-line: var(--app-warn-line);
+}
+
+.app-toast-icon path {
+    fill: none;
+    stroke: var(--app-on-accent);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.4;
+}
+
+.app-toast-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.app-toast-title {
+    color: var(--app-text);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.app-toast-text {
+    color: var(--app-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
+.app-toast-close {
+    background: transparent;
+    border: 0;
+    border-radius: var(--app-radius-pill);
+    color: var(--app-muted);
+    cursor: pointer;
+    flex: none;
+    font-size: 1.2rem;
+    height: 28px;
+    line-height: 1;
+    width: 28px;
+}
+
+.app-toast-close:hover,
+.app-toast-close:focus-visible {
+    background: var(--app-accent-soft);
+    color: var(--app-text);
+}
+
+/* 0%→4% 滑入、停留、92%→100% 淡出（8 秒時約 0.3 秒滑入、0.6 秒淡出）。 */
+@keyframes app-toast-life {
+    0% {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+
+    4%, 92% {
+        opacity: 1;
+        transform: none;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-toast {
+        animation-name: app-toast-fade;
+    }
+
+    @keyframes app-toast-fade {
+        0%, 100% {
+            opacity: 0;
+        }
+
+        4%, 92% {
+            opacity: 1;
+        }
+    }
+}

@@ -94,7 +94,7 @@ public static class BatchDelete
         var text = BuildResultText(outcome);
         if (outcome.Failures.Count == 0)
         {
-            ViewNotification.Warning(notificationService, text);
+            ViewNotification.Success(notificationService, text);
         }
         else if (outcome.FirstException is { } ex)
         {

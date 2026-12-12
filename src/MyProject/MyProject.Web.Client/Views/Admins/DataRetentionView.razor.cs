@@ -178,7 +178,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 Logger.LogInformation("Data retention purge triggered manually. JobName={JobName}, Expected={Expected}", jobName, expected);
-                ViewNotification.Warning(NotificationService, result.Message);
+                ViewNotification.Success(NotificationService, result.Message);
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -296,7 +296,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
             else
             {
-                ViewNotification.Warning(NotificationService, message);
+                ViewNotification.Success(NotificationService, message);
             }
 
             await ReloadAsync();

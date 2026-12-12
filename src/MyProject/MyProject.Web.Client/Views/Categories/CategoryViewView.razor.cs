@@ -35,9 +35,6 @@ namespace MyProject.Web.Client.Views.Categories
         public ModalService ModalService { get; set; } = default!;
 
         [Inject]
-        public MessageService MessageService { get; set; } = default!;
-
-        [Inject]
         public NotificationService NotificationService { get; set; } = default!;
 
         [Inject]
@@ -96,6 +93,12 @@ namespace MyProject.Web.Client.Views.Categories
         /// 「改了又改回原值」視為無變更，不會白問使用者一次。
         /// </summary>
         private readonly FormDirtyTracker dirtyTracker = new();
+
+        /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起）</summary>
+        private readonly FormSaveFeedback saveFeedback = new();
+
+        /// <summary>清單上剛存的那一列淡綠色（Table 的 RowClassName）。</summary>
+        string SavedRowClass(RowData<CategoryAdapterModel> row) => saveFeedback.RowClass(row.Data.Id);
         string RoleMessage = string.Empty;
         bool isAccessChecked;
 
@@ -191,7 +194,7 @@ namespace MyProject.Web.Client.Views.Categories
             Logger.LogDebug("Category refresh triggered.");
             if (await ReloadAsync())
             {
-                ViewNotification.Warning(NotificationService, "已更新最新資料");
+                ViewNotification.Success(NotificationService, "已更新最新資料");
             }
         }
 
@@ -281,7 +284,7 @@ namespace MyProject.Web.Client.Views.Categories
                 }
                 else
                 {
-                    ViewNotification.Warning(NotificationService, $"已{(enable ? "啟用" : "停用")}「{record.Name}」");
+                    ViewNotification.Success(NotificationService, $"已{(enable ? "啟用" : "停用")}「{record.Name}」");
                 }
 
                 await ReloadAsync();
@@ -329,7 +332,7 @@ namespace MyProject.Web.Client.Views.Categories
 
             Logger.LogInformation("Category delete completed. CategoryId={CategoryId}", categoryAdapterModel.Id);
 
-            ViewNotification.Warning(NotificationService, "刪除成功");
+            ViewNotification.Success(NotificationService, "刪除成功");
 
             await ReloadAsync();
         }
@@ -393,7 +396,7 @@ namespace MyProject.Web.Client.Views.Categories
                 }
 
                 Logger.LogInformation("Category restore completed. CategoryId={CategoryId}", record.Id);
-                ViewNotification.Warning(NotificationService, "還原成功");
+                ViewNotification.Success(NotificationService, "還原成功");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -426,7 +429,7 @@ namespace MyProject.Web.Client.Views.Categories
                 }
 
                 Logger.LogInformation("Category purge completed. CategoryId={CategoryId}", record.Id);
-                ViewNotification.Warning(NotificationService, "已永久刪除");
+                ViewNotification.Success(NotificationService, "已永久刪除");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -483,7 +486,7 @@ namespace MyProject.Web.Client.Views.Categories
         private async Task<bool> SaveAsync()
         {
             // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
-            if (formLoad.IsLoading)
+            if (formLoad.IsLoading || saveFeedback.IsSaving)
             {
                 return false;
             }
@@ -538,9 +541,19 @@ namespace MyProject.Web.Client.Views.Categories
                 return false;
             }
 
-            VerifyRecordResult actionResult = isNewRecordMode
-                ? await Api.CreateAsync(dto)
-                : await Api.UpdateAsync(CurrentRecord.Id, dto);
+            // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）。
+            VerifyRecordResult actionResult;
+            int savedId = CurrentRecord.Id;
+            if (isNewRecordMode)
+            {
+                (actionResult, var created) = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.CreateReturningAsync(dto));
+                savedId = created?.Id ?? 0;
+            }
+            else
+            {
+                actionResult = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.UpdateAsync(CurrentRecord.Id, dto));
+            }
+
             Logger.LogInformation("Category save submitted. IsNew={IsNew}, CategoryId={CategoryId}", isNewRecordMode, CurrentRecord.Id);
 
             // 檢查通過不代表寫得進去：唯一索引與並行衝突在伺服器端仍會擋下，
@@ -553,15 +566,12 @@ namespace MyProject.Web.Client.Views.Categories
                 return false;
             }
 
-            ViewNotification.Warning(NotificationService, isNewRecordMode ? "新增成功" : "修改成功");
-
-            if (isNewRecordMode)
-            {
-                _ = MessageService.SuccessAsync("新增成功");
-            }
-
-            await ReloadAsync();
+            ViewNotification.Success(NotificationService, isNewRecordMode ? "新增成功" : "修改成功");
             dirtyTracker.Clear();
+
+            // 存檔成功直接關窗，結果由右下角提示卡告知；清單在背景重讀（失敗時 ReloadAsync 自己會顯示錯誤），讀回來後剛存的那一列淡綠（0.10.62 起）。
+            _ = ReloadAsync();
+            _ = saveFeedback.HighlightAsync(savedId, () => InvokeAsync(StateHasChanged));
 
             return true;
         }

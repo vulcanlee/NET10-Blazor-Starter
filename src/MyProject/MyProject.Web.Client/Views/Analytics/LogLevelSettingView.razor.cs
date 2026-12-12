@@ -36,7 +36,7 @@ namespace MyProject.Web.Client.Views.Analytics
         public ModalService ModalService { get; set; } = default!;
 
         [Inject]
-        public MessageService MessageService { get; set; } = default!;
+        public NotificationService NotificationService { get; set; } = default!;
 
         [Inject]
         public ILogger<LogLevelSettingView> Logger { get; set; } = default!;
@@ -116,13 +116,13 @@ namespace MyProject.Web.Client.Views.Analytics
             });
             if (!result.Success || result.Data is not { } session)
             {
-                _ = MessageService.ErrorAsync(result.UserMessage());
+                ViewNotification.Error(NotificationService, result.UserMessage());
                 return;
             }
 
             diagnosticsAccount = string.Empty;
             await LoadDiagnosticsAsync();
-            _ = MessageService.SuccessAsync($"已對 {session.Account} 開啟前端診斷記錄（{session.Level}，至 {session.ExpiresAtLocal:HH:mm}）");
+            ViewNotification.Success(NotificationService, $"已對 {session.Account} 開啟前端診斷記錄（{session.Level}，至 {session.ExpiresAtLocal:HH:mm}）");
         }
 
         private async Task OnStopDiagnosticsAsync(ClientDiagnosticsSessionDto session)
@@ -133,11 +133,11 @@ namespace MyProject.Web.Client.Views.Analytics
             await LoadDiagnosticsAsync();
             if (!result.Success)
             {
-                _ = MessageService.ErrorAsync(result.UserMessage());
+                ViewNotification.Error(NotificationService, result.UserMessage());
                 return;
             }
 
-            _ = MessageService.SuccessAsync($"已關閉 {session.Account} 的前端診斷記錄");
+            ViewNotification.Success(NotificationService, $"已關閉 {session.Account} 的前端診斷記錄");
         }
 
         private void ApplyState(LogLevelStateDto state)
@@ -173,13 +173,13 @@ namespace MyProject.Web.Client.Views.Analytics
             var result = await Api.ApplyAsync(LogLevelRankHelper.ToLevelText(target));
             if (!result.Success || result.Data is not { } state)
             {
-                _ = MessageService.ErrorAsync(result.UserMessage());
+                ViewNotification.Error(NotificationService, result.UserMessage());
                 return;
             }
 
             ApplyState(state);
             selectedLevel = effectiveLevel;
-            _ = MessageService.SuccessAsync($"已套用日誌等級：{LogLevelRankHelper.ToLevelText(target)}");
+            ViewNotification.Success(NotificationService, $"已套用日誌等級：{LogLevelRankHelper.ToLevelText(target)}");
         }
 
         private async Task OnRestoreAsync()
@@ -188,14 +188,14 @@ namespace MyProject.Web.Client.Views.Analytics
             var result = await Api.RestoreAsync();
             if (!result.Success || result.Data is not { } state)
             {
-                _ = MessageService.ErrorAsync(result.UserMessage());
+                ViewNotification.Error(NotificationService, result.UserMessage());
                 return;
             }
 
             ApplyState(state);
             selectedLevel = effectiveLevel;
-            _ = MessageService.SuccessAsync(
-                $"已還原為系統預設等級：{LogLevelRankHelper.ToLevelText(effectiveLevel)}");
+            ViewNotification.Success(
+                NotificationService, $"已還原為系統預設等級：{LogLevelRankHelper.ToLevelText(effectiveLevel)}");
         }
     }
 }

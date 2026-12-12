@@ -155,7 +155,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 Logger.LogInformation("Scheduled job triggered manually. JobName={JobName}", item.Name);
-                ViewNotification.Warning(NotificationService, $"已開始執行「{item.DisplayName}」。");
+                ViewNotification.Success(NotificationService, $"已開始執行「{item.DisplayName}」。");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -178,7 +178,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 Logger.LogInformation("Scheduled job enabled state changed from the page. JobName={JobName}, Enabled={Enabled}", item.Name, enabled);
-                ViewNotification.Warning(NotificationService, enabled
+                ViewNotification.Success(NotificationService, enabled
                     ? $"已啟用「{item.DisplayName}」，從下一個時段開始依排程執行。"
                     : $"已停用「{item.DisplayName}」，不會再依排程執行（仍可按「立即執行」）。");
                 await ReloadAsync();

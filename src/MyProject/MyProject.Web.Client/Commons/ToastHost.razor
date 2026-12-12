@@ -1,0 +1,101 @@
+@namespace MyProject.Web.Components.Commons
+@using System.Runtime.CompilerServices
+@implements IDisposable
+@inject NotificationService NotificationService
+
+@*
+    右下角會自動消失的提示卡（0.10.62 起，使用者 2026/12/12 決定）：ViewNotification 的 Success（綠）、Info（藍）、Warning（橘）
+    不再用 AntDesign 的通知，改顯示在這裡。錯誤與需要處理的警告（Error／UnexpectedError／ValidationError／Caution）不自動關閉、可複製，仍是 AntDesign 通知。
+    為什麼自己寫：AntDesign 通知的消失倒數從「程式叫它」就開始算，瀏覽器在存檔後那幾秒忙著重畫清單、關窗時，
+    卡片晚畫出來多久就少顯示多久（使用者實測：關窗後很久才跳出、一下就消失，停留加長到 8 秒也一樣）。
+    這裡整段生命週期（滑入、停留、淡出）是一個 CSS 動畫：動畫在卡片真的畫到畫面上才開始計時，
+    所以一定完整停留 DurationSeconds 秒；滑鼠移上去暫停（:hover 的 animation-play-state）。動畫跑完（animationend）或按 ✕ 才移除。
+    ⚠️ @onanimationend 要靠 Commons/EventHandlers.cs 的宣告才認得（類別名稱必須是 EventHandlers）。
+    掛在 ClientRoutes（AntContainer 旁邊），登入頁等每一頁都有；渲染在頁面 DOM 內，樣式在 ToastHost.razor.css。
+    以注入的 NotificationService 實例登記（不是靜態的單一實例），測試之間不會互相干擾。
+*@
+<div class="app-toasts" role="status" aria-live="polite">
+    @foreach (var toast in toasts)
+    {
+        <div @key="toast.Id" class="app-toast app-toast-@KindClass(toast.Kind)" style="animation-duration: @(DurationSeconds)s" @onanimationend="() => Remove(toast.Id)">
+            <svg class="app-toast-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="11" />
+                @if (toast.Kind == ToastKind.Success)
+                {
+                    <path d="M7 12.5l3.2 3.2L17 9" />
+                }
+                else if (toast.Kind == ToastKind.Info)
+                {
+                    <path d="M12 11v6M12 7.2v.1" />
+                }
+                else
+                {
+                    <path d="M12 6.8v6.4M12 16.9v.1" />
+                }
+            </svg>
+            <div class="app-toast-body">
+                <div class="app-toast-title">@ViewNotification.SystemTitle</div>
+                <div class="app-toast-text">@toast.Message</div>
+            </div>
+            <button type="button" class="app-toast-close" aria-label="關閉" title="關閉" @onclick="() => Remove(toast.Id)">×</button>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>每張卡完整停留的秒數（含滑入與淡出；滑鼠停在卡上時暫停）。</summary>
+    public const int DurationSeconds = 8;
+
+    /// <summary>同時最多幾張；再多時拿掉最舊的。</summary>
+    public const int MaxToasts = 3;
+
+    private static readonly ConditionalWeakTable<NotificationService, ToastHost> Hosts = new();
+
+    private readonly List<(int Id, ToastKind Kind, string Message)> toasts = [];
+    private int nextId;
+
+    /// <summary>
+    /// 交給這個 <paramref name="notificationService"/> 所屬畫面上的提示卡顯示；畫面上沒有提示卡（例如只渲染 AntContainer 的測試）時回傳 false，
+    /// 由 <see cref="ViewNotification"/> 改用 AntDesign 的通知。
+    /// </summary>
+    internal static bool TryShow(NotificationService notificationService, ToastKind kind, string message)
+    {
+        if (!Hosts.TryGetValue(notificationService, out var host))
+        {
+            return false;
+        }
+
+        host.Show(kind, message);
+        return true;
+    }
+
+    protected override void OnInitialized() => Hosts.AddOrUpdate(NotificationService, this);
+
+    private static string KindClass(ToastKind kind) => kind switch
+    {
+        ToastKind.Success => "success",
+        ToastKind.Info => "info",
+        _ => "warning",
+    };
+
+    private void Show(ToastKind kind, string message)
+    {
+        toasts.Add((++nextId, kind, message));
+        while (toasts.Count > MaxToasts)
+        {
+            toasts.RemoveAt(0);
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Remove(int id) => toasts.RemoveAll(toast => toast.Id == id);
+
+    public void Dispose()
+    {
+        if (Hosts.TryGetValue(NotificationService, out var host) && ReferenceEquals(host, this))
+        {
+            Hosts.Remove(NotificationService);
+        }
+    }
+}

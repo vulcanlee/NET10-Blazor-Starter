@@ -75,7 +75,7 @@ public partial class ProfileView
 
             await LoadAsync();
             Session.UpdateName(profile?.Name ?? nameInput);
-            ViewNotification.Warning(NotificationService, "已更新姓名");
+            ViewNotification.Success(NotificationService, "已更新姓名");
         }
         finally
         {

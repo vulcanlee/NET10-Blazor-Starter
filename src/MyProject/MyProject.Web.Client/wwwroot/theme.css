@@ -107,12 +107,15 @@
     --app-ok: #389e0d;
     --app-ok-bg: #f6ffed;
     --app-ok-line: #b7eb8f;
+    --app-ok-flash: #d9f7be; /* 存檔後清單列的淡綠標示（.row-just-saved）；不透明，疊在粉色列底上才不會變成橄欖色 */
     --app-off: #8c8c8c;
     --app-off-bg: #fafafa;
     --app-off-line: #d9d9d9;
     --app-warn: #c77700;
     --app-warn-bg: #fff8e6;
     --app-warn-line: #ffd591;
+    --app-info: #1677ff; /* 資訊（藍）：右下角資訊提示卡（ToastHost），與 AntDesign 資訊圖示同色 */
+    --app-info-line: #91caff;
     /* 危險操作（刪除、永久刪除）的圖示按鈕；0.10.27 起從 CrudActionButton.razor.css 搬來（那裡的規則從來沒生效）。 */
     --app-danger: #b42318;
     --app-danger-strong: #cf1322;
@@ -196,6 +199,22 @@
 
 .ant-table-column-sorter {
     color: var(--app-accent-dim) !important;
+}
+
+/* 對話窗存檔後，清單上剛新增或修改的那一列淡綠色、約 3 秒褪掉（FormSaveFeedback，0.10.62 起）。
+   列底色上面那幾條規則都是 !important，動畫蓋不過 background，所以改用 inset box-shadow 疊一層綠。 */
+.ant-table-tbody > tr.ant-table-row.row-just-saved > td {
+    animation: row-just-saved 3s ease-out;
+}
+
+@keyframes row-just-saved {
+    0%, 40% {
+        box-shadow: inset 0 0 0 100vmax var(--app-ok-flash);
+    }
+
+    100% {
+        box-shadow: inset 0 0 0 100vmax transparent;
+    }
 }
 
 .ant-table-column-sorter-up.active,
