@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using MyProject.Dtos.Admins;
 using MyProject.Models.AdapterModel;
 using MyProject.Models.Admins;
+using MyProject.Models.Systems;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
@@ -30,9 +31,6 @@ namespace MyProject.Web.Client.Views.Admins
 
         [Inject]
         public ModalService modalService { get; set; } = default!;
-
-        [Inject]
-        public MessageService messageService { get; set; } = default!;
 
         [Inject]
         public NotificationService notificationService { get; set; } = default!;
@@ -68,6 +66,12 @@ namespace MyProject.Web.Client.Views.Admins
         /// 「改了又改回原值」視為無變更，不會白問使用者一次。
         /// </summary>
         private readonly FormDirtyTracker dirtyTracker = new();
+
+        /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
+        private readonly FormSaveFeedback saveFeedback = new();
+
+        /// <summary>清單上剛存的那一列淡綠色（Table 的 RowClassName）。</summary>
+        string SavedRowClass(RowData<RoleViewAdapterModel> row) => saveFeedback.RowClass(row.Data.Id);
         string RoleMessage = string.Empty;
         bool isAccessChecked;
 
@@ -181,7 +185,7 @@ namespace MyProject.Web.Client.Views.Admins
             logger.LogDebug("Role view refresh triggered.");
             if (await ReloadAsync())
             {
-                ViewNotification.Warning(notificationService, "已更新最新資料");
+                ViewNotification.Success(notificationService, "已更新最新資料");
             }
         }
 
@@ -258,7 +262,7 @@ namespace MyProject.Web.Client.Views.Admins
 
             logger.LogInformation("Role view delete completed. RoleViewId={RoleViewId}", roleViewAdapterModel.Id);
 
-            ViewNotification.Warning(notificationService, "刪除成功");
+            ViewNotification.Success(notificationService, "刪除成功");
 
             await ReloadAsync();
         }
@@ -319,7 +323,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("Role view restore completed. RoleViewId={RoleViewId}", record.Id);
-                ViewNotification.Warning(notificationService, "還原成功");
+                ViewNotification.Success(notificationService, "還原成功");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -352,7 +356,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("Role view purge completed. RoleViewId={RoleViewId}", record.Id);
-                ViewNotification.Warning(notificationService, "已永久刪除");
+                ViewNotification.Success(notificationService, "已永久刪除");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -445,7 +449,7 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task<bool> SaveAsync()
         {
             // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
-            if (formLoad.IsLoading)
+            if (formLoad.IsLoading || saveFeedback.IsSaving)
             {
                 return false;
             }
@@ -480,9 +484,21 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             // 名稱重複、預設角色不可改名等規則由伺服器在存檔前檢查（任何一項不過就什麼都不存），訊息與 Server 版相同。
+            // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）。
+            VerifyRecordResult actionResult;
+            int savedId = CurrentRecord.Id;
             if (isNewRecordMode)
             {
-                var actionResult = await Api.CreateAsync(RoleDtoMapper.ToDto(CurrentRecord));
+                (actionResult, var created) = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.CreateReturningAsync(RoleDtoMapper.ToDto(CurrentRecord)));
+                savedId = created?.Id ?? 0;
+            }
+            else
+            {
+                actionResult = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.UpdateAsync(RoleDtoMapper.ToDto(CurrentRecord)));
+            }
+
+            if (isNewRecordMode)
+            {
                 if (!actionResult.Success)
                 {
                     // 0.9.92 之前這裡不看結果，失敗也顯示「新增成功」。
@@ -493,14 +509,9 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("Role view create submitted. Name={RoleName}", CurrentRecord.Name);
-
-                ViewNotification.Warning(notificationService, "新增成功");
-
-                _ = messageService.SuccessAsync("新增成功");
             }
             else
             {
-                var actionResult = await Api.UpdateAsync(RoleDtoMapper.ToDto(CurrentRecord));
                 if (!actionResult.Success)
                 {
                     // 0.9.92 之前這裡不看結果，失敗也顯示「修改成功」；0.9.93 起的並行衝突訊息也走這裡，表單維持開啟。
@@ -511,12 +522,14 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("Role view update submitted. RoleViewId={RoleViewId}, Name={RoleName}", CurrentRecord.Id, CurrentRecord.Name);
-
-                ViewNotification.Warning(notificationService, "修改成功");
             }
 
-            await ReloadAsync();
+            ViewNotification.Success(notificationService, isNewRecordMode ? "新增成功" : "修改成功");
             dirtyTracker.Clear();
+
+            // 存檔成功直接關窗，結果由右下角提示卡告知；清單在背景重讀（失敗時 ReloadAsync 自己會顯示錯誤），讀回來後剛存的那一列淡綠（0.10.62 起）。
+            _ = ReloadAsync();
+            _ = saveFeedback.HighlightAsync(savedId, () => InvokeAsync(StateHasChanged));
 
             return true;
         }

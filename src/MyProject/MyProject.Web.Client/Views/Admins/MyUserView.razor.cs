@@ -34,9 +34,6 @@ namespace MyProject.Web.Client.Views.Admins
         public ModalService modalService { get; set; } = default!;
 
         [Inject]
-        public MessageService messageService { get; set; } = default!;
-
-        [Inject]
         public NotificationService notificationService { get; set; } = default!;
 
         [Inject]
@@ -110,6 +107,12 @@ namespace MyProject.Web.Client.Views.Admins
         /// 「改了又改回原值」視為無變更，不會白問使用者一次。
         /// </summary>
         private readonly FormDirtyTracker dirtyTracker = new();
+
+        /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
+        private readonly FormSaveFeedback saveFeedback = new();
+
+        /// <summary>清單上剛存的那一列淡綠色（Table 的 RowClassName）。</summary>
+        string SavedRowClass(RowData<MyUserAdapterModel> row) => saveFeedback.RowClass(row.Data.Id);
 
 
         /// <summary>「資料保留與清理」頁的「前往」帶 <c>?deleted=1</c> 進來時為 true：一進頁面就顯示已刪除的資料（0.9.133 起）。</summary>
@@ -202,7 +205,7 @@ namespace MyProject.Web.Client.Views.Admins
             logger.LogDebug("User refresh triggered.");
             if (await ReloadAsync())
             {
-                ViewNotification.Warning(notificationService, "已更新最新資料");
+                ViewNotification.Success(notificationService, "已更新最新資料");
             }
         }
 
@@ -280,7 +283,7 @@ namespace MyProject.Web.Client.Views.Admins
 
             logger.LogInformation("User delete completed. UserId={UserId}", myUserAdapterModel.Id);
 
-            ViewNotification.Warning(notificationService, "刪除成功");
+            ViewNotification.Success(notificationService, "刪除成功");
 
             await ReloadAsync();
         }
@@ -322,7 +325,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
                 else
                 {
-                    ViewNotification.Warning(notificationService, $"已{(enable ? "啟用" : "停用")}「{record.Account}」");
+                    ViewNotification.Success(notificationService, $"已{(enable ? "啟用" : "停用")}「{record.Account}」");
                 }
 
                 await ReloadAsync();
@@ -355,7 +358,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("User force logout requested from list. UserId={UserId}", record.Id);
-                ViewNotification.Warning(notificationService, $"已強制登出「{record.Account}」。");
+                ViewNotification.Success(notificationService, $"已強制登出「{record.Account}」。");
             }
             catch (Exception ex)
             {
@@ -385,7 +388,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                ViewNotification.Warning(notificationService, $"已重設「{record.Account}」的兩步驟驗證。");
+                ViewNotification.Success(notificationService, $"已重設「{record.Account}」的兩步驟驗證。");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -413,7 +416,7 @@ namespace MyProject.Web.Client.Views.Admins
                 else
                 {
                     logger.LogInformation("User unlocked from list. UserId={UserId}", record.Id);
-                    ViewNotification.Warning(notificationService, $"已解除「{record.Account}」的鎖定。");
+                    ViewNotification.Success(notificationService, $"已解除「{record.Account}」的鎖定。");
                 }
 
                 await ReloadAsync();
@@ -484,7 +487,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("User restore completed. UserId={UserId}", record.Id);
-                ViewNotification.Warning(notificationService, "還原成功");
+                ViewNotification.Success(notificationService, "還原成功");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -517,7 +520,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("User purge completed. UserId={UserId}", record.Id);
-                ViewNotification.Warning(notificationService, "已永久刪除");
+                ViewNotification.Success(notificationService, "已永久刪除");
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -586,7 +589,7 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task<bool> SaveAsync()
         {
             // 讀取中「儲存」已停用；萬一還是走到這裡（例如鍵盤），不存、窗留著。
-            if (formLoad.IsLoading)
+            if (formLoad.IsLoading || saveFeedback.IsSaving)
             {
                 return false;
             }
@@ -636,9 +639,12 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             // 帳號重複、密碼原則、角色是否存在等規則由伺服器在存檔前檢查（任何一項不過就什麼都不存），訊息與 Server 版相同。
+            // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）。
+            int savedId = CurrentRecord.Id;
             if (isNewRecordMode)
             {
-                var actionResult = await Api.CreateAsync(UserDtoMapper.ToDto(CurrentRecord));
+                var (actionResult, created) = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.CreateReturningAsync(UserDtoMapper.ToDto(CurrentRecord)));
+                savedId = created?.Id ?? 0;
                 if (!actionResult.Success)
                 {
                     // 0.9.92 之前這裡不看結果，失敗也顯示「新增成功」。
@@ -649,14 +655,10 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 logger.LogInformation("User create submitted. Account={Account}", CurrentRecord.Account);
-
-                ViewNotification.Warning(notificationService, "新增成功");
-
-                _ = messageService.SuccessAsync("新增成功");
             }
             else
             {
-                var updateResult = await Api.UpdateAsync(UserDtoMapper.ToDto(CurrentRecord));
+                var updateResult = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.UpdateAsync(UserDtoMapper.ToDto(CurrentRecord)));
                 if (!updateResult.Success)
                 {
                     // 0.9.92 之前這裡不看結果，失敗也顯示「修改成功」；0.9.93 起的並行衝突訊息也走這裡，表單維持開啟。
@@ -668,20 +670,23 @@ namespace MyProject.Web.Client.Views.Admins
 
                 logger.LogInformation("User update submitted. UserId={UserId}, Account={Account}", CurrentRecord.Id, CurrentRecord.Account);
 
-                ViewNotification.Warning(notificationService, "修改成功");
-
                 // 管理員改了自己的密碼、角色或管理員身分：自己的工作階段版本已換掉。0.10.8 起伺服器直接回這台的新 Token（舊的一串已撤銷），
                 // 存起來後整頁重新載入：選單、權限與右上角都換成新的身分（與 Server 版換發登入後回到本頁相同）。
                 if (updateResult.Data?.Tokens is { } renewedTokens)
                 {
+                    ViewNotification.Success(notificationService, "修改成功");
                     await Session.ApplyTokensAsync(renewedTokens);
                     NavigationManager.Refresh(forceReload: true);
                     return true;
                 }
             }
 
-            await ReloadAsync();
+            ViewNotification.Success(notificationService, isNewRecordMode ? "新增成功" : "修改成功");
             dirtyTracker.Clear();
+
+            // 存檔成功直接關窗，結果由右下角提示卡告知；清單在背景重讀（失敗時 ReloadAsync 自己會顯示錯誤），讀回來後剛存的那一列淡綠（0.10.62 起）。
+            _ = ReloadAsync();
+            _ = saveFeedback.HighlightAsync(savedId, () => InvokeAsync(StateHasChanged));
 
             return true;
         }
@@ -937,7 +942,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             logger.LogInformation("User created by copy. Account={Account}, SourceAccount={SourceAccount}", copyRecord.Account, copySourceAccount);
-            ViewNotification.Warning(notificationService, "新增成功");
+            ViewNotification.Success(notificationService, "新增成功");
 
             // 給系統根網址就好：未登入的人打開首頁，開場畫面會自動導到登入頁（0.9.128 起）。
             copyResultText = $"登入網址：{NavigationManager.BaseUri}{Environment.NewLine}帳號：{copyRecord.Account}{Environment.NewLine}密碼：{copyRecord.Password}"

@@ -42,6 +42,13 @@ public class CrudApi<TDto, TSearch>
 
     public async Task<VerifyRecordResult> CreateAsync(object dto) => (await Api.PostAsync<TDto>(BaseUrl, dto)).ToVerify();
 
+    /// <summary>新增並帶回伺服器建好的那一筆（含新的 Id），用來在清單上標示剛存的那一列（<c>FormSaveFeedback</c>）。</summary>
+    public async Task<(VerifyRecordResult Result, TDto? Created)> CreateReturningAsync(object dto)
+    {
+        var result = await Api.PostAsync<TDto>(BaseUrl, dto);
+        return (result.ToVerify(), result.Success ? result.Data : null);
+    }
+
     public async Task<VerifyRecordResult> UpdateAsync(int id, object dto) => (await Api.PutAsync<object>($"{BaseUrl}/{id}", dto)).ToVerify();
 
     public async Task<VerifyRecordResult> SetEnabledAsync(int id, bool enabled)

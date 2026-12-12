@@ -82,6 +82,12 @@ public partial class __Name__ViewView
 
     /// <summary>未儲存變更偵測：開窗時 Capture、按取消／儲存時比對（不要改用 EditContext.IsModified()，AntDesign 的輸入元件不會通知它）。</summary>
     private readonly FormDirtyTracker dirtyTracker = new();
+
+    /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（FormSaveFeedback）。</summary>
+    private readonly FormSaveFeedback saveFeedback = new();
+
+    /// <summary>清單上剛存的那一列淡綠色（Table 的 RowClassName）。</summary>
+    private string SavedRowClass(RowData<__Name__AdapterModel> row) => saveFeedback.RowClass(row.Data.Id);
 #IF TEAMS
 
     /// <summary>表單「團隊」的選項：管理員是全部；其他人只有自己範圍內的團隊（含下屬部門）加上這筆原本就有的。伺服器端會再檢查。</summary>
@@ -168,7 +174,7 @@ public partial class __Name__ViewView
     {
         if (await ReloadAsync())
         {
-            ViewNotification.Warning(NotificationService, "已更新最新資料");
+            ViewNotification.Success(NotificationService, "已更新最新資料");
         }
     }
 
@@ -286,8 +292,8 @@ public partial class __Name__ViewView
     /// <summary>實際存檔。回傳 true 表示已完成、可以關窗；驗證失敗或使用者中止都 return false。</summary>
     private async Task<bool> SaveAsync()
     {
-        // 讀取中「儲存」已停用；萬一還是走到這裡，不存、窗留著。
-        if (formLoad.IsLoading)
+        // 讀取中「儲存」已停用、已存檔等關窗時也停用；萬一還是走到這裡，不存、窗留著。
+        if (formLoad.IsLoading || saveFeedback.IsSaving)
         {
             return false;
         }
@@ -324,9 +330,19 @@ public partial class __Name__ViewView
             return false;
         }
 
-        var result = isNewRecordMode
-            ? await Api.CreateAsync(dto)
-            : await Api.UpdateAsync(CurrentRecord.Id, dto);
+        // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）。
+        VerifyRecordResult result;
+        int savedId = CurrentRecord.Id;
+        if (isNewRecordMode)
+        {
+            (result, var created) = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.CreateReturningAsync(dto));
+            savedId = created?.Id ?? 0;
+        }
+        else
+        {
+            result = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.UpdateAsync(CurrentRecord.Id, dto));
+        }
+
         if (!result.Success)
         {
             ViewNotification.Error(NotificationService, result.Message);
@@ -336,9 +352,12 @@ public partial class __Name__ViewView
             return false;
         }
 
-        ViewNotification.Warning(NotificationService, isNewRecordMode ? "新增成功" : "修改成功");
-        await ReloadAsync();
+        ViewNotification.Success(NotificationService, isNewRecordMode ? "新增成功" : "修改成功");
         dirtyTracker.Clear();
+
+        // 存檔成功直接關窗，結果由右下角提示卡告知；清單在背景重讀（失敗時 ReloadAsync 自己會顯示錯誤），讀回來後剛存的那一列淡綠。
+        _ = ReloadAsync();
+        _ = saveFeedback.HighlightAsync(savedId, () => InvokeAsync(StateHasChanged));
         return true;
     }
 
@@ -473,7 +492,7 @@ public partial class __Name__ViewView
             return;
         }
 
-        ViewNotification.Warning(NotificationService, successMessage);
+        ViewNotification.Success(NotificationService, successMessage);
         await ReloadAsync();
     }
 }

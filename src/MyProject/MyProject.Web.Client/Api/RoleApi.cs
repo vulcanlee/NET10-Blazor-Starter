@@ -24,6 +24,13 @@ public sealed class RoleApi
 
     public async Task<VerifyRecordResult> CreateAsync(RoleDto dto) => (await api.PostAsync<RoleDto>(BaseUrl, dto)).ToVerify();
 
+    /// <summary>新增並帶回伺服器建好的那一筆（含新的 Id），用來在清單上標示剛存的那一列（<c>FormSaveFeedback</c>，0.10.62 起）。</summary>
+    public async Task<(VerifyRecordResult Result, RoleDto? Created)> CreateReturningAsync(RoleDto dto)
+    {
+        var result = await api.PostAsync<RoleDto>(BaseUrl, dto);
+        return (result.ToVerify(), result.Success ? result.Data : null);
+    }
+
     public async Task<VerifyRecordResult> UpdateAsync(RoleDto dto) => (await api.PutAsync<object>($"{BaseUrl}/{dto.Id}", dto)).ToVerify();
 
     public async Task<VerifyRecordResult> DeleteAsync(int id) => (await api.DeleteAsync<object>($"{BaseUrl}/{id}")).ToVerify();

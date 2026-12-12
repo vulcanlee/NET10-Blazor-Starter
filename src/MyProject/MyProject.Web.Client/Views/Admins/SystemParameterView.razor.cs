@@ -192,7 +192,7 @@ namespace MyProject.Web.Client.Views.Admins
                 return false;
             }
 
-            ViewNotification.Warning(notificationService, result.Message);
+            ViewNotification.Success(notificationService, result.Message);
             await ReloadAsync();
             return true;
         }
@@ -225,7 +225,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                ViewNotification.Warning(notificationService, result.Message);
+                ViewNotification.Success(notificationService, result.Message);
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -249,7 +249,7 @@ namespace MyProject.Web.Client.Views.Admins
                 var result = await Api.ResetAsync(orphan.ParameterKey, orphan.ConcurrencyStamp);
                 if (result.Success)
                 {
-                    ViewNotification.Warning(notificationService, result.Message);
+                    ViewNotification.Success(notificationService, result.Message);
                 }
                 else
                 {

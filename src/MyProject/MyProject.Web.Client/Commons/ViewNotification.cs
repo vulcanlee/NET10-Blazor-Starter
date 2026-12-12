@@ -22,7 +22,7 @@ namespace MyProject.Web.Components.Commons;
 /// </summary>
 public static class ViewNotification
 {
-    private const string SystemTitle = "系統訊息";
+    internal const string SystemTitle = "系統訊息";
     private const string ValidationTitle = "驗證失敗";
 
     // static 類別拿不到 DI，由 Program.cs 啟動時設定；沒設定（元件測試）就不寫。
@@ -43,18 +43,48 @@ public static class ViewNotification
     public static void UseErrorCapture(Func<Exception, string?> capture) => errorCapture = capture;
 
     /// <summary>
-    /// 一般系統訊息。注意：本專案的「新增成功／修改成功／刪除成功」等訊息
-    /// **沿用 Warning 型別**（既有外觀，非筆誤），因此刻意不提供 Success 多載，
-    /// 以免有人不小心改掉既有的視覺表現。真正需要使用者注意的警告請用 <see cref="Caution"/>。
-    /// 標點（0.9.165）：CRUD 清單的短狀態訊息不加句號（新增成功、修改成功、刪除成功、已更新最新資料、
+    /// 操作成功（新增成功、修改成功、刪除成功、已啟用、已開始備份…）：右下角綠色打勾的提示卡、不寫日誌。
+    /// 顯示在自製的 <see cref="ToastHost"/>（0.10.62 起）：停留從卡片真的畫出來才開始算、滑鼠停在卡上暫停，
+    /// 瀏覽器忙著重畫時晚出現也不會少顯示（AntDesign 通知的倒數從呼叫當下就開始，使用者實測會「很久才跳出、一下就消失」）。
+    /// 畫面上沒有提示卡時（只渲染 AntContainer 的元件測試）改用 AntDesign 的綠色通知，停留 <see cref="SuccessDurationSeconds"/> 秒。
+    /// 一次操作只顯示這一則（不要再另外呼叫 <c>MessageService.SuccessAsync</c> 疊一個頂端訊息）。
+    /// 標點：CRUD 清單的短狀態訊息不加句號（新增成功、修改成功、刪除成功、已更新最新資料、
     /// 已永久刪除、已啟用／已停用、批次「已刪除 N 筆」，CRUD 產生器範本也是這樣寫）；其他敘述句一律以句號結尾。
     /// </summary>
-    public static void Warning(NotificationService notificationService, string description)
-        => Open(notificationService, BuildConfig(SystemTitle, description, NotificationType.Warning));
+    public static void Success(NotificationService notificationService, string description)
+    {
+        if (!ToastHost.TryShow(notificationService, ToastKind.Success, description))
+        {
+            Open(notificationService, BuildSuccessConfig(description));
+        }
+    }
+
+    /// <summary>沒有提示卡時，AntDesign 成功通知的停留秒數（AntDesign 預設 4.5 秒）。</summary>
+    internal const double SuccessDurationSeconds = 8;
+
+    internal static NotificationConfig BuildSuccessConfig(string description)
+    {
+        var config = BuildConfig(SystemTitle, description, NotificationType.Success);
+        config.Duration = SuccessDurationSeconds;
+        return config;
+    }
 
     /// <summary>
-    /// 真正的警告（例如「瀏覽器拒絕存取剪貼簿」「部分資料未處理」）：與 <see cref="Warning"/> 同樣是橘色圖示，
-    /// 但附「複製」按鈕、不自動關閉，並寫一筆 Warning 日誌。成功訊息請繼續用 <see cref="Warning"/>。
+    /// 短暫的提醒（橘色、自動關閉、不寫日誌），例如「目前沒有可複製的日誌。」。
+    /// 與 <see cref="Success"/> 一樣顯示在 <see cref="ToastHost"/>（0.10.62 起，畫出來才開始倒數、滑鼠停在卡上暫停）；沒有提示卡時改用 AntDesign 通知。
+    /// 成功請用 <see cref="Success"/>；失敗、衝突、結果不完整這類需要使用者處理的警告請用 <see cref="Caution"/>。
+    /// </summary>
+    public static void Warning(NotificationService notificationService, string description)
+    {
+        if (!ToastHost.TryShow(notificationService, ToastKind.Warning, description))
+        {
+            Open(notificationService, BuildConfig(SystemTitle, description, NotificationType.Warning));
+        }
+    }
+
+    /// <summary>
+    /// 真正的警告（例如「部分資料未處理」「備份已經在執行中」）：與 <see cref="Warning"/> 同樣是橘色圖示，
+    /// 但附「複製」按鈕、不自動關閉，並寫一筆 Warning 日誌。
     /// </summary>
     public static void Caution(NotificationService notificationService, string description)
         => OpenCopyable(notificationService, SystemTitle, description, NotificationType.Warning, LogLevel.Warning);
@@ -85,12 +115,16 @@ public static class ViewNotification
     /// <summary>
     /// 進行中或純資訊性的訊息（例如「正在送出，請稍候」）。
     ///
-    /// 之所以與 <see cref="Warning"/> 分開：CRUD 的「新增成功」沿用 Warning 外觀是既有約定，
-    /// 但「正在處理中」配上橘色警告圖示會讓人以為出了問題。0.9.6 起因 AI 分析需要階段提示
-    /// 而新增，其他頁面的既有外觀不受影響。
+    /// 藍色資訊圖示：「正在處理中」配上橘色警告圖示會讓人以為出了問題，配上綠色又像已經完成。
+    /// 與 <see cref="Success"/> 一樣顯示在 <see cref="ToastHost"/>（0.10.62 起；例如「沒有任何變更，未進行儲存。」正好在關窗時跳出）；沒有提示卡時改用 AntDesign 通知。
     /// </summary>
     public static void Info(NotificationService notificationService, string description)
-        => Open(notificationService, BuildConfig(SystemTitle, description, NotificationType.Info));
+    {
+        if (!ToastHost.TryShow(notificationService, ToastKind.Info, description))
+        {
+            Open(notificationService, BuildConfig(SystemTitle, description, NotificationType.Info));
+        }
+    }
 
     /// <summary>
     /// 表單驗證失敗。標題與一般系統訊息區隔，讓使用者知道是自己的輸入有問題。

@@ -438,7 +438,7 @@ namespace MyProject.Web.Client.Views.Analytics
             var result = await Api.DeleteAsync(item.Id);
             if (result.Success)
             {
-                ViewNotification.Warning(notificationService, "已刪除對話紀錄。");
+                ViewNotification.Success(notificationService, "已刪除對話紀錄。");
                 await ReloadFilterOptionsAsync();
                 await ReloadAsync();
             }

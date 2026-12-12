@@ -131,7 +131,7 @@ public partial class TwoFactorSetupView
             return;
         }
 
-        ViewNotification.Warning(NotificationService, "已停用兩步驟驗證");
+        ViewNotification.Success(NotificationService, "已停用兩步驟驗證");
         if (!await KeepSignedInAsync(result.Data))
         {
             await LoadAsync();

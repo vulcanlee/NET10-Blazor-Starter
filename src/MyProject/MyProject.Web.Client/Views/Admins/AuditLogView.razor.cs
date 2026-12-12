@@ -273,7 +273,7 @@ namespace MyProject.Web.Client.Views.Admins
 
             if (outcome.Succeeded)
             {
-                ViewNotification.Warning(NotificationService, outcome.Message);
+                ViewNotification.Success(NotificationService, outcome.Message);
             }
             else
             {

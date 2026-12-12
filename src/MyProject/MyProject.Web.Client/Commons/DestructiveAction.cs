@@ -32,7 +32,7 @@ public static class DestructiveAction
             return false;
         }
 
-        ViewNotification.Warning(notifications, successMessage(result));
+        ViewNotification.Success(notifications, successMessage(result));
         return true;
     }
 
