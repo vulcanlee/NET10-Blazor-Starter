@@ -12,7 +12,7 @@
 //   F10 權限（既有機制，記錄實際行為）：丙停在分類頁時，管理員拿掉丙角色的「新增」權限 → 丙不重新整理按「新增」存檔，伺服器擋下（403）；重新整理後「新增」鈕消失。
 // 結果寫到 E2E_OUT_DIR/ux-data-freshness-results.json，截圖在 screenshots/fresh-*.png。
 import { apiJsonAsPageUser, createRecorder, createScopedUser, createUser, execute, launchBrowser, login, newContext, query, screenshot } from './common.mjs';
-import { clickToolbar, closeForm, closeToasts, confirm, confirmIfShown, openList, waitForToast } from './crud-ui.mjs';
+import { clickToolbar, closeForm, closeToasts, confirm, confirmIfShown, ERROR_NOTICE, NOTICE, openList, waitForToast } from './crud-ui.mjs';
 
 execute("UPDATE MyUser SET Email = 'support@e2e.test' WHERE Account = 'support'");
 const otherPassword = 'Fresh!E2e-' + Date.now().toString(36) + 'Aa9';
@@ -222,13 +222,13 @@ try {
   await c.locator('.form-modal .ant-form-item', { has: c.locator('label', { hasText: '描述' }) }).locator('textarea').click();
   await c.waitForTimeout(1500);
   // 名稱的即時檢查（POST check）這時已經沒有權限：記下畫面上出現的通知，關掉再存檔。
-  const earlyToasts = (await c.locator('.ant-notification-notice').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+  const earlyToasts = (await c.locator(NOTICE).allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
   await screenshot(c, 'fresh-F10-權限拿掉後輸入名稱');
   await closeToasts(c);
   await c.locator('.form-modal .ant-modal-footer button', { hasText: '儲存' }).click();
   await confirm(c, '儲存');
   await confirmIfShown(c, '仍要儲存', 3000);
-  const deniedToast = await c.locator('.ant-notification-notice').last().innerText({ timeout: 15000 }).catch(() => '');
+  const deniedToast = await c.locator(ERROR_NOTICE).last().innerText({ timeout: 15000 }).catch(() => '');
   await screenshot(c, 'fresh-F10-權限拿掉後存檔');
   const deniedCreated = query('SELECT COUNT(*) AS n FROM Category WHERE Name = ?', `F權限${stamp}`)[0].n;
   await closeForm(c);

@@ -57,9 +57,9 @@ try {
     check(await isWasmPage(page), '日誌等級頁不是 WASM');
     await page.locator('.log-level-choice', { hasText: /^\s*warn/i }).locator('input').check();
     await clickToolbar(page, '套用');
-    await page.locator('.ant-message-notice', { hasText: '已套用日誌等級' }).waitFor({ timeout: 15000 });
+    await waitForToast(page, '已套用日誌等級');
     await clickToolbar(page, '還原為系統預設等級');
-    await page.locator('.ant-message-notice', { hasText: '已還原為系統預設等級' }).waitFor({ timeout: 15000 });
+    await waitForToast(page, '已還原為系統預設等級');
     const apply = audits('LogLevel.Apply', since);
     const restore = audits('LogLevel.Restore', since);
     check(apply.length === 1 && restore.length === 1, `稽核 ${apply.length}/${restore.length}`);

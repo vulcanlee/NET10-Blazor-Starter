@@ -1,6 +1,6 @@
 // 資料維護頁（分類、團隊、CRUD 產生器產生的頁面）的共用操作（0.10.2 起，WASM 遷移 M3）。
 // 選擇器依共用元件的標記：ToolbarIconButton（.toolbar-icon-button）、CrudActionButton（.crud-action-button）、
-// 表單對話窗（.form-modal）、確認窗（AntDesign confirm：.ant-modal-confirm）、右下角通知（.ant-notification-notice）。
+// 表單對話窗（.form-modal）、確認窗（AntDesign confirm：.ant-modal-confirm）、右下角通知（ERROR_NOTICE／NOTICE，0.10.62 起成功與提醒是自製提示卡 .app-toast）。
 
 /** 打開清單頁，等表格出現（有資料列或空白提示）。 */
 export async function openList(page, route) {
@@ -74,16 +74,26 @@ export async function submitForm(page) {
   await page.locator('.form-modal .ant-modal-footer button', { hasText: '儲存' }).click();
 }
 
-/** 等右下角出現含指定文字的通知，回傳通知全文；逾時丟例外。成功、資訊、提醒在自製提示卡（.app-toast，0.10.62 起），錯誤仍是 AntDesign 通知。 */
+/**
+ * 右下角的卡片（0.10.62 起分兩種）：錯誤與需要處理的警告是 AntDesign 通知（不自動關閉、可複製）；
+ * 成功、資訊、提醒是自製提示卡 ToastHost（.app-toast，8 秒後消失）。新腳本一律用這幾個常數，不要再寫死選擇器。
+ */
+export const ERROR_NOTICE = '.ant-notification-notice';
+/** 任一種右下角卡片（不確定結果是成功還是失敗時用）。 */
+export const NOTICE = '.ant-notification-notice, .app-toast';
+/** 兩種卡片的關閉鈕。 */
+export const NOTICE_CLOSE = '.ant-notification-notice-close, .app-toast-close';
+
+/** 等右下角出現含指定文字的通知，回傳通知全文；逾時丟例外。 */
 export async function waitForToast(page, text, timeout = 15000) {
-  const toast = page.locator('.ant-notification-notice, .app-toast', { hasText: text }).last();
+  const toast = page.locator(NOTICE, { hasText: text }).last();
   await toast.waitFor({ state: 'visible', timeout });
   return toast.innerText();
 }
 
 /** 關掉所有右下角通知（錯誤通知不會自動消失）。 */
 export async function closeToasts(page) {
-  for (const close of await page.locator('.ant-notification-notice-close, .app-toast-close').all()) {
+  for (const close of await page.locator(NOTICE_CLOSE).all()) {
     await close.click().catch(() => {});
   }
 }

@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { baseUrl, createRecorder, createUser, databaseFile, execute, launchBrowser, login, newContext, screenshot, supportPassword } from './common.mjs';
+import { NOTICE, NOTICE_CLOSE } from './crud-ui.mjs';
 import { collectProblems } from './explore-common.mjs';
 
 execute("UPDATE MyUser SET Email = 'support@e2e.test' WHERE Account = 'support'");
@@ -48,8 +49,8 @@ try {
       await page.fill('input[placeholder="請再次輸入新密碼"]', confirm);
       await page.locator('.change-password-page button[type="submit"]').click();
       await page.waitForTimeout(2500);
-      const shown = (await page.locator('.ant-notification-notice, .alert-danger, .validation-message, .ant-form-item-explain-error').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
-      await page.locator('.ant-notification-notice-close').first().click().catch(() => {});
+      const shown = (await page.locator(`${NOTICE}, .alert-danger, .validation-message, .ant-form-item-explain-error`).allInnerTexts()).join(' ').replace(/\s+/g, ' ');
+      await page.locator(NOTICE_CLOSE).first().click().catch(() => {});
       return shown;
     };
     const newPassword = 'Changed!E2e-' + stamp + 'Bb8';

@@ -13,7 +13,7 @@
 //   每一項都檢查沒有頁面錯誤、主控台錯誤、伺服器 5xx。
 // 結果寫到 E2E_OUT_DIR/explore-input-results.json，截圖 explore-input-*.png。
 import { apiJsonAsPageUser, createRecorder, execute, launchBrowser, login, newContext, query, screenshot } from './common.mjs';
-import { clickToolbar, closeToasts, confirm, confirmIfShown, formField, openList, rowTexts, submitForm } from './crud-ui.mjs';
+import { clickToolbar, closeToasts, confirm, confirmIfShown, formField, NOTICE, openList, rowTexts, submitForm } from './crud-ui.mjs';
 import { collectProblems, insertRows } from './explore-common.mjs';
 
 execute("UPDATE MyUser SET Email = 'support@e2e.test' WHERE Account = 'support'");
@@ -46,7 +46,7 @@ async function tryAddCategory(page, fields) {
     await confirmIfShown(page, '仍要儲存', 2000);
   }
 
-  const toast = await page.locator('.ant-notification-notice').last().innerText({ timeout: 8000 }).catch(() => '');
+  const toast = await page.locator(NOTICE).last().innerText({ timeout: 8000 }).catch(() => '');
   const open = await page.locator('.form-modal').isVisible();
   return { toast: toast.replace(/\s+/g, ' ').trim(), open };
 }
@@ -145,7 +145,7 @@ try {
   await submitForm(page);
   await confirmIfShown(page, '儲存', 2500);
   await confirmIfShown(page, '仍要儲存', 2000);
-  const toast11 = (await page.locator('.ant-notification-notice').last().innerText({ timeout: 8000 }).catch(() => '')).replace(/\s+/g, ' ');
+  const toast11 = (await page.locator(NOTICE).last().innerText({ timeout: 8000 }).catch(() => '')).replace(/\s+/g, ' ');
   const written11 = query('SELECT COUNT(*) AS n FROM MyUser WHERE Account = ?', `e2e-mail${stamp}`)[0].n;
   await screenshot(page, 'explore-input-I11');
   recorder.add('I11', '使用者 Email 格式錯誤：擋下、沒寫入', written11 === 0 && toast11 !== '', `通知「${toast11.slice(0, 80)}」；資料庫寫入 ${written11} 筆`);
