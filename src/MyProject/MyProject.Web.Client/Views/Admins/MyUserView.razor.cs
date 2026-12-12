@@ -21,6 +21,10 @@ namespace MyProject.Web.Client.Views.Admins
     /// </summary>
     public partial class MyUserView
     {
+        /// <summary>伺服器連不連得上（0.10.63 起）：連不上時開窗方法直接說明、不開窗。</summary>
+        [Inject]
+        public ServerReachability Reachability { get; set; } = default!;
+
         [Inject]
         public IJSRuntime JSRuntime { get; set; } = default!;
 
@@ -212,6 +216,11 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>開修改窗：向伺服器讀這一筆的最新資料、額外角色、團隊與版本號（伺服器寫「查看」稽核）。</summary>
         async Task OnEditAsync(MyUserAdapterModel myUserAdapterModel)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與這一筆；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "修改使用者";
@@ -532,6 +541,11 @@ namespace MyProject.Web.Client.Views.Admins
 
         async Task OnAddAsync(bool continueOnCapturedContext)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀選項（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "新增使用者";
@@ -801,6 +815,11 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         async Task OnCopyAsync(MyUserAdapterModel source)
         {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
             try
             {
                 // 0.10.60 起先開窗（窗內顯示骨架），再讀選項與範本（FormLoadGate）。

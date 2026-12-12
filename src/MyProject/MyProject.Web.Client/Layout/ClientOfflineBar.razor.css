@@ -1,5 +1,5 @@
-/* 離線提示列（0.10.11 起）：位置由 ClientRoutes.razor.css 的 .app-status-bars 決定（畫面底部置中）。
-   警示琥珀（--app-warn*）刻意不轉粉：見介面視覺設計規範 §3.1。 */
+/* 連線狀態列（0.10.11 起是離線提示列；0.10.63 起移到畫面上方）：位置由 ClientRoutes.razor.css 的 .app-connection-bars 決定。
+   離線用警示琥珀（--app-warn*），伺服器連不上用危險紅框（--app-danger*）；刻意不轉粉，見介面視覺設計規範 §3.1。 */
 .app-offline-bar {
     background: var(--app-warn-bg);
     border: 1px solid var(--app-warn-line);
@@ -10,4 +10,81 @@
     line-height: 1.5;
     padding: 0.6rem 1rem;
     pointer-events: auto;
+}
+
+.app-server-bar {
+    align-items: center;
+    animation: app-server-bar-flash 0.9s ease-out;
+    background: var(--app-card);
+    border: 2px solid var(--app-danger-strong);
+    border-radius: var(--app-radius-control);
+    box-shadow: var(--app-shadow);
+    color: var(--app-text);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    line-height: 1.5;
+    padding: 0.6rem 0.8rem 0.6rem 1rem;
+    pointer-events: auto;
+}
+
+.app-server-bar-text {
+    display: flex;
+    flex: 1 1 20rem;
+    flex-direction: column;
+    font-size: 0.9rem;
+}
+
+.app-server-bar-title {
+    color: var(--app-danger);
+    font-size: 0.95rem;
+}
+
+.app-server-bar-retry {
+    color: var(--app-muted);
+    font-size: 0.85rem;
+}
+
+.app-server-bar-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+}
+
+.app-server-bar-retry-now,
+.app-server-bar-copy {
+    border-radius: var(--app-radius-pill);
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 0.25rem 0.9rem;
+}
+
+.app-server-bar-retry-now {
+    background: var(--app-danger-strong);
+    border: 1px solid var(--app-danger-strong);
+    color: var(--app-on-accent);
+    font-weight: 700;
+}
+
+.app-server-bar-retry-now:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.app-server-bar-copy {
+    background: none;
+    border: 1px solid var(--app-line);
+    color: var(--app-muted);
+}
+
+/* 剛出現、或連不上的期間又按了需要伺服器的按鈕：紅框外圈閃一下。 */
+@keyframes app-server-bar-flash {
+    0%, 100% { box-shadow: var(--app-shadow); }
+    30% { box-shadow: 0 0 0 6px var(--app-danger-bg), var(--app-shadow); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-server-bar {
+        animation: none;
+    }
 }

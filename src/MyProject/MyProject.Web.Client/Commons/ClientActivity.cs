@@ -18,6 +18,9 @@ public sealed class ClientActivity
     /// <summary>目前有沒有前景請求在跑。</summary>
     public bool IsBusy => Volatile.Read(ref running) > 0;
 
+    /// <summary>目前在背景範圍裡（<see cref="Background"/>）：不是使用者剛按下去的（0.10.63 起，連不上時不閃連線狀態列）。</summary>
+    public static bool IsInBackground => InBackground.Value;
+
     /// <summary>
     /// 在這個範圍裡（含它呼叫的非同步流程）送出的請求都算背景請求。範圍結束要 Dispose（<c>using</c>）；
     /// 在同步方法裡啟動的長期迴圈（例如 <c>loop = RunAsync()</c>），迴圈會帶著啟動當下的背景標記一直跑。

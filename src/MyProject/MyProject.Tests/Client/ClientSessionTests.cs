@@ -471,6 +471,133 @@ public sealed class ClientSessionTests
     }
 
     /// <summary>
+    /// 伺服器連不上（0.10.63 起，<see cref="ServerReachability"/>）：第一次送不出去就標記連不上；之後的一般請求不送出、立刻回
+    /// <see cref="ApiClient.NotSentMessage"/>（不用等逾時），使用者按下去的才閃一下狀態列。
+    /// </summary>
+    [Fact]
+    public async Task ApiClient_WhenTheServerStopsResponding_ShouldMarkItUnreachable_AndFailFastWithoutSending()
+    {
+        var handler = new FakeHandler();
+        handler.SignedIn(Tokens("a1", "r1", persistent: true));
+        handler.On("api/v1/Auth/me", HttpStatusCode.OK, Ok(new SessionInfoDto { Id = 7 }));
+        handler.On("api/v1/profile/name", HttpStatusCode.OK, Ok<object>(new { }));
+        var (session, _, navigation) = Create(handler);
+        await session.InitializeAsync();
+        using var reachability = new ServerReachability(delay: (_, cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken));
+        var flashes = 0;
+        reachability.Flashed += () => flashes++;
+        var api = new ApiClient(handler.Client, session, navigation, NullLogger<ApiClient>.Instance, reachability: reachability);
+        handler.Offline = true;
+
+        var first = await api.PutAsync<object>("api/v1/profile/name", new UpdateProfileNameDto { Name = "x" });
+
+        Assert.Equal(ApiClient.OfflineMessage, first.ErrorMessage);
+        Assert.True(reachability.IsUnreachable);
+        Assert.NotNull(reachability.Since);
+        Assert.StartsWith(nameof(HttpRequestException), reachability.LastError);
+        Assert.Equal(0, flashes);
+
+        // 伺服器其實已經回來了，但還沒探測到：這一次不送出（狀態列說明的是「現在不能操作」）。
+        handler.Offline = false;
+        var second = await api.PutAsync<object>("api/v1/profile/name", new UpdateProfileNameDto { Name = "x" });
+        Assert.False(second.Success);
+        Assert.Equal(ApiClient.NotSentMessage, second.ErrorMessage);
+        Assert.Equal(0, handler.CountRequests("api/v1/profile/name"));
+        Assert.Equal(1, flashes);
+
+        // 背景請求（推播、定期更新）同樣不送出，但不閃狀態列。
+        using (ClientActivity.Background())
+        {
+            Assert.Equal(ApiClient.NotSentMessage, (await api.GetAsync<object>("api/v1/profile/name")).ErrorMessage);
+        }
+
+        Assert.Equal(1, flashes);
+    }
+
+    /// <summary>
+    /// IIS 應用程式集區停止、反向代理找不到後端時回的是 502／503／504 的 HTML 錯誤頁：算連不上（0.10.63 起）。
+    /// 伺服器自己回的 503（ApiResult，JSON）不算，伺服器還在。
+    /// </summary>
+    [Fact]
+    public async Task ApiClient_ShouldTreatAGatewayErrorPage_AsUnreachable_ButNotTheServersOwnFailure()
+    {
+        var handler = new FakeHandler();
+        handler.SignedIn(Tokens("a1", "r1", persistent: true));
+        handler.On("api/v1/Auth/me", HttpStatusCode.OK, Ok(new SessionInfoDto { Id = 7 }));
+        handler.On("api/v1/own-503", HttpStatusCode.ServiceUnavailable, ApiResult<object>.FailureResult("維護中", 503));
+        handler.On("api/v1/iis-503", HttpStatusCode.ServiceUnavailable,
+            new StringContent("<html><body><h1>HTTP Error 503. The service is unavailable.</h1></body></html>", System.Text.Encoding.UTF8, "text/html"));
+        var (session, _, navigation) = Create(handler);
+        await session.InitializeAsync();
+        using var reachability = new ServerReachability(delay: (_, cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken));
+        var api = new ApiClient(handler.Client, session, navigation, NullLogger<ApiClient>.Instance, reachability: reachability);
+
+        Assert.Equal("維護中", (await api.GetAsync<object>("api/v1/own-503")).ErrorMessage);
+        Assert.False(reachability.IsUnreachable);
+
+        Assert.Equal("伺服器回應異常（HTTP 503）。", (await api.GetAsync<object>("api/v1/iis-503")).ErrorMessage);
+        Assert.True(reachability.IsUnreachable);
+        Assert.Equal("HTTP 503", reachability.LastError);
+    }
+
+    /// <summary>連不上的期間自動探測（不需登入的輕量請求，不受「不送出」限制）；探測收到回應就恢復，一般請求照常送出（0.10.63 起）。</summary>
+    [Fact]
+    public async Task ApiClient_ShouldProbeWhileUnreachable_AndRecoverWhenTheServerAnswers()
+    {
+        var handler = new FakeHandler();
+        handler.SignedIn(Tokens("a1", "r1", persistent: true));
+        handler.On("api/v1/Auth/me", HttpStatusCode.OK, Ok(new SessionInfoDto { Id = 7 }));
+        handler.On(ApiClient.ProbeUrl, HttpStatusCode.OK, Ok(new LoginPageSettingsDto()));
+        handler.On("api/v1/profile/name", HttpStatusCode.OK, Ok<object>(new { }));
+        var (session, _, navigation) = Create(handler);
+        await session.InitializeAsync();
+        // 每次等待各有一道閘，測試決定何時放行。
+        var waits = new List<(TimeSpan Wait, TaskCompletionSource Gate)>();
+        using var reachability = new ServerReachability(delay: async (wait, cancellationToken) =>
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (waits)
+            {
+                waits.Add((wait, gate));
+            }
+
+            await gate.Task.WaitAsync(cancellationToken);
+        });
+        int WaitCount() { lock (waits) { return waits.Count; } }
+        var api = new ApiClient(handler.Client, session, navigation, NullLogger<ApiClient>.Instance, reachability: reachability);
+        handler.Offline = true;
+        await api.GetAsync<object>("api/v1/profile/name");
+        Assert.True(reachability.IsUnreachable);
+        Assert.NotNull(reachability.NextRetryAt);
+
+        // 第一次探測時伺服器還沒回來：等下一輪（間隔變長）。
+        await WaitUntilAsync(() => WaitCount() == 1);
+        waits[0].Gate.SetResult();
+        await WaitUntilAsync(() => WaitCount() == 2);
+        Assert.True(reachability.IsUnreachable);
+        Assert.Equal(ServerReachability.RetryDelays[..2], waits.Select(x => x.Wait));
+
+        // 「立即重試」：不等第二輪的倒數。
+        handler.Offline = false;
+        reachability.RetryNow();
+        await WaitUntilAsync(() => !reachability.IsUnreachable);
+        Assert.Equal(1, handler.CountRequests(ApiClient.ProbeUrl));
+        Assert.Null(reachability.Since);
+
+        Assert.True((await api.PutAsync<object>("api/v1/profile/name", new UpdateProfileNameDto { Name = "x" })).Success);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "等太久");
+            await Task.Delay(10);
+        }
+    }
+
+    /// <summary>
     /// 操作軌跡（0.10.36 起）：每次 API 呼叫交給 client-error-reporter.js（方法、網址、狀態碼、耗時、伺服器追蹤碼）；
     /// 連不上伺服器記狀態 0（JS 依此記一段連線中斷）；送出回報本身不記，否則每送一次就多一筆。
     /// </summary>

@@ -1,13 +1,21 @@
 @implements IDisposable
 @inject ClientConnectivity Connectivity
+@inject ServerReachability Reachability
 @inject ClientPushConnection PushConnection
 @inject ClientNotificationSignal NotificationSignal
 @inject ClientAnnouncementSignal AnnouncementSignal
+@inject NotificationService NotificationService
+@inject ApiAddress ApiAddress
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 @*
-    離線提示列（0.10.11 起，WASM 遷移 M12）：掛在根元件 ClientRoutes，所以登入頁等匿名頁也看得到。
-    瀏覽器離線時出現；恢復連線時消失，並讓推播立即重連、鈴鐺與公告立即重讀（不等推播的退避計時與 60 秒輪詢）。
-    樣式在 ClientOfflineBar.razor.css（渲染在頁面 DOM 內，不是 AntContainer 底下的浮層），色票用 theme.css 的警示琥珀。
+    連線狀態列（0.10.11 起是離線提示列；0.10.63 起移到畫面上方，並加上「伺服器連不上」）：掛在根元件 ClientRoutes，所以登入頁等匿名頁也看得到。
+    - 瀏覽器離線（ClientConnectivity）：琥珀色的離線說明。
+    - 瀏覽器有網路、伺服器卻沒回應（ServerReachability，由 ApiClient 回報）：說明現在不能查詢或異動資料、該怎麼排除，倒數自動重試，
+      可「立即重試」、「複製詳細資訊」給管理員；使用者在這期間又按了需要伺服器的按鈕時閃一下。
+    恢復時消失，並讓推播立即重連、鈴鐺與公告立即重讀（不等推播的退避計時與 60 秒輪詢）；伺服器恢復時右下角另外說一聲。
+    樣式在 ClientOfflineBar.razor.css（渲染在頁面 DOM 內，不是 AntContainer 底下的浮層）。
 *@
 @if (!Connectivity.IsOnline)
 {
@@ -15,9 +23,39 @@
         目前離線：畫面可以瀏覽，但需要連線的功能暫時無法使用；恢復連線後會自動重新連線。
     </div>
 }
+else if (Reachability.IsUnreachable)
+{
+    @* 換 key 會重建元素，閃一下的動畫就重跑一次。 *@
+    <div class="app-server-bar" role="alert" @key="flashCount">
+        <div class="app-server-bar-text">
+            <strong class="app-server-bar-title">無法連線到伺服器：目前無法查詢或異動資料。</strong>
+            <span class="app-server-bar-help">請確認網路或 VPN 是否正常；若其他網站都正常，可能是系統伺服器暫停服務，請聯絡系統管理員。</span>
+            <span class="app-server-bar-retry">@RetryText</span>
+        </div>
+        <div class="app-server-bar-actions">
+            <button type="button" class="app-server-bar-retry-now" disabled="@(Reachability.NextRetryAt is null)" @onclick="Reachability.RetryNow">立即重試</button>
+            <button type="button" class="app-server-bar-copy" @onclick="CopyDetailsAsync">複製詳細資訊</button>
+        </div>
+    </div>
+}
 
 @code {
-    protected override void OnInitialized() => Connectivity.Changed += OnConnectivityChangedAsync;
+    internal const string RecoveredMessage = "已恢復連線到伺服器，可以繼續操作。";
+
+    private bool wasServerUnreachable;
+    private int flashCount;
+    private CancellationTokenSource? ticking;
+
+    private string RetryText => Reachability.NextRetryAt is { } at
+        ? $"{Math.Max(1, (int)Math.Ceiling((at - Reachability.Now).TotalSeconds))} 秒後自動重試"
+        : "正在重試…";
+
+    protected override void OnInitialized()
+    {
+        Connectivity.Changed += OnConnectivityChangedAsync;
+        Reachability.Changed += OnReachabilityChangedAsync;
+        Reachability.Flashed += OnFlashed;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -29,15 +67,107 @@
 
     private async Task OnConnectivityChangedAsync()
     {
-        if (Connectivity.IsOnline)
+        if (Connectivity.IsOnline && Reachability.IsUnreachable)
         {
-            PushConnection.ReconnectNow();
-            NotificationSignal.RequestRefresh();
-            AnnouncementSignal.RequestRefresh();
+            // 還標記著伺服器連不上時，一般請求都不會送出：先立即探測，連得上時由恢復的流程重連與重讀。
+            Reachability.RetryNow();
+        }
+        else if (Connectivity.IsOnline)
+        {
+            RefreshTheShell();
         }
 
         await InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => Connectivity.Changed -= OnConnectivityChangedAsync;
+    private async Task OnReachabilityChangedAsync()
+    {
+        if (Reachability.IsUnreachable)
+        {
+            wasServerUnreachable = true;
+            StartTicking();
+        }
+        else if (wasServerUnreachable)
+        {
+            wasServerUnreachable = false;
+            StopTicking();
+            RefreshTheShell();
+            ViewNotification.Success(NotificationService, RecoveredMessage);
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void RefreshTheShell()
+    {
+        PushConnection.ReconnectNow();
+        NotificationSignal.RequestRefresh();
+        AnnouncementSignal.RequestRefresh();
+    }
+
+    private void OnFlashed()
+    {
+        flashCount++;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>倒數每秒更新一次；只在連不上的期間跑。</summary>
+    private void StartTicking()
+    {
+        if (ticking is not null)
+        {
+            return;
+        }
+
+        var cancel = new CancellationTokenSource();
+        ticking = cancel;
+        _ = TickAsync(cancel.Token);
+    }
+
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 恢復連線或離開：停止倒數。
+        }
+    }
+
+    private void StopTicking()
+    {
+        ticking?.Cancel();
+        ticking = null;
+    }
+
+    /// <summary>給管理員的詳細資訊：不含版本號（前端不放版本號）與查詢字串。</summary>
+    internal string BuildDetails()
+    {
+        var page = new Uri(Navigation.Uri).AbsolutePath;
+        return string.Join(Environment.NewLine,
+            "系統連線問題詳細資訊",
+            $"伺服器網址：{ApiAddress.BaseAddress}",
+            $"目前頁面：{page}",
+            $"斷線開始：{Reachability.Since:yyyy/MM/dd HH:mm:ss}",
+            $"最後錯誤：{Reachability.LastError}",
+            $"瀏覽器網路：{(Connectivity.IsOnline ? "已連線" : "離線")}",
+            $"複製時間：{Reachability.Now:yyyy/MM/dd HH:mm:ss}");
+    }
+
+    private async Task CopyDetailsAsync()
+        => await JS.CopyTextAsync(BuildDetails(), NotificationService, "已複製詳細資訊，可以貼給系統管理員。", "複製詳細資訊失敗");
+
+    public void Dispose()
+    {
+        Connectivity.Changed -= OnConnectivityChangedAsync;
+        Reachability.Changed -= OnReachabilityChangedAsync;
+        Reachability.Flashed -= OnFlashed;
+        StopTicking();
+    }
 }

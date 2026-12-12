@@ -16,6 +16,11 @@
     z-index: 1010;
 }
 
+/* 對話窗開著時往上讓開頁尾的「儲存」「取消」（0.10.63 起；與 OverlayStyles.razor 的 AntDesign 錯誤卡同一個高度）。 */
+body:has(.ant-modal-root.ant-modal-open) .app-toasts {
+    bottom: 104px;
+}
+
 .app-toast {
     align-items: flex-start;
     animation-fill-mode: both;

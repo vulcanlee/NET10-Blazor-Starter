@@ -23,6 +23,10 @@ namespace MyProject.Web.Client.Views.Teams
     /// </summary>
     public partial class TeamViewView
     {
+        /// <summary>伺服器連不連得上（0.10.63 起）：連不上時開窗方法直接說明、不開窗。</summary>
+        [Inject]
+        public ServerReachability Reachability { get; set; } = default!;
+
         [Inject]
         public IJSRuntime JSRuntime { get; set; } = default!;
 
@@ -255,6 +259,11 @@ namespace MyProject.Web.Client.Views.Teams
         /// <summary>開修改窗：向伺服器讀這一筆的最新資料與版本號（伺服器寫「查看」稽核），以及可選的上層團隊。</summary>
         async Task OnEditAsync(TeamAdapterModel teamAdapterModel)
         {
+            if (Reachability.BlockIfUnreachable(NotificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀這一筆與上層團隊的候選；讀的期間使用者關窗就丟掉結果（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "修改團隊";
@@ -507,6 +516,11 @@ namespace MyProject.Web.Client.Views.Teams
 
         async Task OnAddAsync()
         {
+            if (Reachability.BlockIfUnreachable(NotificationService))
+            {
+                return;
+            }
+
             // 0.10.60 起先開窗（窗內顯示骨架），再讀上層團隊的候選（FormLoadGate）。
             var load = formLoad.Begin();
             modalTitle = "新增團隊";

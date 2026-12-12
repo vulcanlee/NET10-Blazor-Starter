@@ -1,4 +1,17 @@
-/* PWA 的狀態提示列（0.10.11 起）：離線、有新版本。固定在畫面底部置中，疊在頁面上、不推擠版面；
+/* 連線狀態列（0.10.63 起）：瀏覽器離線、伺服器連不上。固定在畫面上方置中，疊在頁面上、不推擠版面；
+   z-index 高於 AntDesign 的對話窗（1000），開著對話窗也看得到；低於通知與訊息（1010）。容器本身不接收點擊。 */
+.app-connection-bars {
+    left: 50%;
+    max-width: calc(100vw - 2rem);
+    pointer-events: none;
+    position: fixed;
+    top: 0.5rem;
+    transform: translateX(-50%);
+    width: 48rem;
+    z-index: 1001;
+}
+
+/* PWA 的狀態提示列（0.10.11 起）：有新版本、前端診斷記錄（0.10.63 起離線移到上方的 .app-connection-bars）。固定在畫面底部置中，疊在頁面上、不推擠版面；
    z-index 高於 AntDesign 的對話窗（1000），編輯對話窗開著時也看得到；低於通知與訊息（1010）。
    容器本身不接收點擊（沒有提示列時不擋住底下的按鈕），提示列自己再打開。 */
 .app-status-bars {

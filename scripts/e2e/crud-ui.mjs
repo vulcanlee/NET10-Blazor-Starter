@@ -74,16 +74,16 @@ export async function submitForm(page) {
   await page.locator('.form-modal .ant-modal-footer button', { hasText: '儲存' }).click();
 }
 
-/** 等右下角出現含指定文字的通知，回傳通知全文；逾時丟例外。 */
+/** 等右下角出現含指定文字的通知，回傳通知全文；逾時丟例外。成功、資訊、提醒在自製提示卡（.app-toast，0.10.62 起），錯誤仍是 AntDesign 通知。 */
 export async function waitForToast(page, text, timeout = 15000) {
-  const toast = page.locator('.ant-notification-notice', { hasText: text }).last();
+  const toast = page.locator('.ant-notification-notice, .app-toast', { hasText: text }).last();
   await toast.waitFor({ state: 'visible', timeout });
   return toast.innerText();
 }
 
 /** 關掉所有右下角通知（錯誤通知不會自動消失）。 */
 export async function closeToasts(page) {
-  for (const close of await page.locator('.ant-notification-notice-close').all()) {
+  for (const close of await page.locator('.ant-notification-notice-close, .app-toast-close').all()) {
     await close.click().catch(() => {});
   }
 }

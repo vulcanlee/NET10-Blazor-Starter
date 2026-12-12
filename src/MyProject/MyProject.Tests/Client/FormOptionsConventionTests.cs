@@ -94,11 +94,14 @@ public sealed class FormOptionsConventionTests
         var template = File.ReadAllText(Path.Combine(SourceTree.Scripts, "crud-templates", "Web.Client", "Views", "__Plural__", "__Name__ViewView.razor.cs.tmpl"));
 
         Assert.Contains("private async Task<bool> LoadFormOptionsAsync()", template, StringComparison.Ordinal);
-        // 0.10.60 起先開窗再讀：開始讀取、標題、開窗之後，第一個 await 是 LoadFormOptionsAsync。
-        Assert.Matches(@"Task OnAddAsync\(\)\s*\{(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
-        Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
+        // 0.10.60 起先開窗再讀：開始讀取、標題、開窗之後，第一個 await 是 LoadFormOptionsAsync（0.10.63 起最前面可先擋下連不上伺服器的情況）。
+        Assert.Matches(@"Task OnAddAsync\(\)\s*\{" + ReachabilityGuard + @"(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
+        Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{" + ReachabilityGuard + @"(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
         Assert.Matches(@"(?s)ViewNotification\.Error\(NotificationService, result\.Message\);\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\)", template);
     }
+
+    /// <summary>開窗方法第一行可以是「伺服器連不上就不開窗」（0.10.63 起，<c>ServerReachability.BlockIfUnreachable</c>，同步、不讀資料）。</summary>
+    private const string ReachabilityGuard = @"(\s*if \(Reachability\.BlockIfUnreachable\(\w+\)\)\s*\{\s*return;\s*\})?";
 
     private static List<string> OpenerNames(string code)
         => Regex.Matches(code, @"\bTask (?<name>On(Add|Edit|Copy)Async)\(").Select(m => m.Groups["name"].Value).Distinct().ToList();
@@ -106,6 +109,7 @@ public sealed class FormOptionsConventionTests
     /// <summary>
     /// 開窗方法的第一個 await 是 <c>LoadFormOptionsAsync()</c>（包在 try 裡也算：例外由 catch 統一顯示）。
     /// 0.10.60 起先開窗再讀（FormLoadGate）：在它之前只能有開始讀取、設定標題與開窗這幾行，不可以先做別的。
+    /// 0.10.63 起最前面另可擋下連不上伺服器的情況（<see cref="ReachabilityGuard"/>）。
     /// </summary>
     private static bool BodyStartsWithOptionsReload(string code, string method)
     {
@@ -115,7 +119,7 @@ public sealed class FormOptionsConventionTests
             return false;
         }
 
-        return match.Groups["before"].Value
+        return Regex.Replace(match.Groups["before"].Value, "^" + ReachabilityGuard, string.Empty)
             .Split('\n')
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal) && line is not "try" and not "{")

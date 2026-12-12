@@ -200,7 +200,8 @@ public sealed class LoadingExperienceConventionTests
         Assert.Contains("<FormLoading Loading=\"@formLoad.IsLoading\"", markup, StringComparison.Ordinal);
         Assert.Contains("Disabled = formLoad.IsLoading", markup, StringComparison.Ordinal);
         Assert.Contains("hasLoaded = true;", code, StringComparison.Ordinal);
-        Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);", code);
+        // 0.10.63 起最前面可先擋下連不上伺服器的情況（ServerReachability.BlockIfUnreachable，同步、不開窗）。
+        Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{(\s*if \(Reachability\.BlockIfUnreachable\(\w+\)\)\s*\{\s*return;\s*\})?(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);", code);
         Assert.Contains("formLoad.Cancel();", code, StringComparison.Ordinal);
     }
 
