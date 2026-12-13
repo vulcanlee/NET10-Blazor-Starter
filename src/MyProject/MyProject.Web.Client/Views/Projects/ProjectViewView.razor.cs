@@ -720,8 +720,21 @@ public partial class ProjectViewView
 
         // 欄位規則、重名、附件大小與類型都由伺服器在存檔前檢查（任何一項不過就什麼都不存），訊息與 Server 版相同。
         var dto = ProjectDtoMapper.ToDto(CurrentRecord);
-        // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）。
-        var (actionResult, savedId) = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.SaveAsync(dto, isNewRecordMode, pendingUploadFiles.Select(x => x.Id), removedFileIds));
+        // 送出期間「儲存」轉圈、不能再按（FormSaveFeedback）；有附件時最上方顯示上傳進度（0.10.65 起）。
+        var hasUploads = pendingUploadFiles.Count > 0;
+        uploadProgress = hasUploads ? (0, pendingUploadFiles.Sum(x => x.Size)) : null;
+        (VerifyRecordResult Result, int SavedId) saved;
+        try
+        {
+            saved = await saveFeedback.WhileSavingAsync(StateHasChanged,
+                () => Api.SaveAsync(dto, isNewRecordMode, pendingUploadFiles.Select(x => x.Id), removedFileIds, hasUploads ? OnUploadProgress : null));
+        }
+        finally
+        {
+            uploadProgress = null;
+        }
+
+        var (actionResult, savedId) = saved;
 
         Logger.LogInformation("Project save submitted. IsNew={IsNew}, ProjectId={ProjectId}, Files={Files}", isNewRecordMode, CurrentRecord.Id, pendingUploadFiles.Count);
 
@@ -845,6 +858,27 @@ public partial class ProjectViewView
 
     private static string FormatFileSize(long fileSize)
         => SizeFormatHelper.FormatBytes(fileSize);
+
+    /// <summary>存檔中的附件上傳進度（已上傳, 總位元組）；沒有在上傳時是 null（0.10.65 起，可用性報告 P1）。</summary>
+    private (long Loaded, long Total)? uploadProgress;
+
+    private void OnUploadProgress(long loaded, long total)
+    {
+        uploadProgress = (loaded, total);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private int UploadPercent => uploadProgress is { Total: > 0 } progress
+        ? (int)Math.Min(100, progress.Loaded * 100 / progress.Total)
+        : 0;
+
+    /// <summary>傳完後伺服器還要寫檔、存資料，所以 100% 之後改說「伺服器處理中」。</summary>
+    private string UploadProgressText => uploadProgress switch
+    {
+        null => string.Empty,
+        { } progress when progress.Total > 0 && progress.Loaded >= progress.Total => "上傳完成，伺服器處理中…",
+        { } progress => $"正在上傳附件 {UploadPercent}%（{FormatFileSize(progress.Loaded)}／{FormatFileSize(progress.Total)}）",
+    };
 
     /// <summary>
     /// 清單的狀態徽章語氣。對應表刻意留在呼叫端 ——

@@ -32,8 +32,11 @@ export function release(ids) {
 /**
  * 送出 multipart：data（JSON 字串）＋ files（依 fileIds 取出的檔案）＋ removedFileIds。
  * 回傳 { status, body }；連不上伺服器時丟例外（.NET 端收到 JSException，視為離線）。
+ * 0.10.65 起用 XMLHttpRequest（fetch 沒有上傳進度）：給了 progress（.NET 的 DotNetObjectReference）就約每 200 毫秒
+ * 回報一次已上傳／總位元組，傳完的那一次一定回報。Cookie 的行為同原本 fetch 的 credentials: 'same-origin'
+ * （同一個網址會帶、跨來源不帶，即 withCredentials 的預設值）。
  */
-export async function send(method, url, token, data, fileIds, removedFileIds) {
+export function send(method, url, token, data, fileIds, removedFileIds, progress) {
   const form = new FormData();
   form.append('data', data);
   for (const id of fileIds ?? []) {
@@ -47,9 +50,37 @@ export async function send(method, url, token, data, fileIds, removedFileIds) {
     form.append('removedFileIds', String(removed));
   }
 
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const response = await fetch(url, { method, headers, body: form, credentials: 'same-origin' });
-  return { status: response.status, body: await response.text() };
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, url);
+    if (token) {
+      request.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    if (progress) {
+      let last = 0;
+      request.upload.onprogress = (event) => {
+        if (!event.lengthComputable) {
+          return;
+        }
+
+        const now = performance.now();
+        if (event.loaded < event.total && now - last < 200) {
+          return;
+        }
+
+        last = now;
+        // 回報失敗（例如 .NET 端已釋放）不影響上傳本身。
+        progress.invokeMethodAsync('Report', event.loaded, event.total).catch(() => {});
+      };
+    }
+
+    request.onload = () => resolve({ status: request.status, body: request.responseText });
+    request.onerror = () => reject(new TypeError('Failed to fetch'));
+    request.onabort = () => reject(new TypeError('The upload was aborted.'));
+    request.ontimeout = () => reject(new TypeError('The upload timed out.'));
+    request.send(form);
+  });
 }
 
 /**

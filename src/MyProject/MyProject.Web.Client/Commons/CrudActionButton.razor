@@ -21,9 +21,16 @@
     {
         <Button Type="ButtonType.Default"
                 Class="@CssClass"
-                Disabled="@Disabled"
+                Disabled="@(Disabled || busy.ShowBusy)"
                 OnClick="HandleClickAsync">
-            <MaterialIcon Theme="@MaterialIcon.Themes.Outlined" Kind="@Icon" />
+            @if (busy.ShowBusy)
+            {
+                <span class="action-busy-spinner" aria-hidden="true"></span>
+            }
+            else
+            {
+                <MaterialIcon Theme="@MaterialIcon.Themes.Outlined" Kind="@Icon" />
+            }
             <span class="crud-action-button-label">@Title</span>
         </Button>
     }
@@ -51,9 +58,12 @@
     [Parameter]
     public bool Danger { get; set; }
 
-    private string CssClass => Danger
+    private string CssClass => (Danger
         ? "crud-action-button crud-action-button-danger"
-        : "crud-action-button";
+        : "crud-action-button") + (busy.ShowBusy ? " is-busy" : string.Empty);
+
+    /// <summary>處理中不能再按、超過 0.3 秒轉圈（0.10.65 起，見 <see cref="ButtonBusyState"/>）。</summary>
+    private readonly ButtonBusyState busy = new();
 
     /// <summary>
     /// 提示框是否顯示：按下時收起（0.10.11 最終巡檢發現）—— 按鈕在處理期間重新渲染時，滑鼠離開的事件可能不會觸發，
@@ -63,8 +73,13 @@
 
     private async Task HandleClickAsync(MouseEventArgs args)
     {
+        if (busy.IsRunning)
+        {
+            return;
+        }
+
         tooltipVisible = false;
-        await OnClick.InvokeAsync();
+        await busy.RunAsync(() => OnClick.InvokeAsync(), () => InvokeAsync(StateHasChanged));
         // 處理期間滑鼠還停在按鈕上，提示框可能又被打開，之後滑鼠離開的事件卻沒有觸發（例如「匯出 Excel」下載完）：
         // 處理完再收起一次（0.10.16 起，.NET 11 全面實機探索發現）。
         tooltipVisible = false;

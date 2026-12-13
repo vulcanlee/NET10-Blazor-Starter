@@ -269,6 +269,8 @@ public class ApiClient
     /// </summary>
     public async Task<ApiResult<T>> SendFormAsync<T>(string url, Func<string?, Task<Commons.RawResponse>> send)
     {
+        // 頂端進度條也算這個請求（0.10.65 起；原本只有經過 TrackAsync 的請求才算）。
+        using var foreground = activity?.Begin();
         try
         {
             ThrowIfServerUnreachable(url);

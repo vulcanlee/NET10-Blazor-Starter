@@ -264,6 +264,7 @@ else
            @bind-Visible="@renameVisible"
            MaskClosable="false"
            Keyboard="true"
+           ConfirmLoading="@renameFeedback.IsSaving"
            OkText="@("儲存")"
            CancelText="@("取消")"
            OnOk="@(async () => await OnRenameSaveAsync())">

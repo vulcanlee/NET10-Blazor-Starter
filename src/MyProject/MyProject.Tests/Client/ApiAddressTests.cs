@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.JSInterop;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Commons;
 
@@ -73,6 +74,29 @@ public sealed class ApiAddressTests
 
         Assert.Equal(new Uri("https://api.example.com/api/v1/downloads/t1"), address.Absolute("/api/v1/downloads/t1"));
         Assert.Equal(new Uri("https://api.example.com/api/v1/Project/3"), address.Absolute("api/v1/Project/3"));
+    }
+
+    /// <summary>
+    /// 0.10.65 起上傳有進度：給了回呼就交一個接收端給 JS（沒給就傳 null），JS 呼叫 <c>Report</c> 時回呼收到（已上傳, 總位元組）。
+    /// </summary>
+    [Fact]
+    public async Task BrowserFiles_Send_ShouldPassAProgressSinkOnlyWhenAsked()
+    {
+        await using var context = new BunitContext();
+        var module = context.JSInterop.SetupModule("./js/browser-files.js");
+        module.Setup<RawResponse>("send", _ => true).SetResult(new RawResponse(200, "{}"));
+        var files = new BrowserFiles(context.JSInterop.JSRuntime, ApiAddress.Resolve("https://api.example.com/", HostBase));
+
+        await files.SendAsync("POST", "api/v1/Project", "token", "{}", ["f1"], []);
+        await files.SendAsync("POST", "api/v1/Project", "token", "{}", ["f1"], [], (_, _) => { });
+
+        var calls = module.Invocations["send"].ToList();
+        Assert.Null(calls[0].Arguments[6]);
+        Assert.IsType<DotNetObjectReference<BrowserFiles.UploadProgressSink>>(calls[1].Arguments[6]);
+
+        (long Loaded, long Total)? reported = null;
+        new BrowserFiles.UploadProgressSink((loaded, total) => reported = (loaded, total)).Report(50, 200);
+        Assert.Equal((50L, 200L), reported);
     }
 
     /// <summary>附件上傳與下載由瀏覽器直接送出（不經過 HttpClient），交給 JS 的一定是 API 主機的完整網址。</summary>

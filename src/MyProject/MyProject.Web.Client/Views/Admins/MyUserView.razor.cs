@@ -892,7 +892,7 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         private async Task<bool> SaveCopyAsync()
         {
-            if (copyLoad.IsLoading)
+            if (copyLoad.IsLoading || saveFeedback.IsSaving)
             {
                 return false;
             }
@@ -950,7 +950,7 @@ namespace MyProject.Web.Client.Views.Admins
             // 帳號重複、密碼原則等規則由伺服器在建立前檢查，訊息與 Server 版相同。
             var copyDto = UserDtoMapper.ToDto(copyRecord);
             copyDto.CopiedFromAccount = copySourceAccount;
-            var actionResult = await Api.CreateAsync(copyDto);
+            var actionResult = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.CreateAsync(copyDto)); // 「建立」轉圈、不能再按（0.10.65 起）
             if (!actionResult.Success)
             {
                 logger.LogInformation("User copy rejected. Account={Account}, Message={Message}", copyRecord.Account, actionResult.Message);

@@ -27,8 +27,10 @@ public sealed class ProjectApi : CrudApi<ProjectDto, ProjectSearchRequestDto>
     /// 新增或修改，連同新附件與要移除的附件一次送出（與 Server 版同一條路：伺服器在同一次存檔裡處理資料與附件）。
     /// <paramref name="fileIds"/> 是 <see cref="BrowserFiles.CaptureAsync"/> 回傳的 id。
     /// 回傳存好的那一筆的 Id（新增時是伺服器給的新 Id），用來在清單上標示剛存的那一列（<c>FormSaveFeedback</c>，0.10.62 起）。
+    /// <paramref name="onUploadProgress"/>（0.10.65 起）：上傳期間的（已上傳, 總位元組），給對話窗顯示進度。
     /// </summary>
-    public async Task<(VerifyRecordResult Result, int SavedId)> SaveAsync(ProjectCreateUpdateDto dto, bool isNew, IEnumerable<string> fileIds, IEnumerable<int> removedFileIds)
+    public async Task<(VerifyRecordResult Result, int SavedId)> SaveAsync(ProjectCreateUpdateDto dto, bool isNew, IEnumerable<string> fileIds, IEnumerable<int> removedFileIds,
+        Action<long, long>? onUploadProgress = null)
     {
         var url = isNew ? BaseUrl : $"{BaseUrl}/{dto.Id}";
         var method = isNew ? "POST" : "PUT";
@@ -37,10 +39,10 @@ public sealed class ProjectApi : CrudApi<ProjectDto, ProjectSearchRequestDto>
         var removed = removedFileIds.ToList();
         if (!isNew)
         {
-            return ((await Api.SendFormAsync<object>(url, token => files.SendAsync(method, url, token, data, ids, removed))).ToVerify(), dto.Id ?? 0);
+            return ((await Api.SendFormAsync<object>(url, token => files.SendAsync(method, url, token, data, ids, removed, onUploadProgress))).ToVerify(), dto.Id ?? 0);
         }
 
-        var created = await Api.SendFormAsync<ProjectDto>(url, token => files.SendAsync(method, url, token, data, ids, removed));
+        var created = await Api.SendFormAsync<ProjectDto>(url, token => files.SendAsync(method, url, token, data, ids, removed, onUploadProgress));
         return (created.ToVerify(), created.Success ? created.Data?.Id ?? 0 : 0);
     }
 

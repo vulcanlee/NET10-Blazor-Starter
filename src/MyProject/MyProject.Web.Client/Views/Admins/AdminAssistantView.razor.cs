@@ -11,6 +11,7 @@ using MyProject.Web.Ai.Agents;
 using MyProject.Web.Ai.Agents.AdminAssistant;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Views.Admins;
@@ -314,9 +315,17 @@ public partial class AdminAssistantView : IDisposable
         renameVisible = true;
     }
 
+    /// <summary>重新命名的「儲存」送出中轉圈、不能再按（0.10.65 起，可用性報告 P1）。</summary>
+    private readonly FormSaveFeedback renameFeedback = new();
+
     private async Task OnRenameSaveAsync()
     {
-        var result = await Api.RenameAsync(renameTarget, renameTitle);
+        if (renameFeedback.IsSaving)
+        {
+            return;
+        }
+
+        var result = await renameFeedback.WhileSavingAsync(StateHasChanged, () => Api.RenameAsync(renameTarget, renameTitle));
         if (result.Success == false)
         {
             ViewNotification.Error(NotificationService, result.UserMessage());

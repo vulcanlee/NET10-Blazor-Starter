@@ -143,9 +143,23 @@ try {
   const bigTitle = `E2E 大檔專案${stamp}`;
   const bigPath = join(filesDir, `大檔${stamp}.zip`);
   writeFileSync(bigPath, Buffer.alloc(200 * 1024 * 1024, stamp % 251));
+  // 0.10.65 起：存檔期間對話窗最上方顯示上傳進度。記下它出現過的每一段文字（本機上傳很快，只看得到幾次）。
+  await page.evaluate(() => {
+    window.__uploadTexts = [];
+    new MutationObserver(() => {
+      const text = document.querySelector('.upload-progress-text')?.textContent?.trim();
+      if (text && window.__uploadTexts.at(-1) !== text) {
+        window.__uploadTexts.push(text);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   const bigStart = Date.now();
   await addProject(page, bigTitle, [bigPath]);
   const bigSeconds = ((Date.now() - bigStart) / 1000).toFixed(1);
+  const uploadTexts = await page.evaluate(() => window.__uploadTexts);
+  recorder.add('P4p', '大檔上傳時顯示進度，傳完顯示「伺服器處理中」',
+    uploadTexts.some((x) => /^正在上傳附件 \d+%/.test(x)) && uploadTexts.includes('上傳完成，伺服器處理中…'),
+    uploadTexts.join(' → ').slice(0, 300) || '沒有出現進度');
   const bigStored = filesOf(bigTitle)[0];
   const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize ?? 0);
   await clickRowAction(page, bigTitle, '修改');

@@ -6,6 +6,7 @@ using MyProject.Models.Systems;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Client.Layout;
 using MyProject.Web.Components.Commons;
 
@@ -60,7 +61,7 @@ namespace MyProject.Web.Client.Views.Admins
         public ILogger<DataRetentionView> Logger { get; set; } = default!;
 
         private DataRetentionOverviewDto? overview;
-        private bool isLoading;
+        private bool isLoading;
 
         /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
         private bool hasLoaded;
@@ -125,11 +126,13 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                isLoading = false;
+                isLoading = false;
                 hasLoaded = true;
             }
 
             UpdateAutoRefresh();
+            // 清除後在背景重讀（不等待）時沒有事件替它重畫，要自己畫（0.10.65 起）。
+            StateHasChanged();
             return loaded;
         }
 
@@ -246,6 +249,9 @@ namespace MyProject.Web.Client.Views.Admins
         /// 「清除」。⚠️ 第一行的 customVisible = true 不可移動（同 FormModalFlow 的說明）：AntDesign 已先送出關窗，
         /// 這裡搶回來，之後由 RunOkAsync 的結果決定開關 —— 確認窗按取消時留在這個窗。
         /// </summary>
+        /// <summary>「清除」送出中轉圈、不能再按（0.10.65 起，可用性報告 P1）。</summary>
+        private readonly FormSaveFeedback purgeFeedback = new();
+
         private async Task OnCustomPurgeOkAsync()
         {
             customVisible = true;
@@ -259,7 +265,7 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>實際清除（伺服器刪資料、寫稽核）；回傳 true 表示完成、可以關窗。</summary>
         private async Task<bool> RunCustomPurgeAsync()
         {
-            if (customRow is not { } row || !CanRunCustomPurge)
+            if (customRow is not { } row || !CanRunCustomPurge || purgeFeedback.IsSaving)
             {
                 return false;
             }
@@ -279,7 +285,7 @@ namespace MyProject.Web.Client.Views.Admins
                 return false;
             }
 
-            var result = await Api.CustomPurgeAsync(row.Key, cutoff);
+            var result = await purgeFeedback.WhileSavingAsync(StateHasChanged, () => Api.CustomPurgeAsync(row.Key, cutoff));
             if (!result.Success || result.Data is not { } outcome)
             {
                 ViewNotification.Error(NotificationService, "清除資料時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", result.UserMessage());
@@ -299,7 +305,7 @@ namespace MyProject.Web.Client.Views.Admins
                 ViewNotification.Success(NotificationService, message);
             }
 
-            await ReloadAsync();
+            _ = ReloadAsync(); // 完成直接關窗，清單在背景重讀（0.10.65 起）
             return true;
         }
 
