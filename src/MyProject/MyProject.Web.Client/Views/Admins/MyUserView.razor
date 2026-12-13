@@ -319,6 +319,7 @@ else
            MaskClosable="false"
            OkText="@("建立")"
            OkButtonProps="@(new ButtonProps { Disabled = copyLoad.IsLoading })"
+           ConfirmLoading="@saveFeedback.IsSaving"
            CancelText="@("取消")"
            OnOk="OnCopyModalOKHandleAsync"
            OnCancel="OnCopyModalCancelHandleAsync">

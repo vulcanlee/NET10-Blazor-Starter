@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AntDesign;
+using AntDesign.TableModels;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using MyProject.AccessDatas.Models;
@@ -112,6 +113,8 @@ namespace MyProject.Web.Client.Views.Admins
             {
                 isLoading = false;
                 hasLoaded = true;
+                // 存檔後在背景重讀（不等待）時沒有事件替它重畫，要自己畫，剛存的那一則才會淡綠（0.10.65 起）。
+                StateHasChanged();
             }
         }
 
@@ -233,6 +236,11 @@ namespace MyProject.Web.Client.Views.Admins
             errorMessage = string.Empty;
         }
 
+        /// <summary>存檔的回饋（0.10.65 起，同其他資料頁）：「儲存」轉圈、成功直接關窗、清單上剛存的那一則淡綠。</summary>
+        private readonly FormSaveFeedback saveFeedback = new();
+
+        private string SavedRowClass(RowData<AnnouncementAdapterModel> row) => saveFeedback.RowClass(row.Data.Id);
+
         private async Task OnModalOkAsync()
         {
             // 第一行先把 Visible 搶回來（見 FormModalFlow）。
@@ -258,16 +266,14 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task<bool> SaveAsync()
         {
             // 讀取中「儲存」已停用；萬一還是走到這裡，不存、窗留著。
-            if (formLoad.IsLoading)
+            if (formLoad.IsLoading || saveFeedback.IsSaving)
             {
                 return false;
             }
 
             errorMessage = string.Empty;
             var isNew = editing.Id == 0;
-            var result = isNew
-                ? await Api.AddAsync(editing)
-                : await Api.UpdateAsync(editing);
+            var result = await saveFeedback.WhileSavingAsync(StateHasChanged, () => isNew ? Api.AddAsync(editing) : Api.UpdateAsync(editing));
             if (!result.Success)
             {
                 errorMessage = result.Message;
@@ -276,8 +282,11 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             ViewNotification.Success(notificationService, isNew ? "已新增公告。" : "已更新公告。");
-            await ReloadAsync();
             AnnouncementSignal.RequestRefresh();
+
+            // 存檔成功直接關窗，清單在背景重讀，讀回來後剛存的那一則淡綠（0.10.65 起；新增時 AddAsync 已把新的 Id 寫回 editing）。
+            _ = ReloadAsync();
+            _ = saveFeedback.HighlightAsync(editing.Id, () => InvokeAsync(StateHasChanged));
             return true;
         }
 

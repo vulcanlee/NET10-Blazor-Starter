@@ -38,9 +38,23 @@ public class BrowserFiles : IAsyncDisposable
     public virtual async Task ReleaseAsync(IEnumerable<string> ids)
         => await (await ModuleAsync()).InvokeVoidAsync("release", ids.ToArray());
 
-    /// <summary>送出 multipart（<c>data</c>＋<c>files</c>＋<c>removedFileIds</c>）。連不上伺服器時丟 <see cref="JSException"/>。</summary>
-    public virtual async Task<RawResponse> SendAsync(string method, string url, string? token, string data, IEnumerable<string> fileIds, IEnumerable<int> removedFileIds)
-        => await (await ModuleAsync()).InvokeAsync<RawResponse>("send", method, apiAddress.Absolute(url).AbsoluteUri, token, data, fileIds.ToArray(), removedFileIds.ToArray());
+    /// <summary>
+    /// 送出 multipart（<c>data</c>＋<c>files</c>＋<c>removedFileIds</c>）。連不上伺服器時丟 <see cref="JSException"/>。
+    /// <paramref name="onProgress"/>（0.10.65 起）：上傳期間約每 200 毫秒收到一次（已上傳, 總位元組），傳完的那一次一定收到。
+    /// </summary>
+    public virtual async Task<RawResponse> SendAsync(string method, string url, string? token, string data, IEnumerable<string> fileIds, IEnumerable<int> removedFileIds,
+        Action<long, long>? onProgress = null)
+    {
+        using var sink = onProgress is null ? null : DotNetObjectReference.Create(new UploadProgressSink(onProgress));
+        return await (await ModuleAsync()).InvokeAsync<RawResponse>("send", method, apiAddress.Absolute(url).AbsoluteUri, token, data, fileIds.ToArray(), removedFileIds.ToArray(), sink);
+    }
+
+    /// <summary>JS 回報上傳進度的接收端（<c>browser-files.js</c> 的 <c>send</c> 呼叫 <c>Report</c>）。</summary>
+    public sealed class UploadProgressSink(Action<long, long> onProgress)
+    {
+        [JSInvokable]
+        public void Report(double loaded, double total) => onProgress((long)loaded, (long)total);
+    }
 
     /// <summary>
     /// 讓瀏覽器以這個網址（伺服器給的路徑）下載。成功回 null；失敗回要顯示給使用者的訊息（0.10.10 起）。

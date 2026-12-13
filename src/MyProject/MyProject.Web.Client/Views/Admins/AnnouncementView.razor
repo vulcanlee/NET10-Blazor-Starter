@@ -32,6 +32,7 @@ else
                    ScrollX="990"
                    Class="announcement-table"
                    DataSource="@items"
+                   RowClassName="SavedRowClass"
                    Loading="@(isLoading && hasLoaded)"
                    EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
@@ -82,6 +83,7 @@ else
                MaskClosable="false"
                OkText="@("儲存")"
                OkButtonProps="@(new ButtonProps { Disabled = formLoad.IsLoading })"
+               ConfirmLoading="@saveFeedback.IsSaving"
                CancelText="@("取消")"
                OnOk="OnModalOkAsync"
                OnCancel="OnModalCancelAsync">

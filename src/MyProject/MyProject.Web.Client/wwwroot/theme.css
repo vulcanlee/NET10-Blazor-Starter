@@ -422,6 +422,35 @@
     transform: none;
 }
 
+/* 處理中（0.10.65 起，ButtonBusyState）：按下超過 0.3 秒才出現，按鈕停用但維持主色、游標顯示等待，
+   圖示換成同尺寸的轉圈。要排在上面的停用規則之後（同權重，靠順序贏）。 */
+.crud-action-button.crud-action-button.is-busy,
+.toolbar-icon-button.toolbar-icon-button.is-busy {
+    color: var(--app-accent);
+    cursor: progress;
+}
+
+.action-busy-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: action-busy-spin 0.8s linear infinite;
+}
+
+@keyframes action-busy-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .action-busy-spinner {
+        animation-duration: 2.4s;
+    }
+}
+
 /* ── 清單頁工具列與表格容器 ──
    既有 10 個檢視各自帶 .<前綴>-view-toolbar（my-user、role-view…），刻意**不**重新命名
    —— 那是純 churn、零視覺收益。新模組（scripts/New-CrudModule.ps1）一律用這一組共用類別。

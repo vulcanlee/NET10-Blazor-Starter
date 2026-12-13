@@ -180,6 +180,17 @@ else
            CancelText="@("取消")"
            OnOk="OnModalOKHandleAsync"
            OnCancel="OnModalCancelHandleAsync">
+        @* 0.10.65 起：有附件要上傳時，存檔期間在最上方顯示上傳進度（樣式在 OverlayStyles 的 .upload-progress）。 *@
+        @if (uploadProgress is not null)
+        {
+            <div class="upload-progress" role="status" aria-live="polite">
+                <div class="upload-progress-text">@UploadProgressText</div>
+                <div class="upload-progress-track">
+                    <div class="upload-progress-fill" style="width: @(UploadPercent)%"></div>
+                </div>
+            </div>
+        }
+
         @* 0.10.60 起先開窗再讀資料：讀取中顯示表單骨架，表單本體讀完才渲染（FormLoading）。 *@
         <FormLoading Loading="@formLoad.IsLoading" Fields="10">
             <EditForm Model="@CurrentRecord" Context="editContext">

@@ -399,6 +399,39 @@
         padding: 14px 28px !important;
     }
 
+    /* 附件上傳進度（0.10.65 起，專案項目）：固定在對話窗內容的頂端，不必捲到附件區才看得到。
+       負的 margin／top 抵銷 .ant-modal-body 的留白（20px 28px），讓進度列貼齊標題列下緣。 */
+    .form-modal .upload-progress {
+        position: sticky;
+        top: -20px;
+        z-index: 2;
+        margin: -20px -28px 16px;
+        padding: 12px 28px;
+        background: var(--ov-tint-glass);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--ov-line);
+    }
+
+    .form-modal .upload-progress-text {
+        margin-bottom: 6px;
+        color: var(--ov-accent);
+        font-weight: 700;
+    }
+
+    .form-modal .upload-progress-track {
+        height: 6px;
+        border-radius: 999px;
+        background: var(--ov-line);
+        overflow: hidden;
+    }
+
+    .form-modal .upload-progress-fill {
+        height: 100%;
+        border-radius: inherit;
+        background: var(--ov-accent);
+        transition: width 0.2s ease;
+    }
+
     /* ── 區塊分組 ── */
     .form-modal .form-section {
         margin: 0 0 1.5rem;

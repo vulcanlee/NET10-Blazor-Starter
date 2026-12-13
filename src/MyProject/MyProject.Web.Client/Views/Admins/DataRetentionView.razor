@@ -166,6 +166,7 @@ else
                OkText="@("清除")"
                CancelText="@("取消")"
                OkButtonProps="@(new ButtonProps { Danger = true, Disabled = !CanRunCustomPurge })"
+               ConfirmLoading="@purgeFeedback.IsSaving"
                OnOk="OnCustomPurgeOkAsync"
                OnCancel="@(() => customVisible = false)">
             <div class="data-retention-purge-body">

@@ -5,6 +5,7 @@ using MyProject.Dtos.Admins;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Views.Admins
@@ -108,6 +109,8 @@ namespace MyProject.Web.Client.Views.Admins
             {
                 isLoading = false;
                 hasLoaded = true;
+                // 存檔後在背景重讀（不等待）時沒有事件替它重畫，要自己畫（0.10.65 起）。
+                StateHasChanged();
             }
         }
 
@@ -143,6 +146,9 @@ namespace MyProject.Web.Client.Views.Admins
             modalVisible = true;
         }
 
+        /// <summary>「存成新版本」送出中轉圈、不能再按（0.10.65 起，可用性報告 P1）。</summary>
+        private readonly FormSaveFeedback saveFeedback = new();
+
         private async Task OnModalOkAsync()
         {
             // 第一行先把 Visible 搶回來（見 FormModalFlow）。
@@ -159,13 +165,18 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>存成新版本（建立者由伺服器取目前登入的帳號；伺服器寫 <c>Prompt.Update</c> 稽核）。</summary>
         private async Task<bool> SaveAsync()
         {
+            if (saveFeedback.IsSaving)
+            {
+                return false;
+            }
+
             errorMessage = string.Empty;
-            var result = await Api.SaveAsync(editingKey, new PromptTemplateSaveRequestDto
+            var result = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.SaveAsync(editingKey, new PromptTemplateSaveRequestDto
             {
                 Content = editing.Content ?? string.Empty,
                 Note = editing.Note,
                 ExpectedActiveVersion = editingBaseVersion,
-            });
+            }));
             if (!result.Success || result.Data is not { } saved)
             {
                 errorMessage = result.UserMessage();
@@ -173,7 +184,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             ViewNotification.Success(notificationService, $"已存成第 {saved.Version} 版，下一次 AI 分析就會使用。");
-            await ReloadAsync();
+            _ = ReloadAsync(); // 存檔成功直接關窗，清單在背景重讀（0.10.65 起）
             return true;
         }
 

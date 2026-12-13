@@ -6,6 +6,7 @@ using MyProject.Dtos.Admins;
 using MyProject.Share.Helpers;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
+using MyProject.Web.Client.Commons;
 using MyProject.Web.Components.Commons;
 using MyProject.Web.Configuration.Parameters;
 
@@ -115,6 +116,8 @@ namespace MyProject.Web.Client.Views.Admins
             {
                 isLoading = false;
                 hasLoaded = true;
+                // 存檔後在背景重讀（不等待）時沒有事件替它重畫，要自己畫（0.10.65 起）。
+                StateHasChanged();
             }
         }
 
@@ -141,6 +144,9 @@ namespace MyProject.Web.Client.Views.Admins
             modalVisible = true;
         }
 
+        /// <summary>「儲存」送出中轉圈、不能再按（0.10.65 起，可用性報告 P1）。</summary>
+        private readonly FormSaveFeedback saveFeedback = new();
+
         private async Task OnModalOkAsync()
         {
             // 第一行先把 Visible 搶回來（見 FormModalFlow）。
@@ -160,6 +166,12 @@ namespace MyProject.Web.Client.Views.Admins
             if (editing is not { } item)
             {
                 return true;
+            }
+
+            // 送出中再按（例如鍵盤 Enter）：不重送、窗留著。
+            if (saveFeedback.IsSaving)
+            {
+                return false;
             }
 
             editErrorMessage = string.Empty;
@@ -185,7 +197,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
             }
 
-            var result = await Api.SaveAsync(definition.Key, raw, item.Override?.ConcurrencyStamp);
+            var result = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.SaveAsync(definition.Key, raw, item.Override?.ConcurrencyStamp));
             if (!result.Success)
             {
                 editErrorMessage = result.UserMessage();
@@ -193,7 +205,8 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             ViewNotification.Success(notificationService, result.Message);
-            await ReloadAsync();
+            // 存檔成功直接關窗，清單在背景重讀（0.10.65 起，同其他資料頁的 FormSaveFeedback）。
+            _ = ReloadAsync();
             return true;
         }
 
