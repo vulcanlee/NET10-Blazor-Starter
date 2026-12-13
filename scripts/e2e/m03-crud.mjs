@@ -135,13 +135,28 @@ try {
   await closeToasts(page);
   recorder.add('C6', '團隊批次刪除（先下屬後上層）', batchToast && remainingBatch === 0, `通知「已刪除 2 筆」=${batchToast}；未刪除的剩 ${remainingBatch} 筆`);
 
-  // 依目前的名稱在「業務部」「業務處」之間切換，同一個資料庫可以重跑。
+  // 改名後再改回「E2E 業務部」（2026/12/13 起）：跑完資料庫維持原名，同一個資料庫可以重跑，m04 等腳本要的團隊名稱也還在。
+  // 上一輪中途失敗、名稱停在「E2E 業務處」時，這一輪改回「E2E 業務部」就好。
+  const original = 'E2E 業務部';
   const salesName = query("SELECT Name FROM Team WHERE Code = 'SALES'")[0].Name;
-  const renamed = salesName === 'E2E 業務部' ? 'E2E 業務處' : 'E2E 業務部';
+  const renamed = salesName === original ? 'E2E 業務處' : original;
+  const marketingRow = async () => {
+    await openList(page, '/categories');
+    return (await rowTexts(page)).find((x) => x.includes('E2E 行銷')) ?? '';
+  };
   await editRecord(page, salesName, { 名稱: renamed });
-  await openList(page, '/categories');
-  const marketing = (await rowTexts(page)).find((x) => x.includes('E2E 行銷')) ?? '';
-  recorder.add('C7', '團隊改名同步分類的適用團隊', marketing.includes(renamed), `「${salesName}」改名為「${renamed}」後，「E2E 行銷」的適用團隊：${marketing.includes(renamed) ? renamed : marketing}`);
+  const afterRename = await marketingRow();
+  let afterRestore = afterRename;
+  if (renamed !== original) {
+    await openList(page, '/teams');
+    await editRecord(page, renamed, { 名稱: original });
+    afterRestore = await marketingRow();
+  }
+
+  const finalName = query("SELECT Name FROM Team WHERE Code = 'SALES'")[0].Name;
+  recorder.add('C7', '團隊改名同步分類的適用團隊',
+    afterRename.includes(renamed) && afterRestore.includes(original) && finalName === original,
+    `「${salesName}」改名為「${renamed}」後，「E2E 行銷」的適用團隊：${afterRename.includes(renamed) ? renamed : afterRename}；改回「${original}」後：${afterRestore.includes(original) ? original : afterRestore}；資料庫現在是「${finalName}」`);
 
   // C8：資料保留頁的「前往」帶 ?deleted=1：一進來就是已刪除的清單。
   await page.goto('/data-retention');

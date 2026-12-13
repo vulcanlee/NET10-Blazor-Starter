@@ -84,18 +84,39 @@ export const NOTICE = '.ant-notification-notice, .app-toast';
 /** 兩種卡片的關閉鈕。 */
 export const NOTICE_CLOSE = '.ant-notification-notice-close, .app-toast-close';
 
-/** 等右下角出現含指定文字的通知，回傳通知全文；逾時丟例外。 */
+/** 沒被 markOldToasts 標成舊的卡片。 */
+const FRESH_NOTICE = NOTICE.split(',').map((x) => `${x.trim()}:not([data-e2e-old])`).join(', ');
+
+/**
+ * 把畫面上現有的卡片標成舊的，之後 waitForToast 只認新跳出的（2026/12/13 起）。
+ * 同一句的舊卡片還沒消失時（例如上一步的「修改成功」），不標的話 waitForToast 會馬上比到它，誤認這一步已經成功。
+ */
+export async function markOldToasts(page) {
+  await page.locator(NOTICE).evaluateAll((nodes) => nodes.forEach((node) => node.setAttribute('data-e2e-old', '')));
+}
+
+/** 等右下角出現含指定文字的通知（不含 markOldToasts 標成舊的），回傳通知全文；逾時丟例外。 */
 export async function waitForToast(page, text, timeout = 15000) {
-  const toast = page.locator(NOTICE, { hasText: text }).last();
+  const toast = page.locator(FRESH_NOTICE, { hasText: text }).last();
   await toast.waitFor({ state: 'visible', timeout });
   return toast.innerText();
 }
 
-/** 關掉所有右下角通知（錯誤通知不會自動消失）。 */
+/**
+ * 關掉所有右下角通知（錯誤通知不會自動消失）。每次按「目前的第一個」關閉鈕（2026/12/13 起）：
+ * 以前先用 .all() 列出再逐一按，按掉一張後後面的位置就不存在，白等 30 秒；最後把滑鼠移開，免得停在卡片上讓倒數暫停（:hover）。
+ */
 export async function closeToasts(page) {
-  for (const close of await page.locator(NOTICE_CLOSE).all()) {
-    await close.click().catch(() => {});
+  for (let i = 0; i < 10; i++) {
+    const close = page.locator(NOTICE_CLOSE).first();
+    if (!(await close.count())) {
+      break;
+    }
+
+    await close.click({ timeout: 2000 }).catch(() => {});
   }
+
+  await page.mouse.move(0, 0);
 }
 
 /**
@@ -109,6 +130,7 @@ export async function addRecord(page, fields, { expect = '新增成功', extraCo
     await formField(page, label).fill(value);
   }
 
+  await markOldToasts(page);
   await submitForm(page);
   await confirm(page, '儲存');
   if (extraConfirm) {
@@ -126,6 +148,7 @@ export async function editRecord(page, rowText, fields, { expect = '修改成功
     await formField(page, label).fill(value);
   }
 
+  await markOldToasts(page);
   await submitForm(page);
   await confirm(page, '儲存');
   if (extraConfirm) {
@@ -156,6 +179,7 @@ export async function copyRecord(page, rowText, fields = {}, { label = '名稱',
     await formField(page, name).fill(value);
   }
 
+  await markOldToasts(page);
   await submitForm(page);
   await confirm(page, '儲存');
   if (extraConfirm) {
@@ -175,18 +199,21 @@ export async function closeForm(page) {
 
 export async function deleteRecord(page, rowText) {
   await clickRowAction(page, rowText, '刪除');
+  await markOldToasts(page);
   await confirm(page, '刪除');
   return waitForToast(page, '刪除');
 }
 
 export async function restoreRecord(page, rowText) {
   await clickRowAction(page, rowText, '還原');
+  await markOldToasts(page);
   await confirm(page, '還原');
   return waitForToast(page, '還原');
 }
 
 export async function purgeRecord(page, rowText) {
   await clickRowAction(page, rowText, '永久刪除');
+  await markOldToasts(page);
   await confirm(page, '永久刪除');
   return waitForToast(page, '永久刪除');
 }
