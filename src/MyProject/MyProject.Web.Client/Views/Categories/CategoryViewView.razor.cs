@@ -551,8 +551,9 @@ namespace MyProject.Web.Client.Views.Categories
                 foreach (var error in allErrors)
                 {
                     Logger.LogInformation("Category form validation failed. Error={Error}", error);
-                    ViewNotification.ValidationError(NotificationService, error);
                 }
+
+                ViewNotification.ValidationErrors(NotificationService, [.. allErrors]);
 
                 return false;
             }

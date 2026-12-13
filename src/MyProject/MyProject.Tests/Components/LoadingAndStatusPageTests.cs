@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -238,6 +239,36 @@ public sealed class LoadingAndStatusPageTests : ComponentTestBase
         Assert.NotNull(cut.Find("a.status-card-primary[href='/']"));
         Assert.DoesNotContain("Not Found", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Sorry", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 可用性報告 P3（0.10.66 起）：沒有權限時說出需要什麼權限、該找誰，並給［回首頁］；
+    /// 第一行維持「你沒有權限存取此頁面」（e2e 以這句判斷）。
+    /// </summary>
+    [Theory]
+    [InlineData("分類清單", "這一頁需要「分類清單」的使用權限")]
+    [InlineData(null, "這一頁只開放給系統管理員")]
+    public void AccessDenied_ShouldSayWhatIsNeeded_AndOfferAWayHome(string? permission, string reason)
+    {
+        var cut = Render<AccessDeniedNotice>(parameters => parameters.Add(x => x.Permission, permission));
+
+        Assert.Equal("你沒有權限存取此頁面", cut.Find("h1").TextContent.Trim());
+        Assert.StartsWith(reason, cut.Find(".access-denied-reason").TextContent, StringComparison.Ordinal);
+        Assert.Contains("請聯絡系統管理員", cut.Find(".access-denied-reason").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("a.status-card-primary[href='/']"));
+    }
+
+    /// <summary>可用性報告 P3（0.10.66 起）：頁面錯誤的提示附［重新載入］，按下去整頁重新載入。</summary>
+    [Fact]
+    public void PageErrorAlert_ShouldOfferAReload()
+    {
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        var cut = Render<ClientPageErrorAlert>(parameters => parameters.Add(x => x.Exception, new InvalidOperationException("boom")));
+
+        Assert.Equal("重新載入", cut.Find("button.page-error-reload").TextContent.Trim());
+        cut.Find("button.page-error-reload").Click();
+
+        Assert.True(Assert.Single(navigation.History).Options.ForceLoad);
     }
 
     /// <summary>

@@ -102,7 +102,7 @@ public class AiCallLogsController : ControllerBase
             catch (Exception ex)
             {
                 logger.LogError(ex, "AI call log content search failed.");
-                return this.ApiServerError<AiCallLogPageDto>($"內文搜尋失敗：{ex.GetType().Name}。", ex);
+                return this.ApiServerError<AiCallLogPageDto>("內文搜尋失敗，請稍後再試或聯絡系統管理員。", ex);
             }
 
             query.Ids = scan.Ids;
@@ -286,7 +286,7 @@ public class AiCallLogsController : ControllerBase
         catch (Exception ex)
         {
             logger.LogError(ex, "AI call log PDF export failed.");
-            return this.ApiServerError($"PDF 匯出失敗：{ex.GetType().Name}。", ex);
+            return this.ApiServerError("PDF 匯出失敗，請稍後再試或聯絡系統管理員。", ex);
         }
 
         logger.LogInformation("AI call log PDF exported. CallLogId={CallLogId}, Bytes={Bytes}", id, bytes.Length);
@@ -360,7 +360,7 @@ public class AiCallLogsController : ControllerBase
         catch (Exception ex)
         {
             logger.LogError(ex, "AI call logs merged PDF export failed. Source={Source}, Rows={Rows}", request.Source, ids.Count);
-            return this.ApiServerError($"PDF 匯出失敗：{ex.GetType().Name}。", ex);
+            return this.ApiServerError("PDF 匯出失敗，請稍後再試或聯絡系統管理員。", ex);
         }
 
         var exported = items.Select(x => x.Item.Id).ToList();

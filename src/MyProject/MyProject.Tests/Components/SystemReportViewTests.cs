@@ -48,7 +48,7 @@ public sealed class SystemReportViewTests : ComponentTestBase
 
         var cut = Render<SystemReportView>();
 
-        Assert.Contains("alert-danger", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("你沒有權限存取此頁面", cut.Find("h1").TextContent, StringComparison.Ordinal);
         Assert.Empty(handler.Requests);
     }
 

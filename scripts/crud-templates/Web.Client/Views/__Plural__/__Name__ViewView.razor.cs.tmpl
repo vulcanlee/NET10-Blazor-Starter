@@ -366,11 +366,8 @@ public partial class __Name__ViewView
 
         if (LocalEditContext is not null && await LocalEditContext.ValidateAsync() == false) // .NET 11：Validate() 已過時，ValidateAsync 也會跑非同步驗證
         {
-            foreach (var error in LocalEditContext.GetValidationMessages())
-            {
-                ViewNotification.ValidationError(NotificationService, error);
-            }
-
+            // 不論錯幾個欄位只跳一則（各欄位原因已在欄位下方）。
+            ViewNotification.ValidationErrors(NotificationService, [.. LocalEditContext.GetValidationMessages()]);
             return false;
         }
 

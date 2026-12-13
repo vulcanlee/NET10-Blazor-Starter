@@ -283,7 +283,7 @@ try {
   const reader = await readerCtx.newPage();
   await login(reader, { account: readerAccount, password: readerPassword });
   await reader.goto('/myusers');
-  await reader.locator('.alert-danger').waitFor({ timeout: 60000 });
+  await reader.locator('.status-card:has(.access-denied-reason)').waitFor({ timeout: 60000 });
   const statuses = [];
   for (const [path, body] of [['/api/v1/users/search', {}], ['/api/v1/roles/search', {}], ['/api/v1/audit-logs/search', {}], ['/api/v1/email-logs/search', {}]]) {
     statuses.push(await apiAsPageUser(reader, path, { method: 'POST', body }));

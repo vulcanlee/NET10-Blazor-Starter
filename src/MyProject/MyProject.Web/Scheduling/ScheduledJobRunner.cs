@@ -174,7 +174,8 @@ public sealed class ScheduledJobRunner
         catch (Exception ex)
         {
             status = JobRunStatuses.Failed;
-            message = $"執行時發生未預期的錯誤（{ex.GetType().Name}），請以錯誤追蹤碼 {traceId} 到「系統例外紀錄」查看詳細內容。";
+            // 畫面上不放例外類型（0.10.66 起，可用性報告 P3）：詳細內容由追蹤碼到系統例外紀錄查。
+            message = $"執行時發生未預期的錯誤，請以錯誤追蹤碼 {traceId} 到「系統例外紀錄」查看詳細內容。";
             logger.LogError(ex, "Scheduled job failed. JobName={JobName}, RunId={RunId}", descriptor.Name, runId);
         }
         finally

@@ -406,7 +406,7 @@ namespace MyProject.Web.Client.Views.Analytics
             catch (Exception ex)
             {
                 logger.LogError(ex, "AI call logs merged PDF download failed.");
-                ViewNotification.UnexpectedError(notifications, $"PDF 匯出失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(notifications, $"PDF 匯出失敗，請稍後再試或聯絡系統管理員。", ex);
             }
         }
 

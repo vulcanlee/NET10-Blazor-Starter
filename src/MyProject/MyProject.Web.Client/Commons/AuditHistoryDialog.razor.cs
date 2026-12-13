@@ -106,7 +106,7 @@ public partial class AuditHistoryDialog
                 return;
             }
 
-            ViewNotification.UnexpectedError(NotificationService, $"載入異動歷程失敗：{ex.GetType().Name}。", ex);
+            ViewNotification.UnexpectedError(NotificationService, $"載入異動歷程失敗，請稍後再試或聯絡系統管理員。", ex);
             items = [];
             total = 0;
         }

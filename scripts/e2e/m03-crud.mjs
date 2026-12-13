@@ -202,8 +202,8 @@ try {
   const no = await noCtx.newPage();
   await login(no, { account: 'e2e-noperm', password: 'NoPerm!E2e2026' });
   await no.goto('/categories');
-  await no.locator('.alert-danger').waitFor({ timeout: 60000 });
-  const deniedText = await no.locator('.alert-danger').innerText();
+  await no.locator('.status-card:has(.access-denied-reason)').waitFor({ timeout: 60000 });
+  const deniedText = await no.locator('.status-card:has(.access-denied-reason)').innerText();
   await no.waitForTimeout(1500);
   const deniedAudit = query(`SELECT COUNT(*) AS n FROM AuditLog WHERE Action = 'Permission.Denied' AND TargetId = '/categories' AND Detail = 'via=WASM' AND OccurredAt >= ?`, startedAt)[0].n;
   await screenshot(no, 'm03-c13-沒有權限');

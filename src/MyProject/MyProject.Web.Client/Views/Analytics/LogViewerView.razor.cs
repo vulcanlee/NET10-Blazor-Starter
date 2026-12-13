@@ -311,7 +311,7 @@ namespace MyProject.Web.Client.Views.Analytics
             catch (Exception ex)
             {
                 Logger.LogError(ex, "Log export failed.");
-                ViewNotification.UnexpectedError(NotificationService, $"匯出失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(NotificationService, $"匯出失敗，請稍後再試或聯絡系統管理員。", ex);
             }
         }
 
@@ -597,7 +597,7 @@ namespace MyProject.Web.Client.Views.Analytics
             catch (Exception ex)
             {
                 Logger.LogError(ex, "AI analysis PDF export failed.");
-                ViewNotification.UnexpectedError(NotificationService, $"PDF 匯出失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(NotificationService, $"PDF 匯出失敗，請稍後再試或聯絡系統管理員。", ex);
             }
             finally
             {

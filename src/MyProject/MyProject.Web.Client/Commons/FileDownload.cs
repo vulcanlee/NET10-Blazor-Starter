@@ -47,7 +47,7 @@ public static class FileDownload
         }
         catch (Exception ex)
         {
-            ViewNotification.UnexpectedError(notifications, $"{failureLabel}：{ex.GetType().Name}。", ex);
+            ViewNotification.UnexpectedError(notifications, $"{failureLabel}，請稍後再試或聯絡系統管理員。", ex);
             return new DownloadResult(false, 0, ex);
         }
     }

@@ -542,7 +542,7 @@ namespace MyProject.Web.Client.Views.Admins
             catch (Exception ex)
             {
                 logger.LogError(ex, "AI exception analysis PDF export failed.");
-                ViewNotification.UnexpectedError(notificationService, $"PDF 匯出失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(notificationService, $"PDF 匯出失敗，請稍後再試或聯絡系統管理員。", ex);
             }
             finally
             {

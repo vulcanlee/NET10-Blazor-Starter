@@ -4,9 +4,7 @@
 }
 else if (string.IsNullOrEmpty(RoleMessage) == false)
 {
-    <div class="alert alert-danger" role="alert">
-        @RoleMessage
-    </div>
+    <AccessDeniedNotice Permission="@MagicObjectHelper.角色_團隊清單" />
 }
 else
 {

@@ -4,9 +4,11 @@
 }
 else if (string.IsNullOrEmpty(RoleMessage) == false)
 {
-    <div class="alert alert-danger" role="alert">
-        @RoleMessage
-    </div>
+#IF ADMIN
+    <AccessDeniedNotice />
+#ELSE
+    <AccessDeniedNotice Permission="@MagicObjectHelper.__PermConst__" />
+#ENDIF
 }
 else
 {

@@ -266,7 +266,7 @@ namespace MyProject.Web.Client.Views.Analytics
             catch (Exception ex)
             {
                 logger.LogError(ex, "Failed to copy AI call log block.");
-                ViewNotification.UnexpectedError(notificationService, $"複製失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(notificationService, $"複製失敗，請稍後再試或聯絡系統管理員。", ex);
             }
         }
 
@@ -301,7 +301,7 @@ namespace MyProject.Web.Client.Views.Analytics
             catch (Exception ex)
             {
                 logger.LogError(ex, "AI call log download failed. CallLogId={CallLogId}", currentItem.Id);
-                ViewNotification.UnexpectedError(notificationService, $"下載失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(notificationService, $"下載失敗，請稍後再試或聯絡系統管理員。", ex);
             }
             finally
             {
@@ -335,7 +335,7 @@ namespace MyProject.Web.Client.Views.Analytics
             catch (Exception ex)
             {
                 logger.LogError(ex, "AI call log PDF export failed.");
-                ViewNotification.UnexpectedError(notificationService, $"PDF 匯出失敗：{ex.GetType().Name}。", ex);
+                ViewNotification.UnexpectedError(notificationService, $"PDF 匯出失敗，請稍後再試或聯絡系統管理員。", ex);
             }
             finally
             {

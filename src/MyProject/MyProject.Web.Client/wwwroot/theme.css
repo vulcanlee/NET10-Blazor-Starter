@@ -512,12 +512,31 @@
     }
 }
 
-/* ── Bootstrap 的 alert（無權限時整頁只有這一塊）── */
+/* ── Bootstrap 的 alert（頁面錯誤邊界等提示；無權限畫面 0.10.66 起改用 AccessDeniedNotice）── */
 .alert-danger {
     background-color: var(--app-tint) !important;
     border-color: var(--app-line) !important;
     border-radius: var(--app-radius-control) !important;
     color: var(--app-error) !important;
+}
+
+/* 頁面錯誤邊界（ClientPageErrorAlert）的［重新載入］（0.10.66 起）。 */
+.page-error-actions {
+    margin-top: 10px;
+}
+
+.page-error-reload {
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: var(--app-radius-control);
+    color: inherit;
+    cursor: pointer;
+    font-weight: 700;
+    padding: 4px 14px;
+}
+
+.page-error-reload:hover {
+    background: var(--app-line);
 }
 
 /* 浮層（AntContainer）錯誤邊界的提示：浮層本身已無法渲染，改成固定在畫面底部的一條（0.9.77）。
