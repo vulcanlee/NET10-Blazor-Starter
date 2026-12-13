@@ -272,6 +272,46 @@ namespace MyProject.Web.Client.Views.Categories
         }
 
         /// <summary>
+        /// 「複製」（0.10.64 起）：以這一筆為範本開新增視窗，改完按「儲存」才建立（規則見 <see cref="RecordCopies.Category"/>）。
+        /// 和修改一樣向伺服器重讀這一筆；適用團隊只帶新紀錄能選的（管理員是全部，其他人是自己範圍內的）。
+        /// </summary>
+        async Task OnCopyAsync(CategoryAdapterModel categoryAdapterModel)
+        {
+            if (Reachability.BlockIfUnreachable(NotificationService))
+            {
+                return;
+            }
+
+            var load = formLoad.Begin();
+            modalTitle = $"複製分類（來源：{categoryAdapterModel.Name}）";
+            modalVisible = true;
+            await LoadFormOptionsAsync();
+            var result = await Api.GetAsync(categoryAdapterModel.Id);
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
+            if (!result.Success || result.Data is null)
+            {
+                formLoad.Cancel();
+                modalVisible = false;
+                ViewNotification.Error(NotificationService, result.UserMessage());
+                await ReloadAsync();
+                return;
+            }
+
+            var selectableTeams = isAdmin ? availableTeams : availableTeams.Where(t => myTeams.Contains(t, StringComparer.OrdinalIgnoreCase));
+            CurrentRecord = RecordCopies.Category(CategoryDtoMapper.ToModel(result.Data), selectableTeams);
+            isNewRecordMode = true;
+            // ⚠️ 必須是讀完前的最後一步：範本內容不算使用者的變更（直接取消不必確認）。
+            dirtyTracker.Capture(CurrentRecord);
+
+            formLoad.Complete(load);
+            Logger.LogDebug("Opened copy modal for category. SourceCategoryId={CategoryId}", categoryAdapterModel.Id);
+        }
+
+        /// <summary>
         /// 點狀態標籤切換啟用／停用（0.9.120 起）：停用先確認，啟用直接切換；只改狀態，不經修改窗。
         /// </summary>
         async Task OnToggleEnabledAsync(CategoryAdapterModel record)

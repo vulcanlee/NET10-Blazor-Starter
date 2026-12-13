@@ -135,6 +135,37 @@ export async function editRecord(page, rowText, fields, { expect = '修改成功
   return waitForToast(page, expect);
 }
 
+/**
+ * 複製一筆（0.10.64 起）：按該列的「複製」→ 等視窗帶入範本 → 填 fields（例如改名，避免和原本那筆混在一起）→ 儲存 → 確認儲存。
+ * 回傳視窗帶入的 label 欄位原值（應為「原名稱 - 複本」）。
+ */
+export async function copyRecord(page, rowText, fields = {}, { label = '名稱', expect = '新增成功', extraConfirm } = {}) {
+  await clickRowAction(page, rowText, '複製');
+  await page.locator('.form-modal').waitFor({ state: 'visible', timeout: 15000 });
+  // 先開窗再讀（窗內是骨架）：等欄位帶入範本內容。
+  const field = formField(page, label);
+  let prefilled = '';
+  for (let i = 0; i < 150 && !prefilled; i++) {
+    prefilled = await field.inputValue().catch(() => '');
+    if (!prefilled) {
+      await page.waitForTimeout(100);
+    }
+  }
+
+  for (const [name, value] of Object.entries(fields)) {
+    await formField(page, name).fill(value);
+  }
+
+  await submitForm(page);
+  await confirm(page, '儲存');
+  if (extraConfirm) {
+    await confirmIfShown(page, extraConfirm);
+  }
+
+  await waitForToast(page, expect);
+  return prefilled;
+}
+
 /** 關掉表單對話窗（按右上角 ✕；有未儲存變更時選「放棄變更」）。Esc 要焦點在對話窗裡才有效，所以不用它。 */
 export async function closeForm(page) {
   await page.locator('.form-modal .ant-modal-close').click();

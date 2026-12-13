@@ -97,6 +97,8 @@ public sealed class FormOptionsConventionTests
         // 0.10.60 起先開窗再讀：開始讀取、標題、開窗之後，第一個 await 是 LoadFormOptionsAsync（0.10.63 起最前面可先擋下連不上伺服器的情況）。
         Assert.Matches(@"Task OnAddAsync\(\)\s*\{" + ReachabilityGuard + @"(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
         Assert.Matches(@"Task OnEditAsync\([^)]*\)\s*\{" + ReachabilityGuard + @"(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
+        // 0.10.64 起每一筆都有「複製」，開窗方式同修改。
+        Assert.Matches(@"Task OnCopyAsync\([^)]*\)\s*\{" + ReachabilityGuard + @"(\s*//[^\r\n]*)?\s*var load = formLoad\.Begin\(\);\s*modalTitle = [^;]*;\s*modalVisible = true;\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\);", template);
         Assert.Matches(@"(?s)ViewNotification\.Error\(NotificationService, result\.Message\);\s*#IF TEAMS\s*await LoadFormOptionsAsync\(\)", template);
     }
 

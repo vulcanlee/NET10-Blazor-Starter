@@ -29,7 +29,7 @@ else
         <div class="announcement-table-wrap">
             <Table @ref="table"
                    TItem="AnnouncementAdapterModel"
-                   ScrollX="950"
+                   ScrollX="990"
                    Class="announcement-table"
                    DataSource="@items"
                    Loading="@(isLoading && hasLoaded)"
@@ -54,10 +54,13 @@ else
                     </Column>
                     <Column TData="string" Title="對象" Width="140">@context.TargetName</Column>
                     <Column TData="string" Title="建立者" Width="110">@context.CreatedByAccount</Column>
-                    <ActionColumn Title="操作" Width="100" Fixed="ColumnFixPlacement.Right">
+                    <ActionColumn Title="操作" Width="140" Fixed="ColumnFixPlacement.Right">
                         <Space>
                             <SpaceItem>
                                 <CrudActionButton Title="修改" Icon="edit" OnClick="@(() => OnEditAsync(context))" />
+                            </SpaceItem>
+                            <SpaceItem>
+                                <CrudActionButton Title="複製" Icon="content_copy" OnClick="@(() => OnCopyAsync(context))" />
                             </SpaceItem>
                             <SpaceItem>
                                 <CrudActionButton Title="刪除" Icon="delete" OnClick="@(async () => await OnDeleteAsync(context))" />

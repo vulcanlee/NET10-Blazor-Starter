@@ -105,6 +105,9 @@ namespace MyProject.Web.Client.Views.Teams
         public EditContext? LocalEditContext { get; set; }
         bool isNewRecordMode;
 
+        /// <summary>新增視窗是由「複製」開的（0.10.64 起）：名稱下方顯示「成員不會複製」。</summary>
+        bool isCopyMode;
+
         /// <summary>
         /// 未儲存變更偵測。開窗時 Capture、按取消／儲存時比對，
         /// 「改了又改回原值」視為無變更，不會白問使用者一次。
@@ -290,6 +293,7 @@ namespace MyProject.Web.Client.Views.Teams
             }
 
             isNewRecordMode = false;
+            isCopyMode = false;
             CurrentRecord = TeamDtoMapper.ToModel(result.Data);
             parentCandidates = candidates;
             // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
@@ -297,6 +301,52 @@ namespace MyProject.Web.Client.Views.Teams
 
             formLoad.Complete(load);
             Logger.LogDebug("Opened edit modal for team. TeamId={TeamId}", teamAdapterModel.Id);
+        }
+
+        /// <summary>
+        /// 「複製」（0.10.64 起）：以這一筆為範本開新增視窗，改完按「儲存」才建立（規則見 <see cref="RecordCopies.Team"/>：
+        /// 代號留空、成員不複製）。和修改一樣向伺服器重讀這一筆；上層團隊只帶新團隊能選的候選。
+        /// </summary>
+        async Task OnCopyAsync(TeamAdapterModel teamAdapterModel)
+        {
+            if (Reachability.BlockIfUnreachable(NotificationService))
+            {
+                return;
+            }
+
+            var load = formLoad.Begin();
+            modalTitle = $"複製團隊（來源：{teamAdapterModel.Name}）";
+            modalVisible = true;
+            var result = await Api.GetAsync(teamAdapterModel.Id);
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
+            if (!result.Success || result.Data is null)
+            {
+                formLoad.Cancel();
+                modalVisible = false;
+                ViewNotification.Error(NotificationService, result.UserMessage());
+                await ReloadAsync();
+                return;
+            }
+
+            var candidates = await LoadParentCandidatesAsync(0);
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
+            CurrentRecord = RecordCopies.Team(TeamDtoMapper.ToModel(result.Data), candidates.Select(x => x.Id));
+            isNewRecordMode = true;
+            isCopyMode = true;
+            parentCandidates = candidates;
+            // ⚠️ 必須是讀完前的最後一步：範本內容不算使用者的變更（直接取消不必確認）。
+            dirtyTracker.Capture(CurrentRecord);
+
+            formLoad.Complete(load);
+            Logger.LogDebug("Opened copy modal for team. SourceTeamId={TeamId}", teamAdapterModel.Id);
         }
 
         /// <summary>名稱欄位的非同步檢查（<see cref="AsyncFieldCheck"/>）：回「名稱已存在」的訊息，沒衝突回 null（0.10.15 起）。</summary>
@@ -533,6 +583,7 @@ namespace MyProject.Web.Client.Views.Teams
 
             CurrentRecord = new();
             isNewRecordMode = true;
+            isCopyMode = false;
             parentCandidates = candidates;
             // ⚠️ 必須是讀完前的最後一步：任何預設值都要先塞完，否則會被當成使用者的變更。
             dirtyTracker.Capture(CurrentRecord);
