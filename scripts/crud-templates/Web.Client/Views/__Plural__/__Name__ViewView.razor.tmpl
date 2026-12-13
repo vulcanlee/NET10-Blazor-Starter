@@ -54,9 +54,9 @@ else
             *@
             <Table TItem="__Name__AdapterModel"
 #IF TEAMS
-                   ScrollX="940"
+                   ScrollX="970"
 #ELSE
-                   ScrollX="870"
+                   ScrollX="900"
 #ENDIF
                    RemoteDataSource="true"
                    DataSource="@records"
@@ -112,7 +112,7 @@ else
                     <Column TData="DateTime?" DataIndex="@nameof(__Name__AdapterModel.DeletedAt)" Title="刪除時間" Width="210" Format="@ClientCulture.DateTimeFormat" />
                     <Column TData="string" DataIndex="@nameof(__Name__AdapterModel.DeletedBy)" Title="刪除者" Width="120" Ellipsis />
                 }
-                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="140">
+                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="170">
                     <Space>
                         @if (showDeleted)
                         {
@@ -131,6 +131,11 @@ else
                             <RequirePermission Page="@MagicObjectHelper.__PermConst__" Action="@PermissionActions.Edit">
                                 <SpaceItem>
                                     <CrudActionButton Title="修改" Icon="edit" OnClick="@(async () => await OnEditAsync(context))" />
+                                </SpaceItem>
+                            </RequirePermission>
+                            <RequirePermission Page="@MagicObjectHelper.__PermConst__" Action="@PermissionActions.Create">
+                                <SpaceItem>
+                                    <CrudActionButton Title="複製" Icon="content_copy" OnClick="@(async () => await OnCopyAsync(context))" />
                                 </SpaceItem>
                             </RequirePermission>
                             <RequirePermission Page="@MagicObjectHelper.__PermConst__" Action="@PermissionActions.Delete">

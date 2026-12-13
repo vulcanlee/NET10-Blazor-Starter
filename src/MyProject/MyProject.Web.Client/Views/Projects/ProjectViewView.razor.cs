@@ -117,6 +117,9 @@ public partial class ProjectViewView
     private ProjectAdapterModel CurrentRecord = new();
     public EditContext? LocalEditContext { get; set; }
     private bool isNewRecordMode;
+
+    /// <summary>新增視窗是由「複製」開的（0.10.64 起）：附件區顯示「附件不會複製」。</summary>
+    private bool isCopyMode;
     private string RoleMessage = string.Empty;
     private bool isAccessChecked;
 
@@ -337,6 +340,7 @@ public partial class ProjectViewView
         }
 
         isNewRecordMode = false;
+        isCopyMode = false;
         CurrentRecord = ProjectDtoMapper.ToModel(result.Data);
         await ClearPendingFilesAsync();
         removedFileIds.Clear();
@@ -349,6 +353,51 @@ public partial class ProjectViewView
 
         formLoad.Complete(load);
         Logger.LogDebug("Opened edit modal for project. ProjectId={ProjectId}", projectAdapterModel.Id);
+    }
+
+    /// <summary>
+    /// 「複製」（0.10.64 起）：以這一筆為範本開新增視窗，改完按「儲存」才建立（規則見 <see cref="RecordCopies.Project"/>：
+    /// 狀態重設未開始、完成度 0%、附件不複製）。和修改一樣向伺服器重讀這一筆；分類與團隊只帶新專案能選的。
+    /// </summary>
+    private async Task OnCopyAsync(ProjectAdapterModel projectAdapterModel)
+    {
+        if (Reachability.BlockIfUnreachable(NotificationService))
+        {
+            return;
+        }
+
+        var load = formLoad.Begin();
+        modalTitle = $"複製專案（來源：{projectAdapterModel.Title}）";
+        modalVisible = true;
+        await LoadFormOptionsAsync();
+        var result = await Api.GetAsync(projectAdapterModel.Id);
+        if (!formLoad.IsCurrent(load))
+        {
+            return;
+        }
+
+        if (!result.Success || result.Data is null)
+        {
+            formLoad.Cancel();
+            modalVisible = false;
+            ViewNotification.Error(NotificationService, result.UserMessage());
+            await ReloadAsync();
+            return;
+        }
+
+        var selectableTeams = isAdmin ? availableTeams : availableTeams.Where(t => myTeams.Contains(t, StringComparer.OrdinalIgnoreCase));
+        CurrentRecord = RecordCopies.Project(ProjectDtoMapper.ToModel(result.Data), availableCategories, selectableTeams);
+        await ClearPendingFilesAsync();
+        removedFileIds.Clear();
+        BuildModalCategoryOptions();
+        isNewRecordMode = true;
+        isCopyMode = true;
+
+        // ⚠️ 必須是讀完前的最後一步：範本內容不算使用者的變更（直接取消不必確認）；第二個參數見 OnEditAsync 的說明。
+        dirtyTracker.Capture(CurrentRecord, UploadStateFingerprint);
+
+        formLoad.Complete(load);
+        Logger.LogDebug("Opened copy modal for project. SourceProjectId={ProjectId}", projectAdapterModel.Id);
     }
 
     /// <summary>包住實際邏輯以捕捉未預期的例外：WASM 頁面的例外會讓整頁換成錯誤畫面，這裡改成右下角提示。</summary>
@@ -526,6 +575,7 @@ public partial class ProjectViewView
         removedFileIds.Clear();
         BuildModalCategoryOptions();
         isNewRecordMode = true;
+        isCopyMode = false;
 
         // ⚠️ 必須是讀完前的最後一步；第二個參數見 OnEditAsync 的說明。
         dirtyTracker.Capture(CurrentRecord, UploadStateFingerprint);

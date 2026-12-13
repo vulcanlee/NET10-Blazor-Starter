@@ -53,7 +53,7 @@ else
         <div class="view-table-wrap">
             <Table @ref="table"
                    TItem="CategoryAdapterModel"
-                   ScrollX="940"
+                   ScrollX="970"
                    Class="category-view-table"
                    RemoteDataSource="true"
                    DataSource="@categoryAdapterModels"
@@ -107,7 +107,7 @@ else
                     <Column TData="DateTime?" DataIndex="@nameof(CategoryAdapterModel.DeletedAt)" Title="刪除時間" Width="210" Format="@ClientCulture.DateTimeFormat" />
                     <Column TData="string" DataIndex="@nameof(CategoryAdapterModel.DeletedBy)" Title="刪除者" Width="120" Ellipsis />
                 }
-                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="140">
+                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="170">
                     @if (showDeleted)
                     {
                         <Space>
@@ -131,6 +131,12 @@ else
                                 <SpaceItem>
                                     <CrudActionButton Title="修改" Icon="edit"
                                                       OnClick="@(async () => await OnEditAsync(@context))" />
+                                </SpaceItem>
+                            </RequirePermission>
+                            <RequirePermission Page="@MagicObjectHelper.角色_分類清單" Action="@PermissionActions.Create">
+                                <SpaceItem>
+                                    <CrudActionButton Title="複製" Icon="content_copy"
+                                                      OnClick="@(async () => await OnCopyAsync(@context))" />
                                 </SpaceItem>
                             </RequirePermission>
                             <RequirePermission Page="@MagicObjectHelper.角色_分類清單" Action="@PermissionActions.Delete">

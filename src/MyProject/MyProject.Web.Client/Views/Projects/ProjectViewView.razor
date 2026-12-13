@@ -73,7 +73,7 @@ else
             <Table @ref="table"
                    TItem="ProjectAdapterModel"
                    Class="project-view-table"
-                   ScrollX="2180"
+                   ScrollX="2210"
                    RemoteDataSource="true"
                    DataSource="@projectAdapterModels"
                    RowClassName="SavedRowClass"
@@ -119,7 +119,7 @@ else
                     <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.DeletedAt)" Title="刪除時間" Width="210" Format="@ClientCulture.DateTimeFormat" />
                     <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.DeletedBy)" Title="刪除者" Width="120" Ellipsis />
                 }
-                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="140">
+                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="170">
                     @if (showDeleted)
                     {
                         <Space>
@@ -143,6 +143,12 @@ else
                                 <SpaceItem>
                                     <CrudActionButton Title="修改" Icon="edit"
                                                       OnClick="@(async () => await OnEditAsync(context))" />
+                                </SpaceItem>
+                            </RequirePermission>
+                            <RequirePermission Page="@MagicObjectHelper.角色_專案項目" Action="@PermissionActions.Create">
+                                <SpaceItem>
+                                    <CrudActionButton Title="複製" Icon="content_copy"
+                                                      OnClick="@(async () => await OnCopyAsync(context))" />
                                 </SpaceItem>
                             </RequirePermission>
                             <RequirePermission Page="@MagicObjectHelper.角色_專案項目" Action="@PermissionActions.Delete">
@@ -270,6 +276,10 @@ else
                             @* 0.10.3 起（WASM）：檔案留在瀏覽器（BrowserFiles），存檔時由瀏覽器直接上傳，不經過 WASM 記憶體。 *@
                             <InputFile @ref="fileInput" OnChange="OnProjectFilesSelectedAsync" multiple />
                             <div class="form-field-hint">可一次選擇多個檔案，每個檔案上限 1GB。</div>
+                            @if (isNewRecordMode && isCopyMode)
+                            {
+                                <div class="form-field-hint">附件不會複製，可在這裡另外加入。</div>
+                            }
                         </FormItem>
 
                         @if (pendingUploadFiles.Count > 0)

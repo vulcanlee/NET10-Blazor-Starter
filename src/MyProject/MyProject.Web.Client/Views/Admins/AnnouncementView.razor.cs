@@ -200,6 +200,32 @@ namespace MyProject.Web.Client.Views.Admins
             formLoad.Complete(load);
         }
 
+        /// <summary>
+        /// 「複製」（0.10.64 起）：以這一則為範本開新增視窗，改完按「儲存」才建立（規則見 <see cref="RecordCopies.Announcement"/>：
+        /// 從現在上架、上架長度不變；對象已不在選項裡就清掉讓使用者重選）。和修改一樣用清單上的這一則。
+        /// </summary>
+        private async Task OnCopyAsync(AnnouncementAdapterModel item)
+        {
+            if (Reachability.BlockIfUnreachable(notificationService))
+            {
+                return;
+            }
+
+            var load = formLoad.Begin();
+            modalTitle = $"複製公告（來源：{item.Title}）";
+            modalVisible = true;
+            await LoadFormOptionsAsync();
+            if (!formLoad.IsCurrent(load))
+            {
+                return;
+            }
+
+            var targets = item.TargetKind == AnnouncementTargetKinds.Role ? roleOptions : teamOptions;
+            Open(RecordCopies.Announcement(item, ServerNow(), targets.Select(x => x.Id)));
+            formLoad.Complete(load);
+            logger.LogDebug("Opened copy modal for announcement. SourceAnnouncementId={AnnouncementId}", item.Id);
+        }
+
         private void Open(AnnouncementAdapterModel model)
         {
             editing = model;

@@ -294,6 +294,58 @@ public partial class __Name__ViewView
     }
 
     /// <summary>
+    /// 「複製」：以這一筆為範本開新增視窗，改完按「儲存」才建立（每一筆都要有，CopyRecordConventionTests 守門）。
+    /// 名稱加「 - 複本」（RecordCopies.CopyName）、一律啟用、只帶新紀錄能選的選項；和修改一樣向伺服器重讀這一筆。
+    /// </summary>
+    private async Task OnCopyAsync(__Name__AdapterModel record)
+    {
+        if (Reachability.BlockIfUnreachable(NotificationService))
+        {
+            return;
+        }
+
+        var load = formLoad.Begin();
+        modalTitle = $"複製__Item__（來源：{record.Name}）";
+        modalVisible = true;
+#IF TEAMS
+        await LoadFormOptionsAsync();
+#ENDIF
+        var result = await Api.GetAsync(record.Id);
+        if (!formLoad.IsCurrent(load))
+        {
+            return;
+        }
+
+        if (!result.Success || result.Data is null)
+        {
+            formLoad.Cancel();
+            modalVisible = false;
+            ViewNotification.Error(NotificationService, result.UserMessage());
+            await ReloadAsync();
+            return;
+        }
+
+        var source = __Name__DtoMapper.ToModel(result.Data);
+        CurrentRecord = new()
+        {
+            Name = RecordCopies.CopyName(source.Name, 100),
+            Description = source.Description,
+#IF TEAMS
+            // 新紀錄能選的團隊：管理員是全部，其他人是自己範圍內的（已停用或看不到的不帶）。
+            Teams = source.Teams
+                .Where(t => availableTeams.Contains(t, StringComparer.OrdinalIgnoreCase)
+                    && (isAdmin || myTeams.Contains(t, StringComparer.OrdinalIgnoreCase)))
+                .ToList(),
+#ENDIF
+            IsEnabled = true,
+        };
+        isNewRecordMode = true;
+        // ⚠️ 必須是讀完前的最後一步：範本內容不算使用者的變更（直接取消不必確認）。
+        dirtyTracker.Capture(CurrentRecord);
+        formLoad.Complete(load);
+    }
+
+    /// <summary>
     /// 「儲存」。⚠️ 第一行的 modalVisible = true 不可移動、也不可在它之前 await（AntDesign 已先送出 VisibleChanged(false)）；
     /// 之後的開關一律由 FormModalFlow 的回傳值決定。
     /// </summary>
