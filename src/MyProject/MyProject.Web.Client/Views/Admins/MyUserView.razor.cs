@@ -615,8 +615,9 @@ namespace MyProject.Web.Client.Views.Admins
                 foreach (var error in allErrors)
                 {
                     logger.LogInformation("User form validation failed. Error={Error}", error);
-                    ViewNotification.ValidationError(notificationService, error);
                 }
+
+                ViewNotification.ValidationErrors(notificationService, [.. allErrors]);
 
                 return false;
             }
@@ -902,8 +903,9 @@ namespace MyProject.Web.Client.Views.Admins
                 foreach (var error in copyEditContext.GetValidationMessages())
                 {
                     logger.LogInformation("User copy form validation failed. Error={Error}", error);
-                    ViewNotification.ValidationError(notificationService, error);
                 }
+
+                ViewNotification.ValidationErrors(notificationService, [.. copyEditContext.GetValidationMessages()]);
 
                 return false;
             }

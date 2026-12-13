@@ -479,8 +479,9 @@ namespace MyProject.Web.Client.Views.Admins
                 foreach (var error in allErrors)
                 {
                     logger.LogInformation("Role view form validation failed. Error={Error}", error);
-                    ViewNotification.ValidationError(notificationService, error);
                 }
+
+                ViewNotification.ValidationErrors(notificationService, [.. allErrors]);
 
                 return false;
             }

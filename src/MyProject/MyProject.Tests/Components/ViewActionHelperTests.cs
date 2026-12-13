@@ -81,7 +81,7 @@ public sealed class ViewActionHelperTests : ComponentTestBase
 
         Assert.False(result.Saved);
         Assert.Same(failure, result.Error);
-        Assert.Equal([(LogLevel.Error, "匯出失敗：JSException。")], shown);
+        Assert.Equal([(LogLevel.Error, "匯出失敗，請稍後再試或聯絡系統管理員。")], shown);
         Assert.Equal(["Error"], lastKinds);
     }
 

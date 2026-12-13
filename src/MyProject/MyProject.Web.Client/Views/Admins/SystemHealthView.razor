@@ -7,9 +7,7 @@
 }
 else if (!string.IsNullOrWhiteSpace(roleMessage))
 {
-    <div class="alert alert-danger" role="alert">
-        @roleMessage
-    </div>
+    <AccessDeniedNotice />
 }
 else if (report is null)
 {

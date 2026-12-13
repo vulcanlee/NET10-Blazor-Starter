@@ -221,7 +221,7 @@ public class LogsController : ControllerBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "AI analysis PDF export failed.");
-            return this.ApiServerError<object>($"PDF 匯出失敗：{ex.GetType().Name}。" + TraceCode.Suffix(HttpContext.TraceIdentifier), ex);
+            return this.ApiServerError<object>("PDF 匯出失敗，請稍後再試或聯絡系統管理員。" + TraceCode.Suffix(HttpContext.TraceIdentifier), ex);
         }
     }
 
@@ -358,7 +358,7 @@ public class LogsController : ControllerBase
         HasException = entry.HasException,
     };
 
-    /// <summary>讀日誌檔失敗（與 Server 版相同的訊息：例外類型＋錯誤追蹤碼）。</summary>
+    /// <summary>讀日誌檔失敗：白話訊息＋錯誤追蹤碼（0.10.66 起不放例外類型，詳細內容查日誌與系統例外紀錄）。</summary>
     private ObjectResult QueryFailed<T>(string prefix, Exception ex)
-        => this.ApiServerError<T>($"{prefix}：{ex.GetType().Name}。" + TraceCode.Suffix(HttpContext.TraceIdentifier), ex);
+        => this.ApiServerError<T>($"{prefix}，請稍後再試或聯絡系統管理員。" + TraceCode.Suffix(HttpContext.TraceIdentifier), ex);
 }

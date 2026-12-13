@@ -121,7 +121,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
                 else
                 {
-                    ViewNotification.Error(NotificationService, "讀取資料保留資訊時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", result.UserMessage());
+                    ViewNotification.Error(NotificationService, "讀取資料保留資訊失敗：" + result.UserMessage());
                 }
             }
             finally
@@ -288,7 +288,7 @@ namespace MyProject.Web.Client.Views.Admins
             var result = await purgeFeedback.WhileSavingAsync(StateHasChanged, () => Api.CustomPurgeAsync(row.Key, cutoff));
             if (!result.Success || result.Data is not { } outcome)
             {
-                ViewNotification.Error(NotificationService, "清除資料時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", result.UserMessage());
+                ViewNotification.Error(NotificationService, "清除資料失敗：" + result.UserMessage());
                 return false;
             }
 

@@ -118,7 +118,7 @@ public static class ClientProgram
         // 右下角通知（ViewNotification）：日誌寫到瀏覽器主控台，追蹤碼取最近一次失敗的 API 回應；
         // UnexpectedError 的例外另外回報到伺服器，通知上附的是那筆回報的追蹤碼（0.10.36 起）。
         ViewNotification.UseLoggerFactory(host.Services.GetRequiredService<ILoggerFactory>());
-        ViewNotification.UseTraceCodeProvider(ApiClient.TakeLastFailureTraceId);
+        ViewNotification.UseTraceCodeProvider(ApiClient.TakeLastFailure);
         ViewNotification.UseErrorCapture(exception => errorCapture.Capture("caught", exception));
 
         await host.RunAsync();

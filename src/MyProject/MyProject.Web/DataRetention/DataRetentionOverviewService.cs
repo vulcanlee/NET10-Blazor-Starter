@@ -299,9 +299,12 @@ public sealed class DataRetentionOverviewService
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load data retention row. RowKey={RowKey}", key);
-            return new DataRetentionRow { Key = key, Label = label, Error = $"讀取失敗：{ex.GetType().Name}" };
+            return new DataRetentionRow { Key = key, Label = label, Error = ReadFailedText };
         }
     }
+
+    /// <summary>某一列讀不到時顯示的文字（0.10.66 起不放例外類型，附錯誤追蹤碼到系統例外紀錄查）。</summary>
+    private static string ReadFailedText => "讀取失敗" + TraceCode.Suffix(TraceCode.Current);
 
     private async Task<IReadOnlyList<DataRetentionRow>> SoftDeleteRowsAsync(Dictionary<string, ScheduledJobOverviewItem> jobByName)
     {
@@ -345,7 +348,7 @@ public sealed class DataRetentionOverviewService
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load data retention rows for soft-deleted records.");
-            return kinds.Select(kind => new DataRetentionRow { Key = kind.Key, Label = kind.Label, Error = $"讀取失敗：{ex.GetType().Name}" }).ToList();
+            return kinds.Select(kind => new DataRetentionRow { Key = kind.Key, Label = kind.Label, Error = ReadFailedText }).ToList();
         }
     }
 

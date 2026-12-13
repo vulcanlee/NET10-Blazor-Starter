@@ -535,7 +535,7 @@ public sealed class ClientSessionTests
         Assert.Equal("維護中", (await api.GetAsync<object>("api/v1/own-503")).ErrorMessage);
         Assert.False(reachability.IsUnreachable);
 
-        Assert.Equal("伺服器回應異常（HTTP 503）。", (await api.GetAsync<object>("api/v1/iis-503")).ErrorMessage);
+        Assert.Equal(ApiClient.FallbackMessage(503, upload: false), (await api.GetAsync<object>("api/v1/iis-503")).ErrorMessage);
         Assert.True(reachability.IsUnreachable);
         Assert.Equal("HTTP 503", reachability.LastError);
     }
@@ -675,9 +675,48 @@ public sealed class ClientSessionTests
         Assert.Equal(400, result.StatusCode);
         Assert.StartsWith("符合條件的資料有 10001 筆", result.Message);
 
-        // 追蹤碼只給緊接著的那一則錯誤通知，取用一次就沒了。
-        Assert.Equal("ABCD1234", ApiClient.TakeLastFailureTraceId());
-        Assert.Null(ApiClient.TakeLastFailureTraceId());
+        // 追蹤碼只給緊接著的那一則錯誤通知，取用一次就沒了；業務拒絕（400）不算伺服器錯誤，畫面上不顯示碼（0.10.66 起）。
+        Assert.Equal(("ABCD1234", false), ApiClient.TakeLastFailure());
+        Assert.Null(ApiClient.TakeLastFailure());
+    }
+
+    /// <summary>可用性報告 P3（0.10.66 起）：伺服器錯誤（5xx）要讓通知知道，畫面上才會直接附追蹤碼。</summary>
+    [Fact]
+    public async Task ServerError_ShouldBeRememberedAsAServerError()
+    {
+        var handler = new FakeHandler();
+        handler.SignedIn(Tokens("a1", "r1", persistent: true));
+        handler.On("api/v1/Auth/me", HttpStatusCode.OK, Ok(new SessionInfoDto { Id = 7 }));
+        var failed = ApiResult<object>.FailureResult("系統發生未預期的錯誤，請稍後再試。", 500);
+        failed.TraceId = "SRV50001";
+        handler.On("api/v1/Backup", HttpStatusCode.InternalServerError, failed);
+        var (session, _, navigation) = Create(handler);
+        await session.InitializeAsync();
+        var api = new ApiClient(handler.Client, session, navigation, NullLogger<ApiClient>.Instance);
+
+        await api.GetAsync<object>("api/v1/Backup");
+
+        Assert.Equal(("SRV50001", true), ApiClient.TakeLastFailure());
+    }
+
+    /// <summary>可用性報告 P3（0.10.66 起）：不是 ApiResult 的回應（IIS、代理的錯誤頁）給白話句子，畫面上不出現 HTTP 狀態碼。</summary>
+    [Theory]
+    [InlineData(404, true, "上傳的檔案超過伺服器允許的大小")]
+    [InlineData(413, true, "上傳的檔案超過伺服器允許的大小")]
+    [InlineData(413, false, "送出的資料太大")]
+    [InlineData(404, false, "找不到這個功能")]
+    [InlineData(403, false, "沒有權限執行這個動作")]
+    [InlineData(504, false, "伺服器回應逾時")]
+    [InlineData(429, false, "操作太頻繁")]
+    [InlineData(503, false, "伺服器暫時無法連線")]
+    [InlineData(500, false, "伺服器發生錯誤")]
+    public void FallbackMessage_ShouldBePlainLanguageWithoutTheStatusCode(int status, bool upload, string expected)
+    {
+        var message = ApiClient.FallbackMessage(status, upload);
+
+        Assert.StartsWith(expected, message, StringComparison.Ordinal);
+        Assert.DoesNotContain("HTTP", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(status.ToString(System.Globalization.CultureInfo.InvariantCulture), message, StringComparison.Ordinal);
     }
 
     /// <summary>審查補測（0.10.2）：異動歷程在斷線時不讓對話窗出錯：清單丟「讀不到」（對話窗顯示訊息），詳細內容回說明文字。</summary>
@@ -791,9 +830,9 @@ public sealed class ClientSessionTests
         Assert.Equal(ApiClient.OfflineMessage, result.ErrorMessage);
     }
 
-    /// <summary>IIS 擋下過大的請求時回 HTML 錯誤頁（不是 ApiResult）：顯示狀態碼，不丟例外。</summary>
+    /// <summary>IIS 擋下過大的請求時回 HTML 錯誤頁（404.13，不是 ApiResult）：不丟例外，0.10.66 起說「檔案太大」而不是顯示狀態碼。</summary>
     [Fact]
-    public async Task SendForm_WhenTheResponseIsNotAnApiResult_ShouldReportTheStatus()
+    public async Task SendForm_WhenIisRejectsTheUpload_ShouldSayTheFileIsTooLarge()
     {
         var handler = new FakeHandler();
         handler.SignedIn(Tokens("a1", "r1", persistent: true));
@@ -805,7 +844,8 @@ public sealed class ClientSessionTests
         var result = await api.SendFormAsync<object>("api/v1/Project", _ => Task.FromResult(new RawResponse(404, "<html>HTTP Error 404.13 - Not Found</html>")));
 
         Assert.False(result.Success);
-        Assert.Contains("HTTP 404", result.UserMessage());
+        Assert.Equal(404, result.StatusCode);
+        Assert.StartsWith("上傳的檔案超過伺服器允許的大小", result.UserMessage());
     }
 
     [Theory]

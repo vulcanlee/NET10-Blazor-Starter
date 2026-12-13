@@ -1,0 +1,26 @@
+@*
+    沒有權限開這一頁時的畫面（0.10.66 起，可用性報告 P3）：所有頁面共用，取代各頁自己畫的一行紅字。
+    說清楚需要什麼權限、該找誰，並給［回首頁］（首頁不受權限限制）。
+    第一行維持「你沒有權限存取此頁面」（e2e 的 explore-perm、smoke-routes 以這句判斷）。
+    AccessDeniedConventionTests 守門：判定沒有權限的頁面一律用這個元件。
+*@
+<StatusCard Icon="lock" Title="@MagicObjectHelper.你沒有權限存取此頁面">
+    <ChildContent>
+        <p class="access-denied-reason">@Reason</p>
+    </ChildContent>
+    <Actions>
+        <a class="status-card-primary" href="/">回首頁</a>
+    </Actions>
+</StatusCard>
+
+@code {
+    /// <summary>
+    /// 這一頁需要的權限鍵（<c>MagicObjectHelper.角色_…</c>，例如「分類清單」）；不給＝只開放給系統管理員的頁面。
+    /// </summary>
+    [Parameter]
+    public string? Permission { get; set; }
+
+    private string Reason => string.IsNullOrEmpty(Permission)
+        ? "這一頁只開放給系統管理員。如果工作上需要，請聯絡系統管理員。"
+        : $"這一頁需要「{Permission}」的使用權限。如果工作上需要，請聯絡系統管理員開通。";
+}

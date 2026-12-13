@@ -685,8 +685,9 @@ public partial class ProjectViewView
             foreach (var error in allErrors)
             {
                 Logger.LogInformation("Project form validation failed. Error={Error}", error);
-                ViewNotification.ValidationError(NotificationService, error);
             }
+
+            ViewNotification.ValidationErrors(NotificationService, [.. allErrors]);
 
             return false;
         }

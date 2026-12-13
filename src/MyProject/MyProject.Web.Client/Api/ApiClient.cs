@@ -211,16 +211,20 @@ public class ApiClient
     /// 最近一次失敗的 API 回應帶回的追蹤碼（0.10.2 起）：<c>ViewNotification</c> 顯示錯誤時取用一次就清掉，
     /// 使用者按「複製」的內容裡就有伺服器日誌查得到的同一個碼。WASM 只有一個使用者、單一執行緒，所以用 static。
     /// 只在失敗後 <see cref="TraceCodeLifetime"/> 內有效：沒有跳通知的失敗（例如背景讀取）留下的碼，不會被之後無關的錯誤拿去用。
+    /// 0.10.66 起一併記下是不是伺服器錯誤（5xx）：是的話通知直接把碼顯示在畫面上，使用者回報時不必先按「複製」。
     /// </summary>
-    private static (string Code, long At)? lastFailure;
+    private static (string Code, bool ServerError, long At)? lastFailure;
 
     internal static readonly TimeSpan TraceCodeLifetime = TimeSpan.FromSeconds(10);
 
-    public static string? TakeLastFailureTraceId()
+    /// <summary>取出最近一次失敗的追蹤碼與是否為伺服器錯誤（取一次就清掉；過期或沒有時回 null）。</summary>
+    public static (string Code, bool ServerError)? TakeLastFailure()
     {
         var taken = lastFailure;
         lastFailure = null;
-        return taken is { } failure && Environment.TickCount64 - failure.At <= (long)TraceCodeLifetime.TotalMilliseconds ? failure.Code : null;
+        return taken is { } failure && Environment.TickCount64 - failure.At <= (long)TraceCodeLifetime.TotalMilliseconds
+            ? (failure.Code, failure.ServerError)
+            : null;
     }
 
     /// <summary>
@@ -413,7 +417,7 @@ public class ApiClient
         }
 
         // IIS 擋下過大的請求時回的是 HTML 錯誤頁（404.13），不是 ApiResult。
-        return ApiResult<T>.FailureResult($"伺服器回應異常（HTTP {raw.Status}）。", raw.Status);
+        return ApiResult<T>.FailureResult(FallbackMessage(raw.Status, upload: true), raw.Status);
     }
 
     private async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string url, object? body, bool longRunning = false, CancellationToken cancellationToken = default)
@@ -578,7 +582,7 @@ public class ApiClient
     {
         if (!result.Success && !string.IsNullOrEmpty(result.TraceId))
         {
-            lastFailure = (result.TraceId, Environment.TickCount64);
+            lastFailure = (result.TraceId, result.StatusCode >= 500, Environment.TickCount64);
         }
     }
 
@@ -617,8 +621,25 @@ public class ApiClient
             logger.LogWarning(ex, "API response was not an ApiResult. Url={Url}, Status={Status}", url, (int)response.StatusCode);
         }
 
-        return ApiResult<T>.FailureResult($"伺服器回應異常（HTTP {(int)response.StatusCode}）。", (int)response.StatusCode);
+        return ApiResult<T>.FailureResult(FallbackMessage((int)response.StatusCode, upload: false), (int)response.StatusCode);
     }
+
+    /// <summary>
+    /// 回應不是 <see cref="ApiResult{T}"/> 時（IIS、反向代理的錯誤頁）給使用者看的白話句子（0.10.66 起，可用性報告 P3）：
+    /// 畫面上不出現 HTTP 狀態碼，狀態碼只留在呼叫端那筆 Warning 日誌。
+    /// <paramref name="upload"/>：帶附件的請求；IIS 擋下過大的請求回的是 404.13，所以上傳時的 404 也當成檔案太大。
+    /// </summary>
+    internal static string FallbackMessage(int status, bool upload) => status switch
+    {
+        404 or 413 when upload => "上傳的檔案超過伺服器允許的大小，請縮小檔案或分次上傳；仍無法上傳請聯絡系統管理員。",
+        413 => "送出的資料太大，超過伺服器允許的上限。",
+        404 => "找不到這個功能，網站可能剛更新，請重新整理頁面後再試。",
+        401 or 403 => "沒有權限執行這個動作。",
+        408 or 504 => "伺服器回應逾時，請稍後再試。",
+        429 => "操作太頻繁，請稍候再試。",
+        502 or 503 => "伺服器暫時無法連線，請稍後再試。",
+        _ => "伺服器發生錯誤，請稍後再試；若持續發生請聯絡系統管理員。",
+    };
 
     /// <summary>
     /// 被要求先改密碼或設定兩步驟驗證：整頁導到那一頁。⚠️ 已經在那一頁就不導（0.10.8 起那兩頁也在 WASM，再導一次會無限重新載入）。

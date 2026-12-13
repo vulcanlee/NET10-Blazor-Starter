@@ -108,7 +108,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
                 else
                 {
-                    ViewNotification.Error(NotificationService, "讀取備份清單時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", result.UserMessage());
+                    ViewNotification.Error(NotificationService, "讀取備份清單失敗：" + result.UserMessage());
                 }
             }
             finally

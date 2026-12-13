@@ -355,8 +355,8 @@ try {
   const no = await noCtx.newPage();
   await login(no, { account: 'e2e-catonly', password: 'CatOnly!E2e2026' });
   await no.goto('/projects');
-  await no.locator('.alert-danger').waitFor({ timeout: 60000 });
-  const deniedText = await no.locator('.alert-danger').innerText();
+  await no.locator('.status-card:has(.access-denied-reason)').waitFor({ timeout: 60000 });
+  const deniedText = await no.locator('.status-card:has(.access-denied-reason)').innerText();
   await no.waitForTimeout(1500);
   const deniedAudit = query(`SELECT COUNT(*) AS n FROM AuditLog WHERE Action = 'Permission.Denied' AND TargetId = '/projects' AND Detail = 'via=WASM' AND OccurredAt >= ?`, startedAt)[0].n;
   await noCtx.close();
