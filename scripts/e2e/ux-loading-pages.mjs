@@ -1,8 +1,10 @@
 // 首次載入畫面、系統錯誤頁、找不到頁面、開發環境 CSP（0.10.13 起）的實機情境。
 //   L1：未登入、沒有快取、網路限速下開登入頁：從第一個畫面到登入表單出現，每 150 毫秒取樣一次，畫面不可有整片空白；
 //       下載期間顯示載入卡片，進度百分比會前進；連拍截圖。
-//   L2：已登入、限速下整頁重新整理 /projects：下載完成到外框出現之間（登入檢查期間）顯示「正在確認登入狀態…」，不空白。
-//   L2b：/me 延遲 3 秒時看得到「正在確認登入狀態…」卡片（截圖用）。
+//   L2：已登入、限速下整頁重新整理 /projects：下載卡片接著外框的版面骨架（登入檢查期間），不空白。
+//       0.10.60 起登入檢查期間是版面骨架 ShellSkeleton（.app-shell-skeleton），「正在確認登入狀態…」只給螢幕閱讀器（畫面上不顯示）；
+//       以前的載入卡片（.app-loading-done）只剩登入、登出等頁在用。
+//   L2b：/me 延遲 3 秒時看得到版面骨架（說明文字是「正在確認登入狀態…」），之後正常進入（截圖用）。
 //   L3：/Error?trace=…：繁中卡片、追蹤碼可複製、回上一頁回到出錯前的頁面、回首頁。
 //   L4：登入後開不存在的網址與 /not-found：外框內的繁中卡片，回首頁。
 //   L5：未登入開 /Error：照樣顯示（匿名頁）。
@@ -35,7 +37,9 @@ async function sample(page, done, { name, maxMs = 180000 } = {}) {
       const fill = document.querySelector('.app-loading-bar-fill');
       return {
         text: (document.body?.innerText ?? '').trim().slice(0, 80),
-        card: card ? (card.classList.contains('app-loading-done') ? 'layout' : 'index') : null,
+        // skeleton：外框登入檢查中的版面骨架（0.10.60 起）；index：index.html 的下載卡片；layout：登入、登出等頁的載入卡片。
+        card: document.querySelector('.app-shell-skeleton') ? 'skeleton'
+          : card ? (card.classList.contains('app-loading-done') ? 'layout' : 'index') : null,
         percent: getComputedStyle(document.documentElement).getPropertyValue('--blazor-load-percentage-text').trim(),
         fillWidth: fill ? fill.getBoundingClientRect().width : null,
       };
@@ -77,7 +81,7 @@ try {
     await context.close();
   }
 
-  // L2：已登入、限速下重新整理：登入檢查期間顯示外框的載入卡片。
+  // L2：已登入、限速下重新整理：登入檢查期間顯示外框的版面骨架。
   {
     const context = await newContext(browser);
     const page = await context.newPage();
@@ -90,24 +94,25 @@ try {
     await screenshot(page, 'ux-L2-外框出現');
     const afterFirstPaint = samples.slice(samples.findIndex((s) => s.text.length > 0));
     const blanks = afterFirstPaint.filter((s) => s.text.length === 0);
-    const layoutCard = samples.filter((s) => s.card === 'layout');
-    const checkingText = layoutCard.some((s) => s.text.includes('正在確認登入狀態'));
-    recorder.add('L2', '已登入重新整理：下載卡片接著登入檢查卡片，中間不空白',
+    const skeleton = samples.filter((s) => s.card === 'skeleton');
+    recorder.add('L2', '已登入重新整理：下載卡片接著登入檢查的版面骨架，中間不空白',
       blanks.length === 0 && samples.some((s) => s.card === 'index'),
       `取樣 ${samples.length} 次、共 ${(elapsed / 1000).toFixed(1)} 秒；空白 ${blanks.length} 次；下載卡片 ${samples.filter((s) => s.card === 'index').length} 次、`
-      + `登入檢查卡片 ${layoutCard.length} 次（「正在確認登入狀態」=${checkingText}；本機 API 很快時可能一閃而過）`);
+      + `登入檢查骨架 ${skeleton.length} 次（本機 API 很快時可能一閃而過）`);
 
-    // L2b：伺服器回應慢時（/me 延遲 3 秒）看得到外框的「正在確認登入狀態…」卡片。
+    // L2b：伺服器回應慢時（/me 延遲 3 秒）看得到外框的版面骨架（說明文字給螢幕閱讀器，畫面上隱藏，所以讀 textContent）。
     {
       const slow = await context.newPage();
       await slow.route('**/api/v1/Auth/me', async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); });
       await slow.goto('/projects');
-      const shown = await slow.locator('.app-loading.app-loading-done').waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
-      const text = shown ? await slow.locator('.app-loading-text').innerText() : '';
-      await screenshot(slow, 'ux-L2b-正在確認登入狀態');
+      const skeletonLocator = slow.locator('.app-shell-skeleton');
+      const shown = await skeletonLocator.waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+      const text = shown ? ((await skeletonLocator.locator('.visually-hidden').textContent()) ?? '').trim() : '';
+      await screenshot(slow, 'ux-L2b-登入檢查骨架');
       await slow.locator('.user-menu-trigger').waitFor({ timeout: 60000 });
-      recorder.add('L2b', '伺服器回應慢時：外框顯示「正在確認登入狀態…」卡片，之後正常進入',
-        shown && text.includes('正在確認登入狀態'), `卡片=${shown}「${text}」`);
+      const gone = (await skeletonLocator.count()) === 0;
+      recorder.add('L2b', '伺服器回應慢時：外框顯示版面骨架（螢幕閱讀器讀到「正在確認登入狀態…」），之後正常進入',
+        shown && text === '正在確認登入狀態…' && gone, `骨架=${shown}「${text}」；進入後骨架已消失=${gone}`);
       await slow.close();
     }
 
