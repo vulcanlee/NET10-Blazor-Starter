@@ -14,11 +14,11 @@ else
     <div>
         <div class="log-view-toolbar">
             <div class="log-view-toolbar-left">
-                <DatePicker TValue="DateTime?" @bind-Value="startTime"
+                <DatePicker TValue="DateTime?" @bind-Value="startTime" DisabledDate="@DateRangeRules.NotAfter(endTime)"
                             ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
                             Placeholder="@("起始時間")" Style="width: 190px;" />
                 <span class="log-view-range-separator">～</span>
-                <DatePicker TValue="DateTime?" @bind-Value="endTime"
+                <DatePicker TValue="DateTime?" @bind-Value="endTime" DisabledDate="@DateRangeRules.NotBefore(startTime)"
                             ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
                             Placeholder="@("結束時間")" Style="width: 190px;" />
 

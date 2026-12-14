@@ -363,7 +363,7 @@ namespace MyProject.Web.Client.Views.Categories
         {
             Logger.LogInformation("Delete category requested. CategoryId={CategoryId}", categoryAdapterModel.Id);
 
-            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService);
+            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService, categoryAdapterModel.Name);
 
             if (!ok)
             {
@@ -459,11 +459,12 @@ namespace MyProject.Web.Client.Views.Categories
         {
             try
             {
-                var ok = await ConfirmDialog.AskDestructiveAsync(
+                var ok = await ConfirmDialog.AskIrreversibleAsync(
                     ModalService,
                     "永久刪除",
                     $"永久刪除「{record.Name}」後無法復原。確定要永久刪除嗎？",
-                    "永久刪除");
+                    "永久刪除",
+                    record.Name);
                 if (!ok)
                 {
                     return;

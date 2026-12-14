@@ -49,6 +49,7 @@ public sealed class DestructiveActionTests : ComponentTestBase
         try
         {
             var pending = Run(() => Task.FromResult(ApiResult<object>.SuccessResult(new object(), "已清除 3 筆紀錄。")));
+            TypeConfirmWord(container);
             var ok = container.WaitForElement(".ant-modal-confirm .ant-btn-dangerous");
             Assert.Contains("清除", ok.TextContent, StringComparison.Ordinal);
             Assert.Contains("將刪除所有紀錄", container.Markup, StringComparison.Ordinal);
@@ -75,6 +76,7 @@ public sealed class DestructiveActionTests : ComponentTestBase
         try
         {
             var pending = Run(() => Task.FromResult(ApiResult<object>.FailureResult("備份正在執行，請稍後再清除。", 409)));
+            TypeConfirmWord(container);
             container.WaitForElement(".ant-modal-confirm .ant-btn-dangerous").Click();
 
             Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(5)));
@@ -92,6 +94,13 @@ public sealed class DestructiveActionTests : ComponentTestBase
     {
         Assert.Equal("已清除 3 筆紀錄。", DestructiveAction.ServerMessageOr(ApiResult<object>.SuccessResult(new object(), "已清除 3 筆紀錄。"), "清除完成"));
         Assert.Equal("清除完成", DestructiveAction.ServerMessageOr(ApiResult<object>.SuccessResult(new object(), " "), "清除完成"));
+    }
+
+    /// <summary>0.10.67 起清空與批次清除要打「確認」才能按（ConfirmDialog.AskIrreversibleAsync）；打完等「確定」解除停用。</summary>
+    private static void TypeConfirmWord(IRenderedComponent<AntContainer> container)
+    {
+        container.WaitForElement(".typed-confirm-input").Input(ConfirmDialog.ConfirmWord);
+        container.WaitForAssertion(() => Assert.False(container.Find(".ant-modal-confirm .ant-btn-dangerous").HasAttribute("disabled")));
     }
 
     private Task<bool> Run(Func<Task<ApiResult<object>>> call)

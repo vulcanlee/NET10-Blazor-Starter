@@ -273,7 +273,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             logger.LogInformation("Delete user requested. UserId={UserId}, Account={Account}", myUserAdapterModel.Id, myUserAdapterModel.Account);
 
-            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(modalService);
+            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(modalService, myUserAdapterModel.Account);
 
             if (!ok)
             {
@@ -353,7 +353,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             try
             {
-                var ok = await ConfirmDialog.AskAsync(modalService, "強制登出", $"要讓「{record.Account}」所有已登入的瀏覽器與 API 都登出嗎？他需要重新登入。", "強制登出");
+                var ok = await ConfirmDialog.AskDestructiveAsync(modalService, "強制登出", $"要讓「{record.Account}」所有已登入的瀏覽器與 API 都登出嗎？他需要重新登入。", "強制登出");
                 if (!ok)
                 {
                     return;
@@ -383,7 +383,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             try
             {
-                var ok = await ConfirmDialog.AskAsync(modalService, "重設兩步驟驗證",
+                var ok = await ConfirmDialog.AskDestructiveAsync(modalService, "重設兩步驟驗證",
                     $"要清除「{record.Account}」的驗證器設定與備用碼嗎？對方所有已登入的地方都會登出，下次登入只需要密碼（若角色要求使用，會被帶去重新設定）。", "重設");
                 if (!ok)
                 {
@@ -510,11 +510,12 @@ namespace MyProject.Web.Client.Views.Admins
         {
             try
             {
-                var ok = await ConfirmDialog.AskDestructiveAsync(
+                var ok = await ConfirmDialog.AskIrreversibleAsync(
                     modalService,
                     "永久刪除",
                     $"永久刪除「{record.Account}」後無法復原，他的角色與團隊設定也會一併刪除。確定要永久刪除嗎？",
-                    "永久刪除");
+                    "永久刪除",
+                    record.Account);
                 if (!ok)
                 {
                     return;

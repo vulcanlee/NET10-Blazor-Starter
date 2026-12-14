@@ -252,7 +252,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             logger.LogInformation("Delete role view requested. RoleViewId={RoleViewId}, Name={RoleName}", roleViewAdapterModel.Id, roleViewAdapterModel.Name);
 
-            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(modalService);
+            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(modalService, roleViewAdapterModel.Name);
 
             if (!ok)
             {
@@ -346,11 +346,12 @@ namespace MyProject.Web.Client.Views.Admins
         {
             try
             {
-                var ok = await ConfirmDialog.AskDestructiveAsync(
+                var ok = await ConfirmDialog.AskIrreversibleAsync(
                     modalService,
                     "永久刪除",
                     $"永久刪除「{record.Name}」後無法復原，它的權限設定與「額外角色」關聯也會一併刪除。確定要永久刪除嗎？",
-                    "永久刪除");
+                    "永久刪除",
+                    record.Name);
                 if (!ok)
                 {
                     return;

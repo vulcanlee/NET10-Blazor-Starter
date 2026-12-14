@@ -320,6 +320,12 @@ namespace MyProject.Web.Client.Views.Analytics
 
         private async Task OnSearchAsync()
         {
+            // 日期區間顛倒就不查（0.10.67 起，DateRangeRules）。
+            if (DateRangeRules.BlockIfReversed(notificationService, startDate, endDate))
+            {
+                return;
+            }
+
             if (isScanning)
             {
                 return;

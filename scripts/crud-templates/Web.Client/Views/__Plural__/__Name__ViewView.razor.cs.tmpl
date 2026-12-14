@@ -469,7 +469,7 @@ public partial class __Name__ViewView
     {
         try
         {
-            if (!await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService))
+            if (!await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService, record.Name))
             {
                 return;
             }
@@ -533,7 +533,7 @@ public partial class __Name__ViewView
     {
         try
         {
-            if (!await ConfirmDialog.AskDestructiveAsync(ModalService, "永久刪除", $"永久刪除「{record.Name}」後無法復原。確定要永久刪除嗎？", "永久刪除"))
+            if (!await ConfirmDialog.AskIrreversibleAsync(ModalService, "永久刪除", $"永久刪除「{record.Name}」後無法復原。確定要永久刪除嗎？", "永久刪除", record.Name))
             {
                 return;
             }

@@ -85,8 +85,9 @@ else
                         }
                     </Column>
                     <Column TData="bool" Title="啟用" Width="90">
-                        <Switch Value="@context.IsEnabled" CheckedChildren="啟用" UnCheckedChildren="停用"
-                                OnChange="@(async (bool enabled) => await OnToggleEnabledAsync(context, enabled))" />
+                        @* Control：按了不會自己切換，由 OnToggleEnabledAsync 決定（停用要先確認，0.10.67 起；取消就維持啟用）。 *@
+                        <Switch Value="@context.IsEnabled" Control="true" CheckedChildren="啟用" UnCheckedChildren="停用"
+                                OnClick="@(async () => await OnToggleEnabledAsync(context, !context.IsEnabled))" />
                     </Column>
                     <ActionColumn Title="操作" Width="100" Fixed="ColumnFixPlacement.Right">
                         <Space>

@@ -13,11 +13,11 @@ else
     <div>
         <div class="email-log-toolbar">
             <div class="email-log-toolbar-left">
-                <DatePicker TValue="DateTime?" @bind-Value="startTime"
+                <DatePicker TValue="DateTime?" @bind-Value="startTime" DisabledDate="@DateRangeRules.NotAfter(endTime)"
                             ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
                             Placeholder="@("建立時間（起）")" Style="width: 190px;" />
                 <span class="email-log-range-separator">～</span>
-                <DatePicker TValue="DateTime?" @bind-Value="endTime"
+                <DatePicker TValue="DateTime?" @bind-Value="endTime" DisabledDate="@DateRangeRules.NotBefore(startTime)"
                             ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
                             Placeholder="@("建立時間（迄）")" Style="width: 190px;" />
 

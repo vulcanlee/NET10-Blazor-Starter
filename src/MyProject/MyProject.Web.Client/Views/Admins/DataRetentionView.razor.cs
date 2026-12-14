@@ -167,7 +167,7 @@ namespace MyProject.Web.Client.Views.Admins
                 }
 
                 var expected = related.Sum(x => x.Expected ?? 0);
-                if (!await ConfirmDialog.AskDestructiveAsync(ModalService, "立即清理", BuildConfirmContent(current, related, expected), "立即清理"))
+                if (!await ConfirmDialog.AskIrreversibleAsync(ModalService, "立即清理", BuildConfirmContent(current, related, expected), "立即清理", ConfirmDialog.ConfirmWord))
                 {
                     return;
                 }
@@ -278,9 +278,9 @@ namespace MyProject.Web.Client.Views.Admins
                 return false;
             }
 
-            if (!await ConfirmDialog.AskDestructiveAsync(ModalService, "自訂清除",
+            if (!await ConfirmDialog.AskIrreversibleAsync(ModalService, "自訂清除",
                     $"將依「{Describe(cutoff)}」刪除「{row.Label}」約 {preview.Data:N0} {row.CountUnit}{(row.Note is { } note ? $"，{note}" : string.Empty)}。\n此動作無法復原，也不會改到系統參數的保留天數。",
-                    "清除"))
+                    "清除", ConfirmDialog.ConfirmWord))
             {
                 return false;
             }

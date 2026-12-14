@@ -1,8 +1,8 @@
 ﻿# 專案項目 PRD
 
-- 文件版本：1.18
+- 文件版本：1.19
 - 文件狀態：已實作
-- 現行系統版本：0.10.43
+- 現行系統版本：0.10.67
 - 首次實作版本：既有腳手架核心功能
 - 最後核對日期：2026/11/26
 
@@ -46,9 +46,10 @@
 - 儲存流程（`SaveAsync`）依序為：表單驗證 → 修改模式下若沒有任何變更（含待上傳／待移除附件），提示「沒有任何變更，未進行儲存。」並關窗 →
   儲存確認「確定要儲存這筆紀錄嗎？」（「儲存」／「再檢查」）→ 團隊確認（見下）→ 前置檢查 `BeforeAddCheckAsync`／`BeforeUpdateCheckAsync` → 寫入；任一步失敗都不關窗。
 - 取消／✕／ESC：有未儲存變更時先詢問是否放棄（`FormDirtyTracker`，附件異動也算變更）；點遮罩不會關窗。
-- 刪除：以 `ConfirmDialog.AskSoftDeleteRecordAsync` 二次確認「確定要刪除這筆紀錄嗎？刪除後可在工具列的「顯示已刪除」中還原。」，並檢查結果。
+- 刪除：以 `ConfirmDialog.AskSoftDeleteRecordAsync` 二次確認「確定要刪除「{標題}」嗎？刪除後可在工具列的「顯示已刪除」中還原。」（0.10.67 起寫出標題），並檢查結果。
 - **刪除為軟刪除**（0.9.94 起）：刪除只標記 `IsDeleted`／`DeletedAt`／`DeletedBy`，所有查詢經全域過濾器自動排除；工具列「顯示已刪除」（需刪除權限）列出已刪除的專案，可「還原」或「永久刪除」。還原時檢查標題（0.10.3 起）：已有未刪除的同名專案時擋下「已有同名的專案「X」，無法還原。請先將現有的同名專案改名後再還原。」（API 回 409，與分類相同）。刪除與還原都會換新版本號（正在編輯的人存檔會得到衝突訊息）；刪除、還原、永久刪除都在伺服器端檢查團隊範圍。稽核：`*.Delete`（軟刪除）、`*.Restore`、`*.Purge`。Web API 的 `DELETE` 也是軟刪除，之後對它的 GET／PUT／DELETE 回 404；0.10.3 起 API 另有 `POST {id}/restore` 與 `DELETE {id}/purge`（都要刪除權限）；API 的已刪除清單也套用 `Categories`／`Teams` 篩選（WASM 頁面在「顯示已刪除」時不送這兩個條件，與 Server 版隱藏篩選相同）。
 - **自動永久刪除**（0.9.97 起）：刪除超過 `SoftDeleteSettings:PurgeAfterDays`（預設 90 天，`0`＝不自動）的專案，由排程作業「已刪除資料清理」（`SoftDeletePurgeService`）永久刪除；系統層級清除，不看團隊範圍。每次有刪到時寫一筆彙總稽核 `Project.AutoPurge`（筆數、天數、觸發方式、`#Id 名稱` 清單）。附件資料列隨 Cascade 刪除，實體檔在提交成功後經 `ProjectFileStore` 刪除；刪不掉只計數（孤兒檔），不算失敗。見 [排程作業 PRD](排程作業-prd.md)。
+- **永久刪除的確認要輸入那一筆的標題**（0.10.67 起 `ConfirmDialog.AskIrreversibleAsync`，打對才能按「永久刪除」）。
 - 附件：軟刪除期間**保留**實體檔但無法下載（`GetFileDownloadAsync` 查不到父專案就回 null —— 不能交給團隊檢查，`IsTeamAccessible(null)` 的語意是「公開」）；永久刪除時**先提交資料庫、成功後才刪實體檔**（0.9.93 之前是先刪檔）；編輯時移除附件也改為存檔成功後才刪檔（0.9.97 起，之前是先刪檔）。刪除實體檔一律經 `ProjectFileStore`（0.9.97 起），路徑解析後跑出 `ProjectFilePath` 根目錄就拒絕（之前只有下載有檢查）。軟刪除期間工具列的分類／團隊過濾隱藏。
 - **分類下拉的可選項目（0.4.40 起）**＝「目前使用者可見的分類」∪「本筆專案已貼、但已限定其他團隊的分類」，
   後者顯示為「分類名稱（已限定其他團隊）」（`ProjectViewView.BuildModalCategoryOptions` / `CategoryOptionLabel`）。
@@ -57,7 +58,7 @@
 - **儲存前團隊確認（0.4.40 起）**：驗證通過後，若「團隊」為空，以 `TeamBindingConfirm.AskAsync` 提出警告
   「此專案未指定團隊，將對所有使用者公開可見。確定要這樣儲存嗎？」，
   確認鈕「仍要儲存」、取消鈕「回去編輯」；取消時 Modal 保持開啟、表單內容不消失。
-- 附件：「專案附件」區一次可多選，單檔上限 1GB（超過即提示並略過）；待上傳清單可移除，已上傳檔案可點檔名下載或標記移除。待上傳與待移除的檔案都在按「儲存」後才真正寫入／刪除。
+- 附件：「專案附件」區一次可多選，單檔上限 1 GB（`ProjectService.MaxUploadFileSize`，經表單選項 API 傳給畫面，超過即提示並略過；0.10.67 起選檔框 `accept` 只列允許的副檔名）；待上傳清單可移除，已上傳檔案可點檔名下載或標記移除。待上傳與待移除的檔案都在按「儲存」後才真正寫入／刪除。
   0.10.3 起（WASM）：選的檔案留在瀏覽器（`BrowserFiles`＋`browser-files.js`，不讀進 WASM 記憶體），儲存時以 multipart 送 `POST`／`PUT api/v1/Project`，資料與附件在同一次存檔寫入；點檔名先申請一次性下載票證（`POST api/v1/Project/files/{fileId}/ticket`），再由暫時的 `<a download>` 讓瀏覽器原生下載（60 秒、只能用一次、不支援續傳；0.10.10 起雙站台（前端與 API 不同來源）時瀏覽器會忽略 `download` 屬性，改由 `browser-files.js` 以 `fetch` 取回、在瀏覽器記憶體組成 blob 網址存檔（不經 WASM 記憶體；檔案先整個下載完才存檔），失敗時畫面顯示伺服器的訊息、留在原頁）。選檔時就依 `GET options` 的 `AllowedExtensions` 擋下類型不符的檔案（「檔案 X 的類型不在允許清單中。」，不加進待上傳清單），儲存時伺服器再檢查一次。之前是以 Cookie 驗證的 `/api/project-files/{id}/download`（新分頁開啟、支援續傳），已移除。
 - **附件副檔名白名單（0.4.35 起）**：不在白名單內的檔案由 `UploadFileTypePolicy.IsAllowed` 直接拒收；
   儲存的 `ContentType` 一律由 `UploadFileTypePolicy.ResolveContentType` **依副檔名決定**，
@@ -103,7 +104,7 @@
   ⚠️ 已知限制：唯一性只在程式檢查，資料庫沒有唯一索引，兩個同時送出的新增可能都通過；標題全系統唯一，409 可能透露範圍外有同名專案（見第五節）。0.10.2 之前只有 Web API 擋（`ProjectRepository.ExistsByNameAsync`），畫面允許同名。
 - 路由 ID 與 payload ID 不一致：`Update` 回 400。
 - 結束日期早於開始日期、狀態／優先級不合法、完成百分比超出 0-100、未設定附件根目錄：`BeforeAddCheckAsync`／`BeforeUpdateCheckAsync` 回失敗訊息（如「結束日期不可早於開始日期。」）；0.10.3 起 Web API 也經這裡，回 400、訊息與畫面相同。
-- 附件超過 1GB：前端即時提示並略過，後端再次驗證（「檔案 X 超過 1GB 限制」，API 回 400）。一次存檔的請求上限 4 GB（`ProjectController.MaxRequestBytes`，IIS 端由 `web.config` 的 `requestLimits` 放寬）。
+- 附件超過 1GB：前端即時提示並略過（「X 超過每個檔案 1 GB 的大小上限。」），後端再次驗證（「檔案 X 超過 1GB 限制」，API 回 400）。一次存檔的請求上限 4 GB（`ProjectController.MaxRequestBytes`，IIS 端由 `web.config` 的 `requestLimits` 放寬）。
 - 附件副檔名不在白名單：後端直接拒收（`UploadFileTypePolicy`），回「檔案 X 的類型不在允許清單中。」。
 - 附件落地失敗：0.10.3 起資料與附件在**同一個資料庫交易**（`AddAsync`／`UpdateAsync`）：任何一步失敗就整筆回滾（新增的專案不建立、修改回到修改前、版本號不變，使用者直接再按「儲存」即可），這次寫出的實體檔刪除，標記移除的實體檔只在提交後才刪；回「專案附件儲存失敗」。0.10.2 之前失敗時專案本身已存檔、附件沒存，也沒有稽核紀錄。
 - 0.9.94 起刪除為軟刪除，不再有「仍有關聯資料（FK 衝突）」的情況，`ProjectController.Delete` 攔截 FK 錯誤回 400 的分支已移除。

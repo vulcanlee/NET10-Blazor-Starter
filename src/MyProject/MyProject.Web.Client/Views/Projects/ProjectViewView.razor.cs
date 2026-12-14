@@ -112,6 +112,14 @@ public partial class ProjectViewView
     /// <summary>允許的副檔名（伺服器的 <c>options</c>，含點、小寫）；讀不到時是空的，改由伺服器在存檔時檢查。</summary>
     private HashSet<string> allowedExtensions = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 選檔框的 accept（0.10.67 起，可用性報告 P4）：只列允許的副檔名，不必選了才知道格式不允許；
+    /// 讀不到伺服器設定時不限制（null 不輸出屬性），存檔時伺服器仍會檢查。
+    /// </summary>
+    private string? AcceptExtensions => allowedExtensions.Count > 0
+        ? string.Join(",", allowedExtensions.Order(StringComparer.OrdinalIgnoreCase))
+        : null;
+
     private string modalTitle = "專案維護";
     private bool modalVisible;
     private ProjectAdapterModel CurrentRecord = new();
@@ -418,7 +426,7 @@ public partial class ProjectViewView
     {
         Logger.LogInformation("Delete project requested. ProjectId={ProjectId}", projectAdapterModel.Id);
 
-        var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService);
+        var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService, projectAdapterModel.Title);
 
         if (!ok)
         {
@@ -513,11 +521,12 @@ public partial class ProjectViewView
     {
         try
         {
-            var ok = await ConfirmDialog.AskDestructiveAsync(
+            var ok = await ConfirmDialog.AskIrreversibleAsync(
                 ModalService,
                 "永久刪除",
                 $"永久刪除「{record.Title}」後無法復原，附件檔案也會一併刪除。確定要永久刪除嗎？",
-                "永久刪除");
+                "永久刪除",
+                record.Title);
             if (!ok)
             {
                 return;
@@ -603,7 +612,7 @@ public partial class ProjectViewView
             {
                 if (file.Size > maxUploadFileSize)
                 {
-                    ViewNotification.Error(NotificationService, $"{file.Name} 超過 1GB 限制");
+                    ViewNotification.Error(NotificationService, $"{file.Name} 超過每個檔案 {FormatFileSize(maxUploadFileSize)} 的大小上限。");
                     rejected.Add(file.Id);
                     continue;
                 }

@@ -129,6 +129,12 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task OnSearchAsync()
         {
+            // 日期區間顛倒就不查（0.10.67 起，DateRangeRules）。
+            if (DateRangeRules.BlockIfReversed(NotificationService, startTime, endTime))
+            {
+                return;
+            }
+
             _pageIndex = 1;
             Logger.LogDebug("Email logs searched. HasSearch={HasSearch}, SearchLength={SearchLength}",
                 string.IsNullOrWhiteSpace(keyword) == false, keyword.Length);

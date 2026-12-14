@@ -37,9 +37,9 @@ else
 
         <div class="ai-call-log-toolbar">
             <div class="ai-call-log-toolbar-left">
-                <DatePicker TValue="DateTime?" @bind-Value="startDate" Picker="@DatePickerType.Date"
+                <DatePicker TValue="DateTime?" @bind-Value="startDate" DisabledDate="@DateRangeRules.NotAfter(endDate)" Picker="@DatePickerType.Date"
                             Format="yyyy-MM-dd" Placeholder="@("起始日")" Style="width: 140px;" />
-                <DatePicker TValue="DateTime?" @bind-Value="endDate" Picker="@DatePickerType.Date"
+                <DatePicker TValue="DateTime?" @bind-Value="endDate" DisabledDate="@DateRangeRules.NotBefore(startDate)" Picker="@DatePickerType.Date"
                             Format="yyyy-MM-dd" Placeholder="@("結束日")" Style="width: 140px;" />
 
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedOperation" Style="width: 170px;">
