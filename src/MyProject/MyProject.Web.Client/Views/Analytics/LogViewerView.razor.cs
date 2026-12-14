@@ -94,7 +94,7 @@ namespace MyProject.Web.Client.Views.Analytics
         private string keyword = string.Empty;
         private string traceCode = string.Empty;
 
-        private bool isLoading;
+        private bool isLoading;
 
         /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時表格顯示骨架列（0.10.60 起，LoadingPlaceholders）。</summary>
         private bool hasLoaded;
@@ -222,6 +222,12 @@ namespace MyProject.Web.Client.Views.Analytics
 
         private async Task OnQueryAsync(bool audit = true, string? quickRange = null)
         {
+            // 自訂起訖顛倒就不查（0.10.67 起，DateRangeRules）；快速區間由伺服器算，不會顛倒。
+            if (quickRange is null && DateRangeRules.BlockIfReversed(NotificationService, startTime, endTime))
+            {
+                return;
+            }
+
             isLoading = true;
 
             // 重新查詢一律回到收合。⚠️ 只把 isExpandAll 設回 false 不夠：AntDesign 依 RowKey 記住每列的展開狀態，
@@ -280,7 +286,7 @@ namespace MyProject.Web.Client.Views.Analytics
             }
             finally
             {
-                isLoading = false;
+                isLoading = false;
                 hasLoaded = true;
                 StateHasChanged();
             }

@@ -210,6 +210,12 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task OnSearchAsync()
         {
+            // 日期區間顛倒就不查（0.10.67 起，DateRangeRules）。
+            if (DateRangeRules.BlockIfReversed(NotificationService, startTime, endTime))
+            {
+                return;
+            }
+
             _pageIndex = 1;
             Logger.LogDebug("Audit log search triggered.");
             // 搜尋稽核由伺服器寫（只有按「查詢」才帶 RecordSearch）。
@@ -252,12 +258,13 @@ namespace MyProject.Web.Client.Views.Admins
         private async Task OnPurgeAsync()
         {
             // 0.9.174 起兩類各用自己的保留天數：異動與安全事件 PurgeDays、瀏覽類（換頁、搜尋、查看）BrowsingPurgeDays。
-            var confirmed = await ConfirmDialog.AskDestructiveAsync(
+            var confirmed = await ConfirmDialog.AskIrreversibleAsync(
                 ModalService,
                 "清除超過保留天數的紀錄",
                 $"將刪除早於 {PurgeDays} 天前的異動與安全紀錄，以及早於 {BrowsingPurgeDays} 天前的瀏覽紀錄（換頁、搜尋、查看）。"
                     + "此動作無法復原，且本次清除會另外留下稽核紀錄。",
-                "清除");
+                "清除",
+                ConfirmDialog.ConfirmWord);
 
             if (!confirmed)
             {

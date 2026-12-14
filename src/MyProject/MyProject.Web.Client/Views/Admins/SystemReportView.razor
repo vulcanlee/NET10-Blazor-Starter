@@ -28,10 +28,10 @@ else
                         <SelectOption TItemValue="string" TItem="string" Value="@option.Value" Label="@option.Label" />
                     }
                 </Select>
-                <DatePicker TValue="DateTime?" @bind-Value="fromDate" Format="yyyy-MM-dd"
+                <DatePicker TValue="DateTime?" @bind-Value="fromDate" DisabledDate="@DateRangeRules.NotAfter(toDate)" Format="yyyy-MM-dd"
                             Placeholder="@("產生日期（起）")" Style="width: 150px;" />
                 <span class="system-report-range-separator">～</span>
-                <DatePicker TValue="DateTime?" @bind-Value="toDate" Format="yyyy-MM-dd"
+                <DatePicker TValue="DateTime?" @bind-Value="toDate" DisabledDate="@DateRangeRules.NotBefore(fromDate)" Format="yyyy-MM-dd"
                             Placeholder="@("產生日期（迄）")" Style="width: 150px;" />
             </div>
             <div class="system-report-toolbar-right">

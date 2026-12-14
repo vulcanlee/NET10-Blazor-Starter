@@ -1,0 +1,43 @@
+@namespace MyProject.Web.Components.Commons
+
+@*
+    無法復原的動作的確認欄（0.10.67 起，可用性報告 P4）：放在 ConfirmDialog.AskIrreversibleAsync 的確認窗內文下方，
+    要打出指定的字（永久刪除打那一筆的名稱，清空與清理打「確認」）才能按「確定」。
+    用 oninput 邊打邊比對（同系統管理助理的核准欄）：@bind 要失焦才回寫，打完字直接按會按到停用中的按鈕。
+    樣式在 OverlayStyles.razor（確認窗渲染在 AntContainer 底下）；e2e 的 crud-ui.mjs confirm() 依 data-required 自動填入。
+*@
+<div class="typed-confirm">
+    <label class="typed-confirm-label" for="@inputId">請輸入「<strong>@RequiredText</strong>」以確認</label>
+    <input id="@inputId" class="ant-input typed-confirm-input" type="text" autocomplete="off"
+           data-required="@RequiredText" placeholder="@RequiredText" value="@typed" @oninput="OnInputAsync" />
+</div>
+
+@code {
+    /// <summary>要打出的字（頭尾空白不算）。</summary>
+    [Parameter, EditorRequired]
+    public string RequiredText { get; set; } = string.Empty;
+
+    /// <summary>「打的字是否相符」改變時呼叫（由確認窗據此啟用或停用「確定」）。</summary>
+    [Parameter]
+    public Func<bool, Task>? OnMatchChanged { get; set; }
+
+    private readonly string inputId = "typed-confirm-" + Guid.NewGuid().ToString("N")[..8];
+    private string typed = string.Empty;
+    private bool matched;
+
+    private async Task OnInputAsync(ChangeEventArgs args)
+    {
+        typed = args.Value?.ToString() ?? string.Empty;
+        var now = ConfirmDialog.Matches(typed, RequiredText);
+        if (now == matched)
+        {
+            return;
+        }
+
+        matched = now;
+        if (OnMatchChanged is not null)
+        {
+            await OnMatchChanged(now);
+        }
+    }
+}

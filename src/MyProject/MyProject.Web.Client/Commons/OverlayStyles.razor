@@ -603,6 +603,26 @@
         color: var(--ov-accent) !important;
     }
 
+    /* 無法復原的動作要打字確認（0.10.67 起，TypedConfirmField）：放在內文下方；
+       內文是 pre-line，這一塊改回 normal，標記裡的換行與縮排才不會變成空白行。 */
+    .ant-modal-confirm-body .typed-confirm {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 14px;
+        white-space: normal;
+    }
+
+    .ant-modal-confirm-body .typed-confirm-label {
+        color: var(--ov-error);
+        font-size: 13px;
+    }
+
+    .ant-modal-confirm-body .typed-confirm-label strong {
+        color: var(--ov-text);
+        word-break: break-all;
+    }
+
     /* ══════════════════════════════════════════════════════════════════
        右下角通知（NotificationService）與頂部消息條（MessageService）
 

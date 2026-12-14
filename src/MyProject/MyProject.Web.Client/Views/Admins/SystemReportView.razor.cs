@@ -174,6 +174,12 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task OnSearchAsync()
         {
+            // 日期區間顛倒就不查（0.10.67 起，DateRangeRules）。
+            if (DateRangeRules.BlockIfReversed(NotificationService, fromDate, toDate))
+            {
+                return;
+            }
+
             _pageIndex = 1;
             Logger.LogDebug("System reports searched. HasFrequency={HasFrequency}, HasLevel={HasLevel}",
                 string.IsNullOrEmpty(selectedFrequency) == false, string.IsNullOrEmpty(selectedLevel) == false);

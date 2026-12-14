@@ -13,11 +13,11 @@ else
     <div>
         <div class="audit-log-toolbar">
             <div class="audit-log-toolbar-left">
-                <DatePicker TValue="DateTime?" @bind-Value="startTime"
+                <DatePicker TValue="DateTime?" @bind-Value="startTime" DisabledDate="@DateRangeRules.NotAfter(endTime)"
                             ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
                             Placeholder="@("發生時間（起）")" Style="width: 190px;" />
                 <span class="audit-log-range-separator">～</span>
-                <DatePicker TValue="DateTime?" @bind-Value="endTime"
+                <DatePicker TValue="DateTime?" @bind-Value="endTime" DisabledDate="@DateRangeRules.NotBefore(startTime)"
                             ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
                             Placeholder="@("發生時間（迄）")" Style="width: 190px;" />
 

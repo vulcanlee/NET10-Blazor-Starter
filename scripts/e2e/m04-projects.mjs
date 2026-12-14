@@ -178,12 +178,12 @@ try {
   await clickToolbar(page, '新增');
   await page.locator('.form-modal').waitFor();
   await page.locator('.form-modal input[type=file]').setInputFiles([hugePath]);
-  const hugeToast = await waitForToast(page, '超過 1GB 限制').then(() => true, () => false);
+  const hugeToast = await waitForToast(page, '超過每個檔案 1 GB 的大小上限').then(() => true, () => false);
   const pendingAfterHuge = await page.locator('.form-modal .list-group-item', { hasText: 'huge.bin' }).count();
   await screenshot(page, 'm04-p5-超過上限');
   await closeForm(page);
   await closeToasts(page);
-  recorder.add('P5', '超過 1 GB 的附件被擋', hugeToast && pendingAfterHuge === 0, `顯示「huge.bin 超過 1GB 限制」=${hugeToast}；待上傳清單 ${pendingAfterHuge} 筆`);
+  recorder.add('P5', '超過 1 GB 的附件被擋', hugeToast && pendingAfterHuge === 0, `顯示「huge.bin 超過每個檔案 1 GB 的大小上限。」=${hugeToast}；待上傳清單 ${pendingAfterHuge} 筆`);
 
   // P6：副檔名不在白名單：選檔當下就擋（不必整份上傳完才被伺服器拒絕），不會進待上傳清單。
   const htmlPath = makeFile(`攻擊${stamp}.html`, '<script>alert(1)</script>');

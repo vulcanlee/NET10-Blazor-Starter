@@ -283,8 +283,8 @@ else
                     <FormSection Title="專案附件" SingleColumn="true">
                         <FormItem Label="新增附件">
                             @* 0.10.3 起（WASM）：檔案留在瀏覽器（BrowserFiles），存檔時由瀏覽器直接上傳，不經過 WASM 記憶體。 *@
-                            <InputFile @ref="fileInput" OnChange="OnProjectFilesSelectedAsync" multiple />
-                            <div class="form-field-hint">可一次選擇多個檔案，每個檔案上限 1GB。</div>
+                            <InputFile @ref="fileInput" OnChange="OnProjectFilesSelectedAsync" multiple accept="@AcceptExtensions" />
+                            <div class="form-field-hint">可一次選擇多個檔案，每個檔案上限 @FormatFileSize(maxUploadFileSize)。</div>
                             @if (isNewRecordMode && isCopyMode)
                             {
                                 <div class="form-field-hint">附件不會複製，可在這裡另外加入。</div>

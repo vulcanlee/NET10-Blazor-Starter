@@ -422,7 +422,7 @@ namespace MyProject.Web.Client.Views.Teams
         {
             Logger.LogInformation("Delete team requested. TeamId={TeamId}", teamAdapterModel.Id);
 
-            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService);
+            var ok = await ConfirmDialog.AskSoftDeleteRecordAsync(ModalService, teamAdapterModel.Name);
 
             if (!ok)
             {
@@ -535,11 +535,12 @@ namespace MyProject.Web.Client.Views.Teams
         {
             try
             {
-                var ok = await ConfirmDialog.AskDestructiveAsync(
+                var ok = await ConfirmDialog.AskIrreversibleAsync(
                     ModalService,
                     "永久刪除",
                     $"永久刪除「{record.Name}」後無法復原，使用者與這個團隊的關聯也會一併刪除。確定要永久刪除嗎？",
-                    "永久刪除");
+                    "永久刪除",
+                    record.Name);
                 if (!ok)
                 {
                     return;

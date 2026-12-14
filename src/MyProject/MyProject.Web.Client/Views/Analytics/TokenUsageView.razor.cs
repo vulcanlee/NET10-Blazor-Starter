@@ -457,6 +457,12 @@ namespace MyProject.Web.Client.Views.Analytics
 
         private async Task OnSearchAsync()
         {
+            // 日期區間顛倒就不查（0.10.67 起，DateRangeRules）。
+            if (DateRangeRules.BlockIfReversed(notificationService, startDate, endDate))
+            {
+                return;
+            }
+
             _pageIndex = 1;
             logger.LogDebug("Usage search triggered.");
             // 搜尋稽核由伺服器寫（只有按「查詢」才帶 RecordSearch）。

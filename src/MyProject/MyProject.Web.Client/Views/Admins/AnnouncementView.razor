@@ -97,7 +97,7 @@ else
                         <DatePicker TValue="DateTime" @bind-Value="editing.StartAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
                     </FormItem>
                     <FormItem Label="結束時間（留空＝一直顯示到刪除）">
-                        <DatePicker TValue="DateTime?" @bind-Value="editing.EndAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
+                        <DatePicker TValue="DateTime?" @bind-Value="editing.EndAt" DisabledDate="@DateRangeRules.NotBefore(editing.StartAt)" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
                     </FormItem>
                     <FormItem Label="對象" Required>
                         <Select TItem="string" TItemValue="string" @bind-Value="editing.TargetKind" Style="width: 100%;">

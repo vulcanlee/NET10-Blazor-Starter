@@ -169,6 +169,13 @@ namespace MyProject.Web.Client.Views.Admins
         {
             try
             {
+                // 停用要先確認（0.10.67 起，可用性報告 P4）：停用每日備份後可能好幾天後才發現沒有備份。啟用不必確認。
+                if (!enabled && !await ConfirmDialog.AskDestructiveAsync(ModalService, "停用排程作業",
+                        $"停用「{item.DisplayName}」後不會再依排程執行，直到重新啟用（仍可按「立即執行」）。確定要停用嗎？", "停用"))
+                {
+                    return;
+                }
+
                 var result = await Api.SetEnabledAsync(item.Name, enabled);
                 if (!result.Success)
                 {

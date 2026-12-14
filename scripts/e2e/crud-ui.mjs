@@ -30,12 +30,24 @@ export async function clickRowAction(page, rowText, title) {
   await page.locator('.ant-table-row', { hasText: rowText }).first().locator('button.crud-action-button', { hasText: title }).click();
 }
 
+/**
+ * 不可復原的動作要打字才能按「確定」（0.10.67 起，TypedConfirmField）：確認窗裡有 .typed-confirm-input 時，
+ * 填入它的 data-required（永久刪除是那一筆的名稱，清空與清理是「確認」）。沒有就不做事。
+ */
+export async function fillTypedConfirm(dialog) {
+  const input = dialog.locator('.typed-confirm-input');
+  if (await input.count()) {
+    await input.fill(await input.getAttribute('data-required'));
+  }
+}
+
 /** 確認窗按下指定的按鈕（例如「儲存」「刪除」「還原」）；等它出現。 */
 export async function confirm(page, okText) {
   const dialog = page.locator('.ant-modal-confirm').last();
   await dialog.waitFor({ state: 'visible', timeout: 15000 });
   // 等「按下的這一個」關掉（0.10.11 起）：接著跳出的下一個確認窗（例如未指定團隊的提醒）會變成新的 .last()，不能拿它來等。
   const clicked = await dialog.elementHandle();
+  await fillTypedConfirm(dialog);
   await dialog.locator('.ant-modal-confirm-btns button', { hasText: okText }).click();
   await clicked.waitForElementState('hidden', { timeout: 15000 }).catch(async (error) => {
     if (await clicked.evaluate((node) => node.isConnected).catch(() => false)) {
@@ -55,6 +67,7 @@ export async function confirmIfShown(page, okText, timeout = 1500) {
 
   // 等「按下的這一個」關掉（0.10.16 起，同 confirm）：接著跳出的下一個確認窗會變成新的 .last()，不能拿它來等。
   const clicked = await dialog.elementHandle();
+  await fillTypedConfirm(dialog);
   await dialog.locator('.ant-modal-confirm-btns button', { hasText: okText }).click();
   await clicked.waitForElementState('hidden', { timeout: 15000 }).catch(async (error) => {
     if (await clicked.evaluate((node) => node.isConnected).catch(() => false)) {
