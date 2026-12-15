@@ -357,7 +357,9 @@ public sealed class TokenUsagePromptApiTests : IClassFixture<ApiTestApplicationF
         var unknown = await client.PostAsJsonAsync("/api/v1/prompt-templates/NoSuchKey/versions", new PromptTemplateSaveRequestDto { Content = "x" });
 
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal(PromptTemplateService.ConflictMessage, (await stale.Content.ReadFromJsonAsync<ApiResult<object>>())!.ErrorMessage);
+        var staleBody = (await stale.Content.ReadFromJsonAsync<ApiResult<object>>())!;
+        Assert.Equal(PromptTemplateService.ConflictMessage, staleBody.ErrorMessage);
+        Assert.Equal(ApiErrorCodes.StaleVersion, staleBody.ErrorCode); // 前端靠它分辨「版本衝突」與「名稱已存在」（0.10.68 起）
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
 

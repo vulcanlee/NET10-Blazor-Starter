@@ -6,6 +6,7 @@ using Microsoft.JSInterop;
 using MyProject.Dtos.Auths;
 using MyProject.Dtos.Commons;
 using MyProject.Web.Components.Auths;
+using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Auth;
 
@@ -54,6 +55,7 @@ public class ClientSession : IDisposable
     private readonly TokenStore store;
     private readonly NavigationManager navigation;
     private readonly ILogger<ClientSession> logger;
+    private readonly UnsavedChanges? unsavedChanges;
     private readonly SemaphoreSlim refreshGate = new(1, 1);
     private DotNetObjectReference<ClientSession>? selfReference;
     private IAsyncDisposable? listener;
@@ -62,12 +64,13 @@ public class ClientSession : IDisposable
     private bool isLeaving;
     private bool reloadAfterSignIn;
 
-    public ClientSession(HttpClient http, TokenStore store, NavigationManager navigation, ILogger<ClientSession> logger)
+    public ClientSession(HttpClient http, TokenStore store, NavigationManager navigation, ILogger<ClientSession> logger, UnsavedChanges? unsavedChanges = null)
     {
         this.http = http;
         this.store = store;
         this.navigation = navigation;
         this.logger = logger;
+        this.unsavedChanges = unsavedChanges;
     }
 
     /// <summary>
@@ -180,13 +183,13 @@ public class ClientSession : IDisposable
         // 已經在設定頁就留下來（0.10.8 起那兩頁也在 WASM，再導一次會無限重新載入）；兩頁互不導向（必須改密碼時 RequiresTwoFactorSetup 一律為 false）。
         if (me.MustChangePassword && !IsCurrentPage(ChangePasswordPath))
         {
-            navigation.NavigateTo(ChangePasswordPath, forceLoad: true);
+            ForceNavigateTo(ChangePasswordPath);
             return false;
         }
 
         if (me.RequiresTwoFactorSetup && !IsCurrentPage(TwoFactorSetupPath))
         {
-            navigation.NavigateTo(TwoFactorSetupPath, forceLoad: true);
+            ForceNavigateTo(TwoFactorSetupPath);
             return false;
         }
 
@@ -455,7 +458,7 @@ public class ClientSession : IDisposable
         await store.ClearAsync();
         await TryAsync(store.BroadcastLogoutAsync);
         await TryAsync(() => store.SetItemAsync(SignedOutMarkerKey, "1", persistent: false));
-        navigation.NavigateTo(LoginPath, forceLoad: true);
+        ForceNavigateTo(LoginPath);
     }
 
     /// <summary>Token 不能用了（或根本沒有）：清掉、帶 returnUrl 回登入頁。</summary>
@@ -504,8 +507,21 @@ public class ClientSession : IDisposable
     private void Leave(string url)
     {
         isLeaving = true;
+        ForceNavigateTo(url);
+    }
+
+    /// <summary>
+    /// 系統強制整頁換頁（登入過期、被強制登出、必須先改密碼或設定兩步驟驗證）：先放行換頁攔截（<see cref="UnsavedChanges.AllowLeave"/>，0.10.68 起），
+    /// 不能讓使用者在「尚有未儲存的變更」選「繼續編輯」而留在已失效的頁面。
+    /// </summary>
+    private void ForceNavigateTo(string url)
+    {
+        AllowLeave();
         navigation.NavigateTo(url, forceLoad: true);
     }
+
+    /// <summary>接下來的換頁不攔（<see cref="UnsavedChanges.AllowLeave"/>）：ApiClient 被要求先改密碼、設定兩步驟驗證而整頁換頁前呼叫。</summary>
+    public void AllowLeave() => unsavedChanges?.AllowLeave();
 
     private async Task<StoredTokens?> RequestFromOtherTabsAsync()
     {

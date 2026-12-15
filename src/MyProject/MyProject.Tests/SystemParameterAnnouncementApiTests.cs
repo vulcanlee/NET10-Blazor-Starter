@@ -149,7 +149,9 @@ public sealed class SystemParameterAnnouncementApiTests : IClassFixture<ApiTestA
 
         Assert.Equal(HttpStatusCode.Conflict, created.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, (await stale.Content.ReadFromJsonAsync<ApiResult<object>>())!.ErrorMessage);
+        var staleBody = (await stale.Content.ReadFromJsonAsync<ApiResult<object>>())!;
+        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, staleBody.ErrorMessage);
+        Assert.Equal(ApiErrorCodes.StaleVersion, staleBody.ErrorCode); // 前端靠它分辨「版本衝突」與「名稱已存在」（0.10.68 起）
         Assert.Equal(HttpStatusCode.Conflict, staleReset.StatusCode);
         Assert.Equal(first, (await ItemAsync(client, AiCallKey)).EffectiveValue);
     }
@@ -243,7 +245,9 @@ public sealed class SystemParameterAnnouncementApiTests : IClassFixture<ApiTestA
         var stale = await client.PutAsJsonAsync($"/api/v1/announcements/{id}",
             new AnnouncementDto { Id = id, Title = "晚一步", Content = "x", StartAt = start, TargetKind = AnnouncementTargetKinds.All, ConcurrencyStamp = created.ConcurrencyStamp });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, (await stale.Content.ReadFromJsonAsync<ApiResult<object>>())!.ErrorMessage);
+        var staleBody = (await stale.Content.ReadFromJsonAsync<ApiResult<object>>())!;
+        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, staleBody.ErrorMessage);
+        Assert.Equal(ApiErrorCodes.StaleVersion, staleBody.ErrorCode); // 前端靠它分辨「版本衝突」與「名稱已存在」（0.10.68 起）
         var after = (await SendAsync<AnnouncementListDto>(client, HttpMethod.Get, "/api/v1/announcements")).Items.Single(x => x.Id == id);
         Assert.Equal(end, after.EndAt);
         Assert.Equal(MagicObjectHelper.預設角色, after.TargetName);

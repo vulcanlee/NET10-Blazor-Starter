@@ -97,7 +97,9 @@ public sealed class CategoryTeamApiTests : IClassFixture<ApiTestApplicationFacto
         var response = await client.PutAsJsonAsync($"/api/v1/Category/{created.Id}", second);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, (await ReadAsync<object>(response)).ErrorMessage);
+        var staleBody = await ReadAsync<object>(response);
+        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, staleBody.ErrorMessage);
+        Assert.Equal(ApiErrorCodes.StaleVersion, staleBody.ErrorCode); // 前端靠它分辨「版本衝突」與「名稱已存在」（0.10.68 起）
         Assert.Equal("先存的", (await SendAsync<CategoryDto>(client, HttpMethod.Get, $"/api/v1/Category/{created.Id}")).Description);
     }
 
@@ -113,7 +115,9 @@ public sealed class CategoryTeamApiTests : IClassFixture<ApiTestApplicationFacto
 
         var check = await client.PostAsJsonAsync("/api/v1/Category/check", new CategoryCreateUpdateDto { Id = 0, Name = name.ToLowerInvariant() });
         Assert.Equal(HttpStatusCode.Conflict, check.StatusCode);
-        Assert.Equal("分類名稱已存在，無法新增。", (await ReadAsync<object>(check)).ErrorMessage);
+        var duplicate = await ReadAsync<object>(check);
+        Assert.Equal("分類名稱已存在，無法新增。", duplicate.ErrorMessage);
+        Assert.Null(duplicate.ErrorCode); // 名稱重複不是版本衝突，不能讓前端跳「載入最新資料」
 
         var free = await client.PostAsJsonAsync("/api/v1/Category/check", new CategoryCreateUpdateDto { Id = 0, Name = Unique("Free") });
         Assert.Equal(HttpStatusCode.OK, free.StatusCode);

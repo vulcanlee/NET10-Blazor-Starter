@@ -266,7 +266,7 @@ public class RoleViewService
         {
             // 別人在這段期間先存過或刪除了這筆：使用者情境而非系統錯誤（LOG-11），記 Information、不帶例外物件。
             Logger.LogWarning("Role view update rejected by concurrency conflict. RoleViewId={RoleViewId}", paraObject.Id);
-            return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage, ex);
+            return VerifyRecordResultFactory.StaleVersion(ex);
         }
         catch (Exception ex)
         {
@@ -335,7 +335,7 @@ public class RoleViewService
         catch (DbUpdateConcurrencyException ex)
         {
             Logger.LogWarning("Role view deletion rejected by concurrency conflict. RoleViewId={RoleViewId}", id);
-            return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage, ex);
+            return VerifyRecordResultFactory.StaleVersion(ex);
         }
         catch (Exception ex)
         {
@@ -440,7 +440,7 @@ public class RoleViewService
         catch (DbUpdateConcurrencyException ex)
         {
             Logger.LogWarning("Role view restore rejected by concurrency conflict. RoleViewId={RoleViewId}", id);
-            return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage, ex);
+            return VerifyRecordResultFactory.StaleVersion(ex);
         }
         catch (Exception ex)
         {
@@ -498,7 +498,7 @@ public class RoleViewService
         catch (DbUpdateConcurrencyException ex)
         {
             Logger.LogWarning("Role view purge rejected by concurrency conflict. RoleViewId={RoleViewId}", id);
-            return VerifyRecordResultFactory.Conflict("這個角色已被其他人還原或變更，沒有執行永久刪除。", ex);
+            return VerifyRecordResultFactory.StaleVersion("這個角色已被其他人還原或變更，沒有執行永久刪除。", ex);
         }
         catch (Exception ex)
         {

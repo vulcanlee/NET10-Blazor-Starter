@@ -87,6 +87,17 @@ public partial class __Name__ViewView
     /// <summary>未儲存變更偵測：開窗時 Capture、按取消／儲存時比對（不要改用 EditContext.IsModified()，AntDesign 的輸入元件不會通知它）。</summary>
     private readonly FormDirtyTracker dirtyTracker = new();
 
+    /// <summary>版本衝突合併時說出「兩邊都改過」的欄位（屬性→畫面上的欄位名稱，StaleEditFlow）。</summary>
+    private static readonly Dictionary<string, string> FieldLabels = new()
+    {
+        [nameof(__Name__AdapterModel.Name)] = "名稱",
+        [nameof(__Name__AdapterModel.Description)] = "描述",
+#IF TEAMS
+        [nameof(__Name__AdapterModel.Teams)] = "團隊",
+#ENDIF
+        [nameof(__Name__AdapterModel.IsEnabled)] = "啟用狀態",
+    };
+
     /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（FormSaveFeedback）。</summary>
     private readonly FormSaveFeedback saveFeedback = new();
 
@@ -408,6 +419,19 @@ public partial class __Name__ViewView
 
         if (!result.Success)
         {
+            // 別人在開窗後改過這一筆：窗不關，問要不要載入最新資料，你改的欄位保留（StaleEditFlow）。
+            if (StaleEditFlow.IsStale(result))
+            {
+                if (await StaleEditFlow.ReloadAsync(ModalService, NotificationService, Logger, result.Message, CurrentRecord,
+                        async () => StaleLatest.From(await Api.GetAsync(CurrentRecord.Id), __Name__DtoMapper.ToModel),
+                        dirtyTracker.Rebase, FieldLabels) is { } merged)
+                {
+                    CurrentRecord = merged;
+                }
+
+                return false;
+            }
+
             ViewNotification.Error(NotificationService, result.Message);
 #IF TEAMS
             await LoadFormOptionsAsync(); // 失敗可能是選的團隊剛被停用：讓下拉換成最新的選項
@@ -441,6 +465,13 @@ public partial class __Name__ViewView
         {
             dirtyTracker.Clear();
         }
+    }
+
+    /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard）：關窗、清掉快照。</summary>
+    private void DiscardForNavigation()
+    {
+        modalVisible = false;
+        dirtyTracker.Clear();
     }
 
     public void OnEditContestChanged(EditContext context) => LocalEditContext = context;

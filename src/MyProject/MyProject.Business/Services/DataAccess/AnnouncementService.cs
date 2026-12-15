@@ -192,7 +192,7 @@ public class AnnouncementService
     /// </summary>
     private static async Task<VerifyRecordResult> MissingOrConflictAsync(BackendDBContext context, int id)
         => await context.Announcement.AnyAsync(x => x.Id == id)
-            ? VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage)
+            ? VerifyRecordResultFactory.StaleVersion()
             : VerifyRecordResultFactory.NotFound(ConcurrencyStampHelper.ConflictMessage);
 
     /// <summary>使用者關閉一則公告（之後不再對他顯示）。重複關閉視為成功。</summary>

@@ -1,0 +1,27 @@
+@namespace MyProject.Web.Components.Commons
+@implements IDisposable
+@inject UnsavedChanges UnsavedChanges
+
+@*
+    換頁攔截（0.10.68 起，可用性報告 P2）：有編輯視窗的頁面放一行，視窗開著而且有未儲存的變更時，
+    返回鍵、側邊選單等站內換頁先問「放棄變更」，關分頁或重新整理出瀏覽器原生提示（UnsavedChanges）。
+    ⚠️ IsDirty 一定要先判斷視窗是否開著：FormDirtyTracker.IsDirty 在沒有快照（關窗後）時回 true。
+    例：<UnsavedChangesGuard IsDirty="@(() => modalVisible && !formLoad.IsLoading && dirtyTracker.IsDirty(CurrentRecord))" OnDiscard="DiscardForNavigation" />
+*@
+
+@code {
+    /// <summary>現在是否開著編輯視窗而且有未儲存的變更。</summary>
+    [Parameter, EditorRequired]
+    public Func<bool> IsDirty { get; set; } = () => false;
+
+    /// <summary>使用者選「放棄變更」後、換頁前：關窗並清掉快照。</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnDiscard { get; set; }
+
+    private IDisposable? registration;
+
+    protected override void OnInitialized()
+        => registration = UnsavedChanges.Track(() => IsDirty(), () => OnDiscard.InvokeAsync());
+
+    public void Dispose() => registration?.Dispose();
+}

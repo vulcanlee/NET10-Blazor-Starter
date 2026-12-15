@@ -114,6 +114,16 @@ namespace MyProject.Web.Client.Views.Teams
         /// </summary>
         private readonly FormDirtyTracker dirtyTracker = new();
 
+        /// <summary>版本衝突合併時說出「兩邊都改過」的欄位（屬性→畫面上的欄位名稱，StaleEditFlow，0.10.68 起）。</summary>
+        private static readonly Dictionary<string, string> FieldLabels = new()
+        {
+            [nameof(TeamAdapterModel.Name)] = "名稱",
+            [nameof(TeamAdapterModel.ParentId)] = "上層團隊",
+            [nameof(TeamAdapterModel.Code)] = "代號",
+            [nameof(TeamAdapterModel.Description)] = "描述",
+            [nameof(TeamAdapterModel.IsEnabled)] = "啟用狀態",
+        };
+
         /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
         private readonly FormSaveFeedback saveFeedback = new();
 
@@ -682,6 +692,19 @@ namespace MyProject.Web.Client.Views.Teams
             // 忽略這個回傳值會讓失敗的儲存顯示成「新增成功」。
             if (!actionResult.Success)
             {
+                // 別人在開窗後改過這一筆（0.10.68 起）：窗不關，問要不要載入最新資料，你改的欄位保留。
+                if (StaleEditFlow.IsStale(actionResult))
+                {
+                    if (await StaleEditFlow.ReloadAsync(ModalService, NotificationService, Logger, actionResult.Message, CurrentRecord,
+                            async () => StaleLatest.From(await Api.GetAsync(CurrentRecord.Id), TeamDtoMapper.ToModel),
+                            dirtyTracker.Rebase, FieldLabels) is { } merged)
+                    {
+                        CurrentRecord = merged;
+                    }
+
+                    return false;
+                }
+
                 ViewNotification.Error(NotificationService, actionResult.Message);
 
                 return false;
@@ -723,6 +746,13 @@ namespace MyProject.Web.Client.Views.Teams
                 dirtyTracker.Clear();
                 Logger.LogDebug("Team modal cancelled.");
             }
+        }
+
+        /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗、清掉快照。</summary>
+        private void DiscardForNavigation()
+        {
+            modalVisible = false;
+            dirtyTracker.Clear();
         }
 
         public void OnEditContestChanged(EditContext context)

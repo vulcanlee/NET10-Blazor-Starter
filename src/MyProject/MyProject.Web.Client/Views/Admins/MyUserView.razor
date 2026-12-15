@@ -189,6 +189,9 @@ else
         規範見 docs/architecture/對話窗 UI 設計規範.md，樣式在 MyProject.Web.Client/Commons/OverlayStyles.razor。
         ⚠️ EditForm 上絕不可掛 @@onkeydown（§6.3，ModalKeyboardConventionTests 守門）。
     *@
+    @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
+    <UnsavedChangesGuard IsDirty="@(() => modalVisible && !formLoad.IsLoading && dirtyTracker.IsDirty(CurrentRecord))" OnDiscard="DiscardForNavigation" />
+
     <Modal Title="@modalTitle"
            Class="form-modal"
            @bind-Visible="@modalVisible"
@@ -310,6 +313,9 @@ else
         角色、團隊、狀態、管理員照抄來源、唯讀顯示，要改就建完再按「修改」。
         獨立的 copyRecord，不與修改窗的 CurrentRecord 共用。
     *@
+    @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
+    <UnsavedChangesGuard IsDirty="@(() => copyModalVisible && !copyLoad.IsLoading && copyDirtyTracker.IsDirty(copyRecord))" OnDiscard="DiscardCopyForNavigation" />
+
     <Modal Title="@copyModalTitle"
            Class="form-modal"
            @bind-Visible="@copyModalVisible"

@@ -116,7 +116,7 @@ public sealed class ProfileTests : IDisposable
 
         var conflict = await Service().UpdateNameAsync(id, "第二次", stale);
         Assert.False(conflict.Success);
-        Assert.Equal(ConcurrencyStampHelper.ConflictMessage, conflict.Message);
+        Assert.Equal(ProfileService.ProfileChangedMessage, conflict.Message);
         Assert.Equal("第一次", (await LoadAsync(id)).Name);
 
         var blank = await Service().UpdateNameAsync(id, "   ", (await LoadAsync(id)).ConcurrencyStamp);

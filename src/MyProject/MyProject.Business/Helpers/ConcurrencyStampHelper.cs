@@ -16,7 +16,7 @@ namespace MyProject.Business.Helpers;
 /// </summary>
 public static class ConcurrencyStampHelper
 {
-    public const string ConflictMessage = "這筆資料在你編輯期間已被其他人修改或刪除。請關閉視窗、重新開啟後再編輯。";
+    public const string ConflictMessage = "這筆資料在你編輯期間已被其他人修改或刪除。";
 
     public static string New() => Guid.NewGuid().ToString("N");
 

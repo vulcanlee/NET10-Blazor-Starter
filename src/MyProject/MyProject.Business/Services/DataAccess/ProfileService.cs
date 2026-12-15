@@ -37,6 +37,11 @@ public sealed record LoginRecord(DateTime OccurredAtUtc, string Action, bool Suc
 /// </summary>
 public class ProfileService
 {
+    /// <summary>
+    /// 個人資料頁沒有「載入最新資料」：版本不符時請使用者重新整理（0.10.68 起，共用的衝突訊息不再寫下一步，由各畫面提供）。
+    /// </summary>
+    public const string ProfileChangedMessage = "你的個人資料剛在別的地方被修改過，請重新整理這一頁後再修改。";
+
     public const int LoginHistorySize = 20;
 
     private readonly IDbContextFactory<BackendDBContext> contextFactory;
@@ -146,7 +151,7 @@ public class ProfileService
         if (user is null)
         {
             logger.LogWarning("Profile update rejected because the user does not exist. UserId={UserId}", userId);
-            return VerifyRecordResultFactory.Build(false, ConcurrencyStampHelper.ConflictMessage);
+            return VerifyRecordResultFactory.Build(false, ProfileChangedMessage);
         }
 
         var diff = new AuditDiff().Value(nameof(MyUser.Name), user.Name, trimmed).Render($"使用者 #{user.Id}（{user.Account}）修改個人資料");
@@ -162,7 +167,7 @@ public class ProfileService
         catch (DbUpdateConcurrencyException)
         {
             logger.LogInformation("Profile update rejected because the record changed. UserId={UserId}", userId);
-            return VerifyRecordResultFactory.Build(false, ConcurrencyStampHelper.ConflictMessage);
+            return VerifyRecordResultFactory.Build(false, ProfileChangedMessage);
         }
 
         // 姓名是個資：資料庫摘要與日誌只記「改了姓名」；舊值→新值只寫進稽核的詳細內容檔（0.9.131 起，僅管理員可看）。

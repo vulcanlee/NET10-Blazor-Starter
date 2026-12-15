@@ -656,6 +656,7 @@ public class ApiClient
 
         if (target is not null && !session.IsCurrentPage(target))
         {
+            session.AllowLeave(); // 換頁攔截放行（0.10.68 起）：被要求先改密碼時不能讓使用者留在原頁
             navigation.NavigateTo(target, forceLoad: true);
         }
         else if (errorCode == ApiErrorCodes.NoPrimaryRole)

@@ -65,7 +65,7 @@ public sealed class SoftDeleteConcurrencyTests : IAsyncDisposable
 
         Assert.True(hook.Fired, $"{type}.{operation} 沒有存到這一筆，測試沒有測到衝突。");
         Assert.False(result.Success, $"{type}.{operation} 存檔時版本號已被別人改掉，應該回衝突，實際卻成功了。");
-        Assert.Equal(VerifyRecordErrorKind.Conflict, result.Kind);
+        Assert.Equal(VerifyRecordErrorKind.StaleVersion, result.Kind);
         Assert.IsType<DbUpdateConcurrencyException>(result.Exception);
         var (exists, isDeleted, stamp) = await ReadAsync(type, id);
         Assert.True(exists, "衝突時不可以永久刪除。");
