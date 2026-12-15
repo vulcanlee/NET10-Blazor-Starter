@@ -26,6 +26,9 @@ namespace MyProject.Web.Localization
             locale.Table.SelectionAll = "選取全部資料";
             locale.Table.Expand = "展開資料列";
             locale.Table.Collapse = "收合資料列";
+
+            // 空狀態一律「目前沒有＿」（0.10.69 起，可用性報告 S1），表格與下拉清單的空白（AntDesign 的 Empty）也照這個句型。
+            locale.Empty.Description = "目前沒有資料";
         }
     }
 }

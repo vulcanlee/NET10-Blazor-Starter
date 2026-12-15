@@ -327,7 +327,7 @@ namespace MyProject.Web.Client.Views.Admins
         };
 
         /// <summary>伺服器已換成本地時間（不帶時差）送來，這裡只格式化。</summary>
-        private static string ToLocalText(DateTime local) => local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        private static string ToLocalText(DateTime local) => local.ToString(DisplayFormats.DateTime, CultureInfo.InvariantCulture);
 
         /// <summary>修改窗的輸入；依參數型別只用其中一個欄位。record 讓「有沒有改過」可以直接比較。</summary>
         private sealed record ParameterEditModel

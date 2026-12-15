@@ -38,9 +38,9 @@ else
         <div class="ai-call-log-toolbar">
             <div class="ai-call-log-toolbar-left">
                 <DatePicker TValue="DateTime?" @bind-Value="startDate" DisabledDate="@DateRangeRules.NotAfter(endDate)" Picker="@DatePickerType.Date"
-                            Format="yyyy-MM-dd" Placeholder="@("起始日")" Style="width: 140px;" />
+                            Format="@DisplayFormats.Date" Placeholder="@("起始日")" Style="width: 140px;" />
                 <DatePicker TValue="DateTime?" @bind-Value="endDate" DisabledDate="@DateRangeRules.NotBefore(startDate)" Picker="@DatePickerType.Date"
-                            Format="yyyy-MM-dd" Placeholder="@("結束日")" Style="width: 140px;" />
+                            Format="@DisplayFormats.Date" Placeholder="@("結束日")" Style="width: 140px;" />
 
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedOperation" Style="width: 170px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部作業" />
@@ -87,7 +87,7 @@ else
 
         <div class="ai-call-log-purge">
             <DatePicker TValue="DateTime?" @bind-Value="purgeBeforeDate" Picker="@DatePickerType.Date"
-                        Format="yyyy-MM-dd" Placeholder="@("清除此日之前")" Style="width: 160px;" />
+                        Format="@DisplayFormats.Date" Placeholder="@("清除此日之前")" Style="width: 160px;" />
             <Button Danger Disabled="@(purgeBeforeDate is null)"
                     OnClick="@(async () => await OnPurgeAsync())">批次清除</Button>
             @* 0.9.132 起：勾選後出現。 *@
@@ -143,7 +143,7 @@ else
                 <Selection Width="50" />
                 <Column TData="DateTime" DataIndex="@nameof(AiCallLogAdapterModel.OccurredAt)"
                         Title="送出時間" Width="165" Sortable DefaultSortOrder="SortDirection.Descending">
-                    @context.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")
+                    @context.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                 </Column>
                 <Column TData="bool" Title="結果" Width="110">
                     <StatusPill Text="@AiCallLogText.DescribeOutcome(context)" Tone="@ResolveTone(context)" />

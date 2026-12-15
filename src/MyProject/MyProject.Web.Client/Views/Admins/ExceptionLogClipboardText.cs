@@ -1,5 +1,6 @@
 using System.Text;
 using MyProject.Models.AdapterModel;
+using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Client.Views.Admins
 {
@@ -43,8 +44,8 @@ namespace MyProject.Web.Client.Views.Admins
             AppendField(builder, "記錄器", item.LoggerName ?? "—");
             AppendField(builder, "使用者", FormatAccount(item));
             AppendField(builder, "累計次數", item.OccurrenceCount.ToString("N0"));
-            AppendField(builder, "首次發生", item.FirstOccurredAt.ToString("yyyy-MM-dd HH:mm:ss"));
-            AppendField(builder, "最後發生", item.LastOccurredAt.ToString("yyyy-MM-dd HH:mm:ss"));
+            AppendField(builder, "首次發生", item.FirstOccurredAt.ToString(DisplayFormats.DateTimeSeconds));
+            AppendField(builder, "最後發生", item.LastOccurredAt.ToString(DisplayFormats.DateTimeSeconds));
             AppendField(builder, "最後追蹤碼", item.LastTraceId ?? "—");
 
             builder.Append('\n');

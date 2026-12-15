@@ -37,7 +37,7 @@ public class MagicObjectHelper
     /// </summary>
     public const string NeedChangePassword = "123456";
 
-    public static readonly int PageSize = 8;
+    public static readonly int PageSize = 10;
 
     public const string Menu結構定義 = "Datas/Menu.json";
     public const string 頁面說明索引定義 = "Datas/HelpTopics.json";

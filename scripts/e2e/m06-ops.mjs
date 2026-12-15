@@ -69,7 +69,7 @@ try {
   await step('M6-O2', '提示詞：存成第 3 版、切回內建預設（稽核 version=3、version=default）', async () => {
     await page.goto('/prompt-templates');
     await page.waitForSelector('.prompt-table', { timeout: 60000 });
-    await page.locator('.prompt-main button', { hasText: '編輯' }).first().click();
+    await page.locator('.prompt-main button', { hasText: '修改' }).first().click();
     const dialog = page.locator('.ant-modal-content:visible');
     await dialog.locator('textarea').first().fill('E2E 第三版：請先列出錯誤次數最多的三種訊息。');
     await dialog.locator('textarea').first().press('Tab');
@@ -143,7 +143,7 @@ try {
     const pdf = await download(page, () => clickToolbar(page, '下載全部頁籤的 PDF 報表'));
     check(pdf.bytes.subarray(0, 4).toString() === '%PDF', 'PDF 不是 PDF');
     await page.locator('.ant-tabs-tab', { hasText: '明細（3）' }).click();
-    await page.locator('.ant-tabs-tabpane-active .ant-table-row', { hasText: '10:00:00' }).locator('button', { hasText: '詳細' }).click();
+    await page.locator('.ant-tabs-tabpane-active .ant-table-row', { hasText: '10:00:00' }).locator('button', { hasText: '查看' }).click();
     await page.waitForSelector('.ant-modal-content:visible', { timeout: 15000 });
     await page.locator('.ant-modal-content:visible button.toolbar-icon-button', { hasText: '查看這次呼叫' }).click();
     await page.waitForURL(/ai-call-logs\?callId=00000000-0000-4000-8000-000000000002/i, { timeout: 30000 });

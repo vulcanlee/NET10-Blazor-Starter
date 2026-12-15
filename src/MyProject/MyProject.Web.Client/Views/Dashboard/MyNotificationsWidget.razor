@@ -7,7 +7,7 @@
 }
 else if (items.Count == 0)
 {
-    <div class="dashboard-muted">沒有通知。</div>
+    <div class="dashboard-muted">目前沒有通知。</div>
 }
 else
 {
@@ -27,7 +27,7 @@ else
                 {
                     <span>@item.Title</span>
                 }
-                <span class="dashboard-muted">@item.CreatedAtLocal.ToString("MM-dd HH:mm")</span>
+                <span class="dashboard-muted">@item.CreatedAtLocal.ToString(DisplayFormats.MonthDayTime)</span>
             </li>
         }
     </ul>

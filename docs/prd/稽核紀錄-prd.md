@@ -2,9 +2,9 @@
 
 - 文件版本：1.39
 - 文件狀態：已實作
-- 現行系統版本：0.10.59
+- 現行系統版本：0.10.69
 - 首次實作版本：0.9.42
-- 最後核對日期：2026/12/11
+- 最後核對日期：2026/12/15
 
 ## 一、目標與範圍
 
@@ -97,7 +97,7 @@ scoped CSS 連 `::deep` 都打不到。
 - **標題**：「異動歷程：<名稱>」，使用者頁顯示帳號（不顯示姓名）、專案頁顯示 `Title`、其他顯示 `Name`。上方說明：「這一筆資料（<類型> #<編號>）在稽核紀錄裡的異動，新的在上面；時間為伺服器本地時間。稽核紀錄保留期限之前的異動已被清除。要看誰開過、查過這一筆，請到「稽核紀錄」頁查詢。」
 - **左側清單**：`AuditLogQueryService.GetTargetHistoryAsync(targetType, targetId, page, 10)` —— 目標類型＋目標識別精確比對，**排除瀏覽類**（`Page.View`、以 `.Search` 或 `.View` 結尾；SQL 版本是共用的 `NotBrowsing` 條件，與 `AuditActions.IsBrowsing` 同一規則，也給 `AuditLogQuery.ExcludeBrowsing` 用），依 `OccurredAt`、`Id` 遞減，時間轉本地。每筆顯示時間、動作代碼 `Tag`（顏色同本頁）、失敗多一個紅色「失敗」、操作者「帳號（Id=N）」；超過 10 筆出現小型分頁。目標是 `MyUser` 的密碼重設、兩步驟驗證、解鎖、強制登出、本人改姓名等也會列出；登入事件沒有目標，不列。
 - **右側明細**：點一筆後顯示發生時間、動作代碼、結果、操作者、來源 IP、摘要（空的「（無）」）、詳細內容（點選才經 `GetContentAsync` 讀檔）。沒有內容檔：「（這一筆沒有詳細內容。修改前後差異只在「修改」、而且系統參數「稽核：記錄修改前後差異」開啟時才會記錄）」（0.9.174 起改字）；檔案不在：「內容檔不存在（可能已被清除，或當初寫檔失敗）。」；讀檔失敗：「讀取詳細內容失敗。」附追蹤碼。還沒選時：「請從左側選一筆，查看摘要與修改前後差異。」
-- **空狀態與錯誤**：沒有任何異動：「這一筆資料在稽核紀錄的保留期間內沒有異動紀錄。」；載入失敗：右下角 `ViewNotification.UnexpectedError`「載入異動歷程失敗：<例外類型>。」
+- **空狀態與錯誤**：沒有任何異動：「目前沒有異動紀錄（只查得到稽核紀錄保留期間內的異動）。」；載入失敗：右下角 `ViewNotification.UnexpectedError`「載入異動歷程失敗：<例外類型>。」
 - **稽核**：打開寫 `Audit.Search`（`TargetType=AuditLog`，摘要 `targetType=…; targetId=…; via=history`）；點一筆寫 `Audit.View`（`TargetId` 是那一筆稽核的 Id，摘要 `action=…; via=history`）。這兩筆屬瀏覽類，不會出現在任何資料的異動歷程裡；0.9.174 起只在 `AuditLogSettings:RecordBrowsing` 開啟時才寫。
 - **尺寸**：`OverlayStyles.razor` 的 `.audit-history-modal`（86vw、max-width 1280px、高 88vh，body 不捲、清單與明細各自捲動）；窗內樣式在 `AuditHistoryDialog.razor.css`。純唯讀、不含 `EditForm`，× 或 Esc 關閉。
 - **為什麼排除瀏覽類**：0.9.131 起每次按「修改」開窗都會記 `*.View`，熱門資料一天幾十筆，會把真正的異動淹掉。要看「誰開過、查過」請到本頁用目標類型＋目標識別查（`*.View` 的目標就是那一筆）。

@@ -48,8 +48,8 @@ public sealed class AdminPatrolReportsModalTests : ComponentTestBase
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Contains("2026/11/08 07:30", cut.Markup, StringComparison.Ordinal);
-            Assert.Contains("2026/11/07 07:30", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("2026-11-08 07:30", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("2026-11-07 07:30", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("排程與備份", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("<strong>備份失敗</strong>", cut.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("<script>", cut.Markup, StringComparison.Ordinal);

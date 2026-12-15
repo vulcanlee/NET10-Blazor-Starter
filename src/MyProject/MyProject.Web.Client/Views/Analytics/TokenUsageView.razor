@@ -19,7 +19,7 @@ else
             </p>
             <p>
                 輸入（送出／prompt）與輸出（接收／completion）計價不同；<strong>快取</strong>是輸入的折扣子集、
-                <strong>推理</strong>計入輸出，兩者都只是「其中多少」，不另外加進合計。按每列「詳細」可看到完整分組與原始明細。
+                <strong>推理</strong>計入輸出，兩者都只是「其中多少」，不另外加進合計。按每列「查看」可看到完整分組與原始明細。
             </p>
             <p>
                 失敗的呼叫也會記錄。其中<strong>回應成功但內容為空</strong>特別值得注意 ——
@@ -57,9 +57,9 @@ else
             <div class="token-usage-toolbar-left">
                 <Input class="token-usage-account-input" @bind-Value="accountFilter" Placeholder="帳號" />
                 <DatePicker TValue="DateTime?" @bind-Value="startDate" DisabledDate="@DateRangeRules.NotAfter(endDate)" Picker="@DatePickerType.Date"
-                            Format="yyyy-MM-dd" Placeholder="@("起始日")" Style="width: 140px;" />
+                            Format="@DisplayFormats.Date" Placeholder="@("起始日")" Style="width: 140px;" />
                 <DatePicker TValue="DateTime?" @bind-Value="endDate" DisabledDate="@DateRangeRules.NotBefore(startDate)" Picker="@DatePickerType.Date"
-                            Format="yyyy-MM-dd" Placeholder="@("結束日")" Style="width: 140px;" />
+                            Format="@DisplayFormats.Date" Placeholder="@("結束日")" Style="width: 140px;" />
 
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedOperation" Style="width: 150px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部作業" />
@@ -107,7 +107,7 @@ else
 
         <div class="token-usage-purge">
             <DatePicker TValue="DateTime?" @bind-Value="purgeBeforeDate" Picker="@DatePickerType.Date"
-                        Format="yyyy-MM-dd" Placeholder="@("清除此日之前")" Style="width: 160px;" />
+                        Format="@DisplayFormats.Date" Placeholder="@("清除此日之前")" Style="width: 160px;" />
             <Button Danger Disabled="@(purgeBeforeDate is null)"
                     OnClick="@(async () => await OnPurgeAsync())">批次清除</Button>
             @* 0.9.132 起：「明細」頁籤勾選後出現。 *@
@@ -341,7 +341,7 @@ else
                         <Selection Width="50" />
                         <Column TData="DateTime" DataIndex="@nameof(TokenUsageLogAdapterModel.OccurredAt)"
                                 Title="時間" Width="160" Sortable DefaultSortOrder="SortDirection.Descending">
-                            @context.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")
+                            @context.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                         </Column>
                         <Column TData="string" Title="使用者" Width="110" Ellipsis>@(context.Account ?? "（系統自動）")</Column>
                         <Column TData="string" Title="作業" Width="140" Ellipsis>@context.Operation</Column>
@@ -399,7 +399,7 @@ else
                         <ActionColumn Title="操作" Width="100" Fixed="ColumnFixPlacement.Right">
                             <Space>
                                 <SpaceItem>
-                                    <CrudActionButton Title="詳細" Icon="visibility"
+                                    <CrudActionButton Title="查看" Icon="visibility"
                                                       OnClick="@(async () => await OnViewAsync(@context))" />
                                 </SpaceItem>
                                 <SpaceItem>
@@ -426,7 +426,7 @@ else
             @if (detailItem is not null)
             {
                 <dl class="token-usage-detail-list">
-                    <div><dt>時間</dt><dd>@detailItem.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
+                    <div><dt>時間</dt><dd>@detailItem.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                     <div><dt>使用者</dt><dd>@DetailAccountText</dd></div>
                     <div><dt>作業</dt><dd>@detailItem.Operation</dd></div>
                     <div><dt>型別</dt><dd>@detailItem.CallKind</dd></div>

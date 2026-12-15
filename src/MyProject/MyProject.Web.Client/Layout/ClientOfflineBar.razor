@@ -154,10 +154,10 @@ else if (Reachability.IsUnreachable)
             "系統連線問題詳細資訊",
             $"伺服器網址：{ApiAddress.BaseAddress}",
             $"目前頁面：{page}",
-            $"斷線開始：{Reachability.Since:yyyy/MM/dd HH:mm:ss}",
+            $"斷線開始：{Reachability.Since:yyyy-MM-dd HH:mm:ss}",
             $"最後錯誤：{Reachability.LastError}",
             $"瀏覽器網路：{(Connectivity.IsOnline ? "已連線" : "離線")}",
-            $"複製時間：{Reachability.Now:yyyy/MM/dd HH:mm:ss}");
+            $"複製時間：{Reachability.Now:yyyy-MM-dd HH:mm:ss}");
     }
 
     private async Task CopyDetailsAsync()

@@ -35,7 +35,7 @@ else
                     <span class="backup-label">下次自動備份</span>
                     @if (job.NextRunLocal is { } next)
                     {
-                        <span>@next.ToString("yyyy-MM-dd HH:mm")</span>
+                        <span>@next.ToString(DisplayFormats.DateTime)</span>
                     }
                     else
                     {
@@ -47,7 +47,7 @@ else
                     @if (job.LastRun is { } run)
                     {
                         <StatusPill Text="@JobRunText.Status(run.Status)" Tone="@JobRunText.Tone(run.Status)" />
-                        <span>@run.StartedAtLocal.ToString("yyyy-MM-dd HH:mm:ss")</span>
+                        <span>@run.StartedAtLocal.ToString(DisplayFormats.DateTimeSeconds)</span>
                         @if (!string.IsNullOrWhiteSpace(run.Message))
                         {
                             <span class="backup-muted">@run.Message</span>
@@ -81,7 +81,7 @@ else
                     <Column TData="string" Title="檔名" Width="235" Ellipsis>
                         <code class="backup-name">@context.FileName</code>
                     </Column>
-                    <Column TData="string" Title="建立時間" Width="145">@context.CreatedAtLocal.ToString("yyyy-MM-dd HH:mm:ss")</Column>
+                    <Column TData="string" Title="建立時間" Width="145">@context.CreatedAtLocal.ToString(DisplayFormats.DateTimeSeconds)</Column>
                     <Column TData="string" Title="大小" Width="80">@SizeFormatHelper.FormatBytes(context.SizeBytes)</Column>
                     <Column TData="string" Title="系統版本" Width="155">@(context.Manifest?.SystemVersion ?? "—")</Column>
                     <Column TData="string" Title="觸發" Width="65">@(JobRunText.Trigger(context.Manifest?.Trigger) ?? "—")</Column>

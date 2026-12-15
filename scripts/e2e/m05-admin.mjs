@@ -38,7 +38,7 @@ async function pickOption(page, label, option) {
 }
 
 /**
- * 先搜尋帳號，等清單只剩含這個帳號的列（使用者清單依帳號排序、每頁 8 筆：接在其他腳本之後執行時，
+ * 先搜尋帳號，等清單只剩含這個帳號的列（使用者清單依帳號排序、每頁 10 筆：接在其他腳本之後執行時，
  * 前面建的帳號會把後面的帳號擠到第 2 頁，例如 explore-perm 的 e2e-perm-low、client-diagnostics 的 diag-*，e2e-wang 就找不到）。
  */
 async function findUser(page, account) {

@@ -294,7 +294,7 @@ public partial class ClientMainLayout : LayoutComponentBase, IDisposable
             new("系統描述", shellInfo?.SystemDescription ?? string.Empty),
             new("系統版本", shellInfo?.SystemVersion ?? string.Empty),
             new("執行環境", shellInfo?.EnvironmentName ?? string.Empty),
-            new("啟動時間", startedAt.ToString("yyyy/MM/dd HH:mm:ss")),
+            new("啟動時間", startedAt.ToString(DisplayFormats.DateTimeSeconds)),
             new("已運作時間", (uptime < TimeSpan.Zero ? TimeSpan.Zero : uptime).ToString(@"dd\.hh\:mm\:ss")),
         ];
         isUserMenuOpen = false;

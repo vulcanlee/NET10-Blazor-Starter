@@ -28,7 +28,7 @@ else
             <div class="agent-playground-sidebar-title">我的對話</div>
             @if (conversations.Count == 0)
             {
-                <div class="agent-playground-empty">還沒有對話。送出第一則訊息後會出現在這裡。</div>
+                <div class="agent-playground-empty">目前沒有對話。送出第一則訊息後會出現在這裡。</div>
             }
             else
             {
@@ -44,7 +44,7 @@ else
                                     @onclick="@(async () => await OnOpenConversationAsync(item))">
                                 <span class="agent-playground-list-title">@item.Title</span>
                                 <span class="agent-playground-list-meta">
-                                    @item.UpdatedAt.ToString("yyyy/MM/dd HH:mm")
+                                    @item.UpdatedAt.ToString(DisplayFormats.DateTime)
                                     @if (item.HasPendingApproval)
                                     {
                                         <span class="agent-playground-list-pending">待核准</span>

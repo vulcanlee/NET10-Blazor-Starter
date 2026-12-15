@@ -132,7 +132,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         /// <summary>「第 N 版 · 建立者 · 時間 · 備註」，沒有的部分省略（升級匯入的版本沒有建立者）。</summary>
         private static string ActiveSummary(PromptTemplateVersionDto version)
-            => string.Join(" · ", new[] { $"第 {version.Version} 版", version.CreatedByAccount, version.CreatedAt.ToString("yyyy-MM-dd HH:mm"), version.Note }
+            => string.Join(" · ", new[] { $"第 {version.Version} 版", version.CreatedByAccount, version.CreatedAt.ToString(DisplayFormats.DateTime), version.Note }
                 .Where(x => !string.IsNullOrEmpty(x)));
 
         private void OnEdit(PromptTemplateDto template)

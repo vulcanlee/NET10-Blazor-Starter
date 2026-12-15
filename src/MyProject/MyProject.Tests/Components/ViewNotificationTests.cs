@@ -39,7 +39,7 @@ public sealed class ViewNotificationTests : ComponentTestBase
                 "系統訊息",
                 "名稱重複",
                 "錯誤追蹤碼：ABCD1234",
-                "時間：2026/10/19 14:03:22",
+                "時間：2026-10-19 14:03:22",
                 "頁面：https://host/Categories"),
             text);
     }

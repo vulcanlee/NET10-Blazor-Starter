@@ -38,21 +38,6 @@ public sealed class ClientCultureTests
         Assert.Equal("2026/11/1 上午 09:00:00", new DateTime(2026, 11, 1, 9, 0, 0).ToString(client));
     }
 
-    /// <summary>WASM 的表格欄位用明確的格式（瀏覽器渲染時的語系換不掉），結果要等於伺服器的 <c>DateTime.ToString()</c>。</summary>
-    [Fact]
-    public void DisplayFormat_ShouldRenderLikeTheServerToString()
-    {
-        var server = new CultureInfo("zh-TW");
-        var client = ClientCulture.Build(new DateTimeFormatDto
-        {
-            ShortDatePattern = server.DateTimeFormat.ShortDatePattern,
-            LongTimePattern = server.DateTimeFormat.LongTimePattern,
-        });
-        var value = new DateTime(2026, 11, 1, 21, 5, 7);
-
-        Assert.Equal(value.ToString(server), value.ToString(ClientCulture.DisplayFormatOf(client), server));
-    }
-
     [Fact]
     public void Build_WithoutAFormat_ShouldStillBeTraditionalChinese()
         => Assert.Equal("zh-TW", ClientCulture.Build(null).Name);

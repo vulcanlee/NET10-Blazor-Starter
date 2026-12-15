@@ -73,7 +73,7 @@ else
                     </Column>
                     <Column TData="string" Title="檔案空間" Width="110" Align="ColumnAlign.Right">@FolderText(context.Folder)</Column>
                     <Column TData="string" Title="最舊一筆" Width="140">
-                        @(context.OldestLocal is { } oldest ? oldest.ToString("yyyy-MM-dd HH:mm") : "—")
+                        @(context.OldestLocal is { } oldest ? oldest.ToString(DisplayFormats.DateTime) : "—")
                     </Column>
                     <Column TData="string" Title="保留規則" Width="200">
                         <span>@context.RuleText</span>
@@ -117,7 +117,7 @@ else
                                 <div class="data-retention-muted">@message</div>
                             }
                             <div class="data-retention-muted">
-                                下次：@(job.NextRunLocal is { } next ? next.ToString("yyyy-MM-dd HH:mm") : "不會自動執行")
+                                下次：@(job.NextRunLocal is { } next ? next.ToString(DisplayFormats.DateTime) : "不會自動執行")
                             </div>
                         }
                     </Column>
@@ -178,7 +178,7 @@ else
                     </div>
                     <div class="data-retention-purge-option">
                         <Radio Value="@BeforeDateMode">刪除這一天之前（不含當天）</Radio>
-                        <DatePicker TValue="DateTime?" Value="@customDate" Picker="@DatePickerType.Date" Format="yyyy-MM-dd"
+                        <DatePicker TValue="DateTime?" Value="@customDate" Picker="@DatePickerType.Date" Format="@DisplayFormats.Date"
                                     Disabled="@(customMode != BeforeDateMode)" Style="width: 160px;"
                                     ValueChanged="@(async (DateTime? date) => { customDate = date; await UpdatePreviewAsync(); })" />
                     </div>

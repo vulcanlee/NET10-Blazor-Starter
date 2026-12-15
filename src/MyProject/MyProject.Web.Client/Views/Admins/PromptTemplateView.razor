@@ -67,7 +67,7 @@ else
                                     }
                                 </div>
                             </div>
-                            <ToolbarIconButton Title="編輯" Icon="edit" OnClick="@(() => OnEdit(template))" />
+                            <ToolbarIconButton Title="修改" Icon="edit" OnClick="@(() => OnEdit(template))" />
                         </div>
                         <pre class="prompt-content">@(active?.Content ?? template.DefaultInstructions)</pre>
                     </section>
@@ -87,7 +87,7 @@ else
                                    DataSource="@RowsOf(template)"
                                    Loading="@isLoading"
                                    Size="TableSize.Small"
-                                   PageSize="10">
+                                   PageSize="@MagicObjectHelper.PageSize">
                                 <ColumnDefinitions>
                                     <Column TData="string" Title="版本" Width="110">@(context.Version is { } v ? $"第 {v} 版" : "內建預設")</Column>
                                     <Column TData="string" Title="狀態" Width="100">
@@ -97,12 +97,12 @@ else
                                         }
                                     </Column>
                                     <Column TData="string" Title="建立者" Width="110">@context.CreatedByAccount</Column>
-                                    <Column TData="string" Title="建立時間" Width="150">@context.CreatedAt?.ToString("yyyy-MM-dd HH:mm")</Column>
+                                    <Column TData="string" Title="建立時間" Width="150">@context.CreatedAt?.ToString(DisplayFormats.DateTime)</Column>
                                     <Column TData="string" Title="備註" Width="160" Ellipsis>@context.Note</Column>
                                     <ActionColumn Title="操作" Width="100" Fixed="ColumnFixPlacement.Right">
                                         <Space>
                                             <SpaceItem>
-                                                <CrudActionButton Title="檢視" Icon="visibility" OnClick="@(() => OnView(key, context))" />
+                                                <CrudActionButton Title="查看" Icon="visibility" OnClick="@(() => OnView(key, context))" />
                                             </SpaceItem>
                                             @if (!context.IsActive)
                                             {
@@ -133,7 +133,7 @@ else
         @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
         <UnsavedChangesGuard IsDirty="@(() => modalVisible && Snapshot(editing) != openedSnapshot)" OnDiscard="DiscardForNavigation" />
 
-        <Modal Title="@($"編輯提示詞：{TitleOf(editingKey)}")"
+        <Modal Title="@($"修改提示詞：{TitleOf(editingKey)}")"
                Class="prompt-template-modal"
                @bind-Visible="@modalVisible"
                Keyboard="true"

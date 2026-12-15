@@ -676,7 +676,7 @@ namespace MyProject.Web.Client.Views.Admins
         [
             (PermissionActions.View, "檢視"),
             (PermissionActions.Create, "新增"),
-            (PermissionActions.Edit, "編輯"),
+            (PermissionActions.Edit, "修改"),
             (PermissionActions.Delete, "刪除"),
         ];
 
