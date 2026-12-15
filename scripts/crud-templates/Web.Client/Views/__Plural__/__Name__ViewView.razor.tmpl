@@ -56,9 +56,9 @@ else
             *@
             <Table TItem="__Name__AdapterModel"
 #IF TEAMS
-                   ScrollX="970"
+                   ScrollX="910"
 #ELSE
-                   ScrollX="900"
+                   ScrollX="840"
 #ENDIF
                    RemoteDataSource="true"
                    DataSource="@records"
@@ -107,11 +107,11 @@ else
                         </RequirePermission>
                     }
                 </Column>
-                @* 時間格式明確指定為伺服器那一套（ClientCulture.DateTimeFormat），否則瀏覽器內建的 zh-TW 會顯示成「上午9:00:00」。 *@
-                <Column TData="DateTime" DataIndex="@nameof(__Name__AdapterModel.UpdatedAt)" Title="更新時間" Width="210" Sortable DefaultSortOrder="SortDirection.Descending" Format="@ClientCulture.DateTimeFormat" />
+                @* 時間格式一律用 DisplayFormats（全站橫線 ISO、24 小時制），不依賴瀏覽器的語系。 *@
+                <Column TData="DateTime" DataIndex="@nameof(__Name__AdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable DefaultSortOrder="SortDirection.Descending" Format="@DisplayFormats.DateTime" />
                 @if (showDeleted)
                 {
-                    <Column TData="DateTime?" DataIndex="@nameof(__Name__AdapterModel.DeletedAt)" Title="刪除時間" Width="210" Format="@ClientCulture.DateTimeFormat" />
+                    <Column TData="DateTime?" DataIndex="@nameof(__Name__AdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />
                     <Column TData="string" DataIndex="@nameof(__Name__AdapterModel.DeletedBy)" Title="刪除者" Width="120" Ellipsis />
                 }
                 <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="170">

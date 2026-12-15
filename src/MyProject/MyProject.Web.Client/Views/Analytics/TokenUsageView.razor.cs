@@ -370,8 +370,8 @@ namespace MyProject.Web.Client.Views.Analytics
             if (includeDates)
             {
                 // 兩端都沒設時也要寫出來，否則看不出這排「含日期」而下排不含。
-                var start = startDate?.ToString("yyyy-MM-dd") ?? "不限";
-                var end = endDate?.ToString("yyyy-MM-dd") ?? "不限";
+                var start = startDate?.ToString(DisplayFormats.Date) ?? "不限";
+                var end = endDate?.ToString(DisplayFormats.Date) ?? "不限";
                 parts.Add($"日期 {start} ～ {end}");
             }
 
@@ -408,7 +408,7 @@ namespace MyProject.Web.Client.Views.Analytics
             => max <= 0 ? "0%" : string.Create(CultureInfo.InvariantCulture, $"{value / max * 100:F1}%");
 
         /// <summary>每日列的日期：「11/11 (週三)」，星期幾固定中文（與 Server 版相同）。</summary>
-        private static string DailyLabel(DateTime date) => date.ToString("MM/dd (ddd)", DisplayCulture);
+        private static string DailyLabel(DateTime date) => date.ToString(DisplayFormats.MonthDay + " (ddd)", DisplayCulture);
 
         // 趨勢圖的 viewBox 與繪圖區（SVG 使用者座標）。左邊留給 Y 軸刻度、下面留給日期。
         private const int ChartWidth = 1000;

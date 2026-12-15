@@ -21,7 +21,7 @@ else
                 }
                 else
                 {
-                    @previousLogin.ToString("yyyy-MM-dd HH:mm")
+                    @previousLogin.ToString(DisplayFormats.DateTime)
                     <span class="dashboard-muted">@account.PreviousLoginMethod</span>
                     @if (!string.IsNullOrWhiteSpace(account.PreviousLoginClientIp))
                     {
@@ -38,7 +38,7 @@ else
                 <dd>
                     @if (account.PasswordExpiresAtLocal is { } expires)
                     {
-                        @expires.ToString("yyyy-MM-dd HH:mm")
+                        @expires.ToString(DisplayFormats.DateTime)
                         @if (account.PasswordExpiresSoon)
                         {
                             <StatusPill Text="快到期" Tone="StatusTone.Warning" />

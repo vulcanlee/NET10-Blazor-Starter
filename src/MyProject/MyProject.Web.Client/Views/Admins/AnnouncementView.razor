@@ -34,7 +34,7 @@ else
                    Loading="@(isLoading && hasLoaded)"
                    EmptyTemplate="@LoadingPlaceholders.TableFirstLoad(hasLoaded)"
                    Size="TableSize.Small"
-                   PageSize="20"
+                   PageSize="@MagicObjectHelper.PageSize"
                    OnPageIndexChange="OnPageIndexChange"
                    @bind-SelectedRows="selectedRows">
                 <ColumnDefinitions>
@@ -48,7 +48,7 @@ else
                         <StatusPill Text="@StatusText(context)" Tone="@ToneOf(StateOf(context))" />
                     </Column>
                     <Column TData="string" Title="期間" Width="200">
-                        <div>@context.StartAt.ToString("yyyy-MM-dd HH:mm") 起</div>
+                        <div>@context.StartAt.ToString(DisplayFormats.DateTime) 起</div>
                         <div class="announcement-muted">@(context.EndAt is { } end ? $"{end:yyyy-MM-dd HH:mm} 止" : "不設結束")</div>
                     </Column>
                     <Column TData="string" Title="對象" Width="140">@context.TargetName</Column>
@@ -97,10 +97,10 @@ else
                         <TextArea @bind-Value="editing.Content" Rows="5" MaxLength="2000" Placeholder="純文字，換行會保留" />
                     </FormItem>
                     <FormItem Label="開始時間" Required>
-                        <DatePicker TValue="DateTime" @bind-Value="editing.StartAt" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
+                        <DatePicker TValue="DateTime" @bind-Value="editing.StartAt" ShowTime="@true" Format="@DisplayFormats.DateTime" Style="width: 100%;" />
                     </FormItem>
                     <FormItem Label="結束時間（留空＝一直顯示到刪除）">
-                        <DatePicker TValue="DateTime?" @bind-Value="editing.EndAt" DisabledDate="@DateRangeRules.NotBefore(editing.StartAt)" ShowTime="@true" Format="yyyy-MM-dd HH:mm" Style="width: 100%;" />
+                        <DatePicker TValue="DateTime?" @bind-Value="editing.EndAt" DisabledDate="@DateRangeRules.NotBefore(editing.StartAt)" ShowTime="@true" Format="@DisplayFormats.DateTime" Style="width: 100%;" />
                     </FormItem>
                     <FormItem Label="對象" Required>
                         <Select TItem="string" TItemValue="string" @bind-Value="editing.TargetKind" Style="width: 100%;">

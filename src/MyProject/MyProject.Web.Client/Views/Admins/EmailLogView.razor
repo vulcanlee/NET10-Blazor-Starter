@@ -14,11 +14,11 @@ else
         <div class="email-log-toolbar">
             <div class="email-log-toolbar-left">
                 <DatePicker TValue="DateTime?" @bind-Value="startTime" DisabledDate="@DateRangeRules.NotAfter(endTime)"
-                            ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
+                            ShowTime="@true" Format="@DisplayFormats.DateTimeSeconds"
                             Placeholder="@("建立時間（起）")" Style="width: 190px;" />
                 <span class="email-log-range-separator">～</span>
                 <DatePicker TValue="DateTime?" @bind-Value="endTime" DisabledDate="@DateRangeRules.NotBefore(startTime)"
-                            ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
+                            ShowTime="@true" Format="@DisplayFormats.DateTimeSeconds"
                             Placeholder="@("建立時間（迄）")" Style="width: 190px;" />
 
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedStatus" Style="width: 170px;">
@@ -66,7 +66,7 @@ else
                    @bind-PageSize="_pageSize"
                    @bind-Total="_total">
                 <ColumnDefinitions>
-                    <Column TData="DateTime" Title="建立時間" Width="165">@context.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</Column>
+                    <Column TData="DateTime" Title="建立時間" Width="165">@context.CreatedAt.ToString(DisplayFormats.DateTimeSeconds)</Column>
                     <Column TData="string" Title="種類" Width="110">@KindLabel(context.Kind)</Column>
                     <Column TData="string" Title="收件者" Width="200" Ellipsis>@context.To</Column>
                     <Column TData="string" Title="主旨" Width="240" Ellipsis>@context.Subject</Column>
@@ -74,8 +74,8 @@ else
                         <Tag Color="@StatusColor(context.Status)">@StatusLabel(context.Status)</Tag>
                     </Column>
                     <Column TData="int" Title="嘗試次數" Width="90" Align="ColumnAlign.Right">@context.Attempts</Column>
-                    <Column TData="string" Title="下次嘗試" Width="165">@(context.NextAttemptAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</Column>
-                    <Column TData="string" Title="寄出時間" Width="165">@(context.SentAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</Column>
+                    <Column TData="string" Title="下次嘗試" Width="165">@(context.NextAttemptAt?.ToString(DisplayFormats.DateTimeSeconds) ?? "—")</Column>
+                    <Column TData="string" Title="寄出時間" Width="165">@(context.SentAt?.ToString(DisplayFormats.DateTimeSeconds) ?? "—")</Column>
                     <Column TData="string" Title="錯誤摘要" Width="220" Ellipsis>
                         @if (string.IsNullOrEmpty(context.LastError))
                         {

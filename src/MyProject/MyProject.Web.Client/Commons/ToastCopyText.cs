@@ -25,7 +25,7 @@ internal static class ToastCopyText
             text.AppendLine($"錯誤追蹤碼：{traceCode}");
         }
 
-        text.AppendLine($"時間：{occurredAt:yyyy/MM/dd HH:mm:ss}");
+        text.AppendLine($"時間：{occurredAt:yyyy-MM-dd HH:mm:ss}");
 
         if (!string.IsNullOrEmpty(pageUrl))
         {

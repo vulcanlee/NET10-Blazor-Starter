@@ -39,7 +39,7 @@
                     <span>@content.Verdict</span>
                 </div>
                 <div class="system-report-meta">
-                    產生時間 @content.CreatedAt.ToString("yyyy-MM-dd HH:mm")・@content.SystemName @content.SystemVersion
+                    產生時間 @content.CreatedAt.ToString(DisplayFormats.DateTime)・@content.SystemName @content.SystemVersion
                 </div>
 
                 @foreach (var group in SummaryGroups(content))
@@ -53,7 +53,7 @@
                                 <strong>@item.Title</strong>
                                 @if (item.Deadline is { } deadline)
                                 {
-                                    <span class="system-report-deadline">（期限 @deadline.ToString("yyyy-MM-dd")）</span>
+                                    <span class="system-report-deadline">（期限 @deadline.ToString(DisplayFormats.Date)）</span>
                                 }
                                 @if (item.Level != SystemReportLevels.Yellow)
                                 {
@@ -70,7 +70,7 @@
                     <ul class="system-report-summary-list">
                         @foreach (var item in content.Expansions)
                         {
-                            <li>@item.Volume：預估 @(item.FullDate?.ToString("yyyy-MM-dd")) 用完，建議擴充約 @SizeFormatHelper.FormatBytes(item.SuggestedBytes)（一年的成長量再加 15%）。</li>
+                            <li>@item.Volume：預估 @(item.FullDate?.ToString(DisplayFormats.Date)) 用完，建議擴充約 @SizeFormatHelper.FormatBytes(item.SuggestedBytes)（一年的成長量再加 15%）。</li>
                         }
                     </ul>
                 }
@@ -141,7 +141,7 @@
                                 @if (finding.Deadline is { } deadline)
                                 {
                                     <dt>期限</dt>
-                                    <dd>@deadline.ToString("yyyy-MM-dd")</dd>
+                                    <dd>@deadline.ToString(DisplayFormats.Date)</dd>
                                 }
                             </dl>
                         </div>
@@ -221,7 +221,7 @@
                                     <td>@SizeFormatHelper.FormatBytes(volume.TotalBytes)</td>
                                     <td>@SizeFormatHelper.FormatBytes(volume.FreeBytes)（@volume.FreePercent.ToString("0.#")%）</td>
                                     <td>@(volume.DailyGrowthBytes is { } growth ? SizeFormatHelper.FormatBytes(growth) : $"資料累積中（{volume.SampleDays} 天）")</td>
-                                    <td>@(volume.FullDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                    <td>@(volume.FullDate?.ToString(DisplayFormats.Date) ?? "—")</td>
                                 </tr>
                             }
                         </tbody>

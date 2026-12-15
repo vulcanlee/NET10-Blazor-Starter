@@ -1,10 +1,10 @@
 ﻿# 建立一個新 CRUD 操作網頁
 
-- 文件版本：3.4
+- 文件版本：3.5
 - 文件狀態：已實作
-- 現行系統版本：0.10.48
+- 現行系統版本：0.10.69
 - 首次實作版本：—（未追溯，約 0.1.x 初始腳手架）
-- 最後核對日期：2026/11/27
+- 最後核對日期：2026/12/15
 
 > 0.9.110 起一行指令產生並登記完整的 CRUD 模組（路線圖 G-21）。不要再複製既有檢視 —— 0.4.27 的 emoji 回歸（六個檢視共 22 個按鈕）正是複製貼上造成的。
 > 慣例與踩雷點見[開發慣例與限制速查](../architecture/開發慣例與限制速查.md)（§6.27 是產生器本身）。
@@ -74,7 +74,7 @@ pwsh ./scripts/New-CrudModule.ps1 -Name Equipment -DisplayName 設備清單
 
 產出的 WASM 檢視已照下列兩條規則寫好，補欄位時要維持（速查 §6.33）：
 
-- ⚠️ 日期時間欄位一律指定 `Format="@ClientCulture.DateTimeFormat"`：不指定時用的是瀏覽器內建的 zh-TW 格式（「上午9:00:00」），與伺服器（「上午 09:00:00」）不同。
+- ⚠️ 日期時間欄位一律指定 `Format="@DisplayFormats.DateTime"`（只有日期用 `DisplayFormats.Date`，欄寬 150／110）：不指定時用的是瀏覽器內建的格式；全站的日期、每頁筆數、按鈕用語與圖示見《介面視覺設計規範》§10 的用語與格式表（0.10.69 起，`DisplayConsistencyConventionTests` 守門）。
 - ⚠️ `isAccessChecked = true` 要等「決定勾選欄（`<Selection />`）要不要出現」的權限與選項都拿到之後才設：表格先畫出來、之後才加上 `<Selection />`，AntDesign 會在 `Selection.Dispose` 丟 `NullReferenceException`（頁面出現錯誤列）。
 
 0.10.15 起另有兩條「畫面選項資料一致性」的規則（速查 §6.33 第 126～128 點），新增下拉選項時照做：

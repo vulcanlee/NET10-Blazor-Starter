@@ -115,8 +115,8 @@ namespace MyProject.Web.Client.Views.Analytics
         private string FilterSignature()
             => string.Join(
                 "\u001f",
-                startDate?.ToString("yyyy-MM-dd") ?? string.Empty,
-                endDate?.ToString("yyyy-MM-dd") ?? string.Empty,
+                startDate?.ToString(DisplayFormats.Date) ?? string.Empty,
+                endDate?.ToString(DisplayFormats.Date) ?? string.Empty,
                 selectedOperation,
                 selectedSuccess,
                 selectedModel,

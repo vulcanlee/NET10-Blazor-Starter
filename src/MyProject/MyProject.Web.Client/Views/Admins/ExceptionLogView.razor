@@ -14,11 +14,11 @@ else
         <div class="exception-log-toolbar">
             <div class="exception-log-toolbar-left">
                 <DatePicker TValue="DateTime?" @bind-Value="startTime" DisabledDate="@DateRangeRules.NotAfter(endTime)"
-                            ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
+                            ShowTime="@true" Format="@DisplayFormats.DateTimeSeconds"
                             Placeholder="@("最後發生（起）")" Style="width: 190px;" />
                 <span class="exception-log-range-separator">～</span>
                 <DatePicker TValue="DateTime?" @bind-Value="endTime" DisabledDate="@DateRangeRules.NotBefore(startTime)"
-                            ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
+                            ShowTime="@true" Format="@DisplayFormats.DateTimeSeconds"
                             Placeholder="@("最後發生（迄）")" Style="width: 190px;" />
 
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedSource" Style="width: 130px;">
@@ -49,7 +49,7 @@ else
                 *@
                 <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
                                    OnClick="@(async () => await OnBatchDeleteAsync())" />
-                <ToolbarIconButton Title="@($"清除 {PurgeDays} 天未再發生的紀錄")" Icon="history"
+                <ToolbarIconButton Title="@($"清除 {PurgeDays} 天未再發生的紀錄")" Icon="delete_sweep"
                                    OnClick="@(async () => await OnPurgeAsync())" />
                 <ToolbarIconButton Title="清空全部紀錄" Icon="delete_forever"
                                    OnClick="@(async () => await OnClearAllAsync())" />
@@ -99,7 +99,7 @@ else
                     *@
                     <Column TData="DateTime" DataIndex="@nameof(ExceptionLogAdapterModel.LastOccurredAt)"
                             Title="最後發生" Width="165" Sortable DefaultSortOrder="SortDirection.Descending">
-                        @context.LastOccurredAt.ToString("yyyy-MM-dd HH:mm:ss")
+                        @context.LastOccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                     </Column>
                     <Column TData="long" DataIndex="@nameof(ExceptionLogAdapterModel.OccurrenceCount)"
                             Title="次數" Width="80" Sortable Align="ColumnAlign.Right">
@@ -168,8 +168,8 @@ else
                     <div><dt>記錄器</dt><dd>@(detailItem.LoggerName ?? "—")</dd></div>
                     <div><dt>使用者</dt><dd>@DetailAccountText</dd></div>
                     <div><dt>累計次數</dt><dd>@detailItem.OccurrenceCount.ToString("N0")</dd></div>
-                    <div><dt>首次發生</dt><dd>@detailItem.FirstOccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
-                    <div><dt>最後發生</dt><dd>@detailItem.LastOccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
+                    <div><dt>首次發生</dt><dd>@detailItem.FirstOccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
+                    <div><dt>最後發生</dt><dd>@detailItem.LastOccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                     <div><dt>最後追蹤碼</dt><dd>@(detailItem.LastTraceId ?? "—")</dd></div>
                 </dl>
 

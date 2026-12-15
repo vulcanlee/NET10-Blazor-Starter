@@ -25,7 +25,7 @@
         }
         else if (items.Count == 0)
         {
-            <div class="audit-history-empty">這一筆資料在稽核紀錄的保留期間內沒有異動紀錄。</div>
+            <div class="audit-history-empty">目前沒有異動紀錄（只查得到稽核紀錄保留期間內的異動）。</div>
         }
         else
         {
@@ -40,7 +40,7 @@
                                         class="@(current ? "audit-history-item audit-history-item-current" : "audit-history-item")"
                                         @onclick="@(async () => await SelectAsync(item))">
                                     <span class="audit-history-item-title">
-                                        @item.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")
+                                        @item.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                                         <Tag Color="@AuditLogDisplay.GetActionColor(item.ActionCategory)">@item.Action</Tag>
                                         @if (item.Success == false)
                                         {
@@ -67,7 +67,7 @@
                     else
                     {
                         <dl class="audit-history-detail-list">
-                            <div><dt>發生時間</dt><dd>@selected.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
+                            <div><dt>發生時間</dt><dd>@selected.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                             <div><dt>動作代碼</dt><dd>@selected.Action</dd></div>
                             <div><dt>結果</dt><dd>@(selected.Success ? "成功" : "失敗")</dd></div>
                             <div><dt>操作者</dt><dd>@AuditLogDisplay.ActorText(selected)</dd></div>

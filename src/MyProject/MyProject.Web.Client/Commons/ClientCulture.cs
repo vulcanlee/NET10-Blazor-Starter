@@ -11,8 +11,8 @@ namespace MyProject.Web.Client.Commons;
 /// 日期時間格式再套用伺服器的那一組（<c>GET /api/v1/shell/culture</c>）——瀏覽器內建的地區資料與伺服器不同，
 /// 例如同樣是 zh-TW，瀏覽器的時間是「上午9:00:00」、伺服器是「上午 09:00:00」。
 /// ⚠️ 實測（M3）：即使在 <c>RunAsync</c> 之前設定，WASM 畫面渲染時的 <c>CultureInfo.CurrentCulture</c> 仍是瀏覽器內建的 zh-TW，
-/// 只有預設值（<c>DefaultThreadCurrentCulture</c>）換得掉。所以清單上的時間欄位一律明確指定 <see cref="DateTimeFormat"/>
-/// （<c>&lt;Column … Format="@ClientCulture.DateTimeFormat" /&gt;</c>），不依賴執行緒的語系。
+/// 只有預設值（<c>DefaultThreadCurrentCulture</c>）換得掉。所以畫面上的日期時間一律明確指定
+/// <see cref="MyProject.Web.Components.Commons.DisplayFormats"/> 的格式（0.10.69 起全站橫線 ISO、24 小時制），不依賴執行緒的語系。
 /// </summary>
 public static class ClientCulture
 {
@@ -23,12 +23,6 @@ public static class ClientCulture
     public static DateTime? Unzoned(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Unspecified) : null;
 
     public const string Name = "zh-TW";
-
-    /// <summary>
-    /// 清單上日期時間欄位的格式（伺服器的「簡短日期 + 完整時間」，等同 Server 版 <c>DateTime.ToString()</c>）；
-    /// 啟動時由 <see cref="LoadAsync"/> 依伺服器設定，讀不到時是瀏覽器 zh-TW 的對應格式。
-    /// </summary>
-    public static string DateTimeFormat { get; private set; } = "yyyy/M/d tt hh:mm:ss";
 
     /// <summary>
     /// 啟動時（<c>RunAsync</c> 之前）讀伺服器的日期時間格式並套用；連不上或回應異常時用 zh-TW 本身的格式，不擋住啟動。
@@ -46,14 +40,8 @@ public static class ClientCulture
             logger.LogWarning(ex, "Failed to load the server date/time format; using the browser's zh-TW format.");
         }
 
-        var culture = Build(format);
-        DateTimeFormat = DisplayFormatOf(culture);
-        Use(culture);
+        Use(Build(format));
     }
-
-    /// <summary>「簡短日期 + 完整時間」（<c>DateTime.ToString()</c> 的預設格式 "G"）。</summary>
-    internal static string DisplayFormatOf(CultureInfo culture)
-        => $"{culture.DateTimeFormat.ShortDatePattern} {culture.DateTimeFormat.LongTimePattern}";
 
     /// <summary>zh-TW 加上伺服器的日期時間格式（不改目前執行緒的語系，可直接測試）。</summary>
     internal static CultureInfo Build(DateTimeFormatDto? format)

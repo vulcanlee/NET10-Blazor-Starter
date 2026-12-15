@@ -23,7 +23,7 @@
         }
         else if (reports.Count == 0)
         {
-            <div class="admin-patrol-report-empty">沒有舊版巡檢報告（都已過期，或系統升級前沒有產生過）。</div>
+            <div class="admin-patrol-report-empty">目前沒有舊版巡檢報告（都已過期，或系統升級前沒有產生過）。</div>
         }
         else
         {
@@ -37,7 +37,7 @@
                                     class="@(current ? "admin-patrol-report-item admin-patrol-report-item-current" : "admin-patrol-report-item")"
                                     @onclick="@(async () => await SelectAsync(item.ReportId))">
                                 <span class="admin-patrol-report-item-title">
-                                    @item.CreatedAt.ToString("yyyy/MM/dd HH:mm")
+                                    @item.CreatedAt.ToString(DisplayFormats.DateTime)
                                     <Tag Color="@StatusColor(item.Status)">@item.Status</Tag>
                                 </span>
                                 <span class="admin-patrol-report-item-meta">@TriggerText(item)</span>
@@ -57,7 +57,7 @@
                     else
                     {
                         <div class="admin-patrol-report-meta">
-                            @detail.Summary.CreatedAt.ToString("yyyy/MM/dd HH:mm")
+                            @detail.Summary.CreatedAt.ToString(DisplayFormats.DateTime)
                             <Tag Color="@StatusColor(detail.Summary.Status)">@detail.Summary.Status</Tag>
                             @TriggerText(detail.Summary)
                             @if (string.IsNullOrEmpty(detail.Summary.ModelName) == false)

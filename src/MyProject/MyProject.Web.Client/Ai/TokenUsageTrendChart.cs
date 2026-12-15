@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using MyProject.Models.Systems;
+using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Ai;
 
@@ -136,11 +137,11 @@ public static class TokenUsageTrendChart
             $"{Num(X(index, values.Count, left, width))},{Num(Y(value, axisMax, top, height))}"));
 
     /// <summary>X 軸標籤：按日印月／日，按週印週的起始日。</summary>
-    public static string AxisLabel(TokenUsageTrendPoint point) => point.Start.ToString("MM/dd");
+    public static string AxisLabel(TokenUsageTrendPoint point) => point.Start.ToString(DisplayFormats.MonthDay);
 
     /// <summary>滑鼠提示與報表共用的期間字串。按週且頭尾不同天時寫出起訖。</summary>
     public static string PeriodLabel(TokenUsageTrendPoint point)
         => point.Start == point.End
-            ? point.Start.ToString("yyyy-MM-dd (ddd)")
+            ? point.Start.ToString(DisplayFormats.Date + " (ddd)")
             : $"{point.Start:yyyy-MM-dd} ～ {point.End:yyyy-MM-dd}";
 }

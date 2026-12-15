@@ -83,5 +83,5 @@ public partial class ProfileView
         }
     }
 
-    private static string ToText(DateTime local) => local.ToString("yyyy-MM-dd HH:mm");
+    private static string ToText(DateTime local) => local.ToString(DisplayFormats.DateTime);
 }

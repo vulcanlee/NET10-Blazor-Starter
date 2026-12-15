@@ -276,7 +276,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
         }
 
-        private static string LocalText(DateTime local) => local.ToString("yyyy-MM-dd HH:mm:ss");
+        private static string LocalText(DateTime local) => local.ToString(DisplayFormats.DateTimeSeconds);
 
         private static string DurationText(long milliseconds)
             => milliseconds < 1000 ? $"{milliseconds} ms" : $"{milliseconds / 1000d:0.#} 秒";

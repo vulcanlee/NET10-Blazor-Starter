@@ -41,7 +41,7 @@
                             {
                                 <span class="notification-bell-item-body">@item.Body</span>
                             }
-                            <span class="notification-bell-item-time">@item.CreatedAtLocal.ToString("yyyy-MM-dd HH:mm")</span>
+                            <span class="notification-bell-item-time">@item.CreatedAtLocal.ToString(DisplayFormats.DateTime)</span>
                         </button>
                         <button type="button"
                                 class="notification-bell-delete"

@@ -2,13 +2,14 @@ using AntDesign;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using MyProject.Models.AdapterModel;
+using MyProject.Share.Helpers;
 using MyProject.Web.Client.Auth;
 
 namespace MyProject.Web.Components.Commons;
 
 public partial class AuditHistoryDialog
 {
-    private const int PageSize = 10;
+    private static int PageSize => MagicObjectHelper.PageSize;
 
     [Inject]
     public IAuditHistorySource Source { get; set; } = default!;

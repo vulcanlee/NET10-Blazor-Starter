@@ -266,7 +266,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             var last = item.PeriodEnd.AddDays(-1);
             return last.Date == item.PeriodStart.Date
-                ? item.PeriodStart.ToString("yyyy-MM-dd")
+                ? item.PeriodStart.ToString(DisplayFormats.Date)
                 : $"{item.PeriodStart:yyyy-MM-dd}～{last:yyyy-MM-dd}";
         }
 

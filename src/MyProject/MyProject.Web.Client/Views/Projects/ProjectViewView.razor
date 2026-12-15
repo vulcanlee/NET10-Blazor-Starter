@@ -71,7 +71,7 @@ else
             <Table @ref="table"
                    TItem="ProjectAdapterModel"
                    Class="project-view-table"
-                   ScrollX="2210"
+                   ScrollX="1890"
                    RemoteDataSource="true"
                    DataSource="@projectAdapterModels"
                    RowClassName="SavedRowClass"
@@ -99,9 +99,9 @@ else
                 }
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Title)" Title="標題" Width="180" Ellipsis Sortable DefaultSortOrder="SortDirection.Ascending" />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Description)" Title="描述" Width="220" Ellipsis />
-                @* 0.10.3 起（WASM）：時間格式明確指定為伺服器那一套（ClientCulture.DateTimeFormat），否則瀏覽器內建的 zh-TW 會顯示成「上午9:00:00」。 *@
-                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.StartDate)" Title="開始日期" Width="210" Sortable Format="@ClientCulture.DateTimeFormat" />
-                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.EndDate)" Title="結束日期" Width="210" Sortable Format="@ClientCulture.DateTimeFormat" />
+                @* 時間格式一律用 DisplayFormats（全站橫線 ISO、24 小時制），不依賴瀏覽器的語系。 *@
+                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.StartDate)" Title="開始日期" Width="110" Sortable Format="@DisplayFormats.Date" />
+                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.EndDate)" Title="結束日期" Width="110" Sortable Format="@DisplayFormats.Date" />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Status)" Title="狀態" Width="100" Sortable>
                     <StatusPill Text="@context.Status" Tone="@ResolveStatusTone(context.Status)" />
                 </Column>
@@ -110,11 +110,11 @@ else
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Owner)" Title="負責人" Width="120" Ellipsis Sortable />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.CategoriesText)" Title="分類" Width="150" Ellipsis />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.TeamsText)" Title="團隊" Width="150" Ellipsis />
-                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.CreatedAt)" Title="建立時間" Width="210" Sortable Format="@ClientCulture.DateTimeFormat" />
-                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.UpdatedAt)" Title="更新時間" Width="210" Sortable Format="@ClientCulture.DateTimeFormat" />
+                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.CreatedAt)" Title="建立時間" Width="150" Sortable Format="@DisplayFormats.DateTime" />
+                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable Format="@DisplayFormats.DateTime" />
                 @if (showDeleted)
                 {
-                    <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.DeletedAt)" Title="刪除時間" Width="210" Format="@ClientCulture.DateTimeFormat" />
+                    <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />
                     <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.DeletedBy)" Title="刪除者" Width="120" Ellipsis />
                 }
                 <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="170">

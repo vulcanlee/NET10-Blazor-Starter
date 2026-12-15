@@ -76,7 +76,7 @@ else
             <ToolbarIconButton Title="套用" Icon="check"
                                Disabled="@(selectedLevel == effectiveLevel)"
                                OnClick="@(async () => await OnApplyAsync())" />
-            <ToolbarIconButton Title="還原為系統預設等級" Icon="history"
+            <ToolbarIconButton Title="還原為系統預設等級" Icon="undo"
                                Disabled="@(hasOverride == false)"
                                OnClick="@(async () => await OnRestoreAsync())" />
         </div>
@@ -144,8 +144,8 @@ else
                             <tr>
                                 <td>@session.Account</td>
                                 <td>@session.Level</td>
-                                <td>@session.StartedAtLocal.ToString("yyyy/MM/dd HH:mm")</td>
-                                <td>@session.ExpiresAtLocal.ToString("yyyy/MM/dd HH:mm")</td>
+                                <td>@session.StartedAtLocal.ToString(DisplayFormats.DateTime)</td>
+                                <td>@session.ExpiresAtLocal.ToString(DisplayFormats.DateTime)</td>
                                 <td>@session.EnabledByAccount</td>
                                 <td>
                                     <ToolbarIconButton Title="@($"停止 {session.Account} 的前端診斷記錄")" Icon="stop"

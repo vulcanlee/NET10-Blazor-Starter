@@ -28,10 +28,10 @@ else
                         <SelectOption TItemValue="string" TItem="string" Value="@option.Value" Label="@option.Label" />
                     }
                 </Select>
-                <DatePicker TValue="DateTime?" @bind-Value="fromDate" DisabledDate="@DateRangeRules.NotAfter(toDate)" Format="yyyy-MM-dd"
+                <DatePicker TValue="DateTime?" @bind-Value="fromDate" DisabledDate="@DateRangeRules.NotAfter(toDate)" Format="@DisplayFormats.Date"
                             Placeholder="@("產生日期（起）")" Style="width: 150px;" />
                 <span class="system-report-range-separator">～</span>
-                <DatePicker TValue="DateTime?" @bind-Value="toDate" DisabledDate="@DateRangeRules.NotBefore(fromDate)" Format="yyyy-MM-dd"
+                <DatePicker TValue="DateTime?" @bind-Value="toDate" DisabledDate="@DateRangeRules.NotBefore(fromDate)" Format="@DisplayFormats.Date"
                             Placeholder="@("產生日期（迄）")" Style="width: 150px;" />
             </div>
             <div class="system-report-toolbar-right">
@@ -41,7 +41,7 @@ else
                                    OnClick="@(async () => await OnRefreshAsync())" />
                 <ToolbarIconButton Title="立即產生" Icon="note_add"
                                    OnClick="OnOpenGenerate" />
-                <ToolbarIconButton Title="舊版巡檢報告" Icon="history"
+                <ToolbarIconButton Title="舊版巡檢報告" Icon="archive"
                                    OnClick="@(async () => await OnOpenLegacyAsync())" />
             </div>
         </div>
@@ -66,7 +66,7 @@ else
                    @bind-PageSize="_pageSize"
                    @bind-Total="_total">
                 <ColumnDefinitions>
-                    <Column TData="DateTime" Title="產生時間" Width="160">@context.CreatedAt.ToString("yyyy-MM-dd HH:mm")</Column>
+                    <Column TData="DateTime" Title="產生時間" Width="160">@context.CreatedAt.ToString(DisplayFormats.DateTime)</Column>
                     <Column TData="string" Title="種類" Width="90">@SystemReportFrequencies.DisplayName(context.Frequency)</Column>
                     <Column TData="string" Title="涵蓋區間" Width="200">@PeriodText(context)</Column>
                     <Column TData="string" Title="燈號" Width="140">
@@ -109,7 +109,7 @@ else
             </div>
             <div>
                 <label class="system-report-generate-label" for="system-report-generate-date">@GenerateDateLabel</label>
-                <DatePicker TValue="DateTime?" @bind-Value="generateDate" Format="yyyy-MM-dd" Id="system-report-generate-date"
+                <DatePicker TValue="DateTime?" @bind-Value="generateDate" Format="@DisplayFormats.Date" Id="system-report-generate-date"
                             DisabledDate="@(date => date.Date >= DateTime.Today)" Style="width: 180px;" />
             </div>
             <Checkbox Checked="@generateSendToAdmins" CheckedChanged="@((bool value) => generateSendToAdmins = value)">產生後寄給所有管理員（不論燈號）</Checkbox>

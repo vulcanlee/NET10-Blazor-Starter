@@ -45,7 +45,7 @@
             </div>
 
             <dl class="ai-call-log-meta">
-                <div><dt>送出時間</dt><dd>@item.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
+                <div><dt>送出時間</dt><dd>@item.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                 <div><dt>作業</dt><dd>@item.Operation</dd></div>
                 <div><dt>發起者</dt><dd>@AccountText(item)</dd></div>
                 <div>
@@ -86,13 +86,13 @@
                             <li class="@(current ? "ai-call-log-thread-current" : string.Empty)">
                                 @if (current)
                                 {
-                                    <span>@sibling.OccurredAt.ToString("HH:mm:ss")　@(sibling.FinishReason ?? sibling.Operation)（目前這筆）</span>
+                                    <span>@sibling.OccurredAt.ToString(DisplayFormats.Time)　@(sibling.FinishReason ?? sibling.Operation)（目前這筆）</span>
                                 }
                                 else
                                 {
                                     <Button Type="ButtonType.Link" Size="ButtonSize.Small"
                                             OnClick="@(async () => await OpenAsync(sibling.Id))">
-                                        @sibling.OccurredAt.ToString("HH:mm:ss")　@(sibling.FinishReason ?? sibling.Operation)
+                                        @sibling.OccurredAt.ToString(DisplayFormats.Time)　@(sibling.FinishReason ?? sibling.Operation)
                                     </Button>
                                 }
                             </li>
@@ -112,13 +112,13 @@
                             <li class="@(current ? "ai-call-log-thread-current" : string.Empty)">
                                 @if (current)
                                 {
-                                    <span>@sibling.OccurredAt.ToString("HH:mm:ss")　@(sibling.RelatedInfo ?? sibling.Operation)（目前這筆）</span>
+                                    <span>@sibling.OccurredAt.ToString(DisplayFormats.Time)　@(sibling.RelatedInfo ?? sibling.Operation)（目前這筆）</span>
                                 }
                                 else
                                 {
                                     <Button Type="ButtonType.Link" Size="ButtonSize.Small"
                                             OnClick="@(async () => await OpenAsync(sibling.Id))">
-                                        @sibling.OccurredAt.ToString("HH:mm:ss")　@(sibling.RelatedInfo ?? sibling.Operation)
+                                        @sibling.OccurredAt.ToString(DisplayFormats.Time)　@(sibling.RelatedInfo ?? sibling.Operation)
                                     </Button>
                                 }
                             </li>

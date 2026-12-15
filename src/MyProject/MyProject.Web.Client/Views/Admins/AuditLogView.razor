@@ -14,11 +14,11 @@ else
         <div class="audit-log-toolbar">
             <div class="audit-log-toolbar-left">
                 <DatePicker TValue="DateTime?" @bind-Value="startTime" DisabledDate="@DateRangeRules.NotAfter(endTime)"
-                            ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
+                            ShowTime="@true" Format="@DisplayFormats.DateTimeSeconds"
                             Placeholder="@("發生時間（起）")" Style="width: 190px;" />
                 <span class="audit-log-range-separator">～</span>
                 <DatePicker TValue="DateTime?" @bind-Value="endTime" DisabledDate="@DateRangeRules.NotBefore(startTime)"
-                            ShowTime="@true" Format="yyyy-MM-dd HH:mm:ss"
+                            ShowTime="@true" Format="@DisplayFormats.DateTimeSeconds"
                             Placeholder="@("發生時間（迄）")" Style="width: 190px;" />
 
                 @*
@@ -65,7 +65,7 @@ else
                     圖示用 classic Material Icons 世代的名稱。Icon 打錯只會渲染成破圖方塊，
                     而且沒有任何守門測試會抓到（MenuIconTests 只管 Menu.json），改動時請目視確認。
                 *@
-                <ToolbarIconButton Title="@($"清除超過保留天數的紀錄（異動 {PurgeDays} 天、瀏覽 {BrowsingPurgeDays} 天）")" Icon="history"
+                <ToolbarIconButton Title="@($"清除超過保留天數的紀錄（異動 {PurgeDays} 天、瀏覽 {BrowsingPurgeDays} 天）")" Icon="delete_sweep"
                                    OnClick="@(async () => await OnPurgeAsync())" />
                 <ToolbarIconButton Title="清空全部紀錄" Icon="delete_forever"
                                    OnClick="@(async () => await OnClearAllAsync())" />
@@ -109,7 +109,7 @@ else
                     *@
                     <Column TData="DateTime" DataIndex="@nameof(AuditLogAdapterModel.OccurredAt)"
                             Title="發生時間" Width="165" Sortable DefaultSortOrder="SortDirection.Descending">
-                        @context.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")
+                        @context.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                     </Column>
                     <Column TData="bool" Title="結果" Width="80">
                         <Tag Color="@(context.Success ? "green" : "red")">@(context.Success ? "成功" : "失敗")</Tag>
@@ -148,12 +148,12 @@ else
             @if (detailItem is not null)
             {
                 <dl class="audit-log-detail-list">
-                    <div><dt>發生時間（本地）</dt><dd>@detailItem.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
+                    <div><dt>發生時間（本地）</dt><dd>@detailItem.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                     @*
                         UTC 原值一併列出：跨時區協查、或要與日誌檔的時間戳對照時會用到。
                         0.10.4 起（WASM）由伺服器換算好帶來：瀏覽器的時區不一定與伺服器相同。
                     *@
-                    <div><dt>發生時間（UTC）</dt><dd>@detailUtc.ToString("yyyy-MM-dd HH:mm:ss")</dd></div>
+                    <div><dt>發生時間（UTC）</dt><dd>@detailUtc.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                     <div>
                         <dt>結果</dt>
                         <dd><Tag Color="@(detailItem.Success ? "green" : "red")">@(detailItem.Success ? "成功" : "失敗")</Tag></dd>
