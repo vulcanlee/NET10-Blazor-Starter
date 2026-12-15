@@ -71,10 +71,17 @@ public static class ApiResultMessages
     public static string UserMessage<T>(this ApiResult<T> result)
         => !result.Success && !string.IsNullOrWhiteSpace(result.ErrorMessage) ? result.ErrorMessage : result.Message;
 
-    /// <summary>寫入的結果轉成與 Server 版服務相同的形狀。</summary>
+    /// <summary>
+    /// 寫入的結果轉成與 Server 版服務相同的形狀。0.10.68 起帶回失敗的種類：版本衝突（<see cref="ApiErrorCodes.StaleVersion"/>）
+    /// 與找不到（404），存檔流程據此提供「載入最新資料」（<c>StaleEditFlow</c>）。
+    /// </summary>
     public static VerifyRecordResult ToVerify<T>(this ApiResult<T> result) => new()
     {
         Success = result.Success,
         Message = result.Success ? string.Empty : result.UserMessage(),
+        Kind = result.Success ? VerifyRecordErrorKind.None
+            : result.ErrorCode == ApiErrorCodes.StaleVersion ? VerifyRecordErrorKind.StaleVersion
+            : result.StatusCode == 404 ? VerifyRecordErrorKind.NotFound
+            : VerifyRecordErrorKind.None,
     };
 }

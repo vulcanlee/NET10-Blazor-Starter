@@ -203,7 +203,7 @@ try {
   await closeToasts(page);
   recorder.add('P7', '專案重名被擋', dupToast > 0, dupToast > 0 ? '顯示「專案名稱已存在，無法新增。」' : '沒有擋下');
 
-  // P8：兩個分頁同時修改同一筆：後存的得到衝突訊息、附件不會存進去。
+  // P8：兩個分頁同時修改同一筆：後存的跳「別人剛改過這筆資料」（0.10.68 起），按「稍後再說」窗不關、什麼都沒存，附件不會存進去。
   const pageB = await ctx.newPage();
   await openList(pageB, '/projects');
   await clickRowAction(page, 'E2E 專案乙', '修改');
@@ -218,14 +218,19 @@ try {
   await pageB.locator('.form-modal input[type=file]').setInputFiles([makeFile(`晚到${stamp}.txt`, 'x')]);
   await submitForm(pageB);
   await confirmSave(pageB);
-  const conflictShown = await waitForToast(pageB, '已被其他人修改').then(() => true, () => false);
+  const staleDialog = pageB.locator('.ant-modal-confirm', { hasText: '別人剛改過這筆資料' });
+  const conflictShown = await staleDialog.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
   await screenshot(pageB, 'm04-p8-版本衝突');
+  if (conflictShown) {
+    await confirm(pageB, '稍後再說');
+  }
+  const stillOpen = await pageB.locator('.form-modal').isVisible();
   await pageB.close();
   const second = query("SELECT Description FROM Project WHERE Title = 'E2E 專案乙'")[0].Description;
   const lateFiles = filesOf('E2E 專案乙').length;
   await closeToasts(page);
-  recorder.add('P8', '兩個分頁同時修改：後存的得到衝突訊息', conflictShown && second === `分頁 A 先存 ${stamp}` && lateFiles === 0,
-    `分頁 B 顯示衝突=${conflictShown}；資料庫描述「${second}」；晚到的附件 ${lateFiles} 個`);
+  recorder.add('P8', '兩個分頁同時修改：後存的跳「別人剛改過」、稍後再說不存', conflictShown && stillOpen && second === `分頁 A 先存 ${stamp}` && lateFiles === 0,
+    `分頁 B 跳「別人剛改過這筆資料」=${conflictShown}、按稍後再說後視窗仍開著=${stillOpen}；資料庫描述「${second}」；晚到的附件 ${lateFiles} 個`);
 
   // P9：刪除、還原、永久刪除：永久刪除後附件實體檔移除。
   const keptPaths = filesOf(title).map((x) => x.path);

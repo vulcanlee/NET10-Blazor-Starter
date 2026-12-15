@@ -189,6 +189,7 @@ public sealed class OptimisticConcurrencyTests
     {
         Assert.False(result.Success, "拿舊版本號存檔應該被拒絕，實際卻成功了 —— 衝突沒有被偵測到。");
         Assert.Equal(ConcurrencyStampHelper.ConflictMessage, result.Message);
+        Assert.Equal(VerifyRecordErrorKind.StaleVersion, result.Kind);
     }
 
     private static ProjectAdapterModel NewProject(int id, string title, string stamp) => new()

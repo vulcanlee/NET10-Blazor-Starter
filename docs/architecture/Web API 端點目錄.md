@@ -1,10 +1,10 @@
 ﻿# Web API 端點目錄
 
-- 文件版本：1.30
+- 文件版本：1.31
 - 文件狀態：已實作
-- 現行系統版本：0.10.49
+- 現行系統版本：0.10.68
 - 首次實作版本：0.1.61
-- 最後核對日期：2026/12/05
+- 最後核對日期：2026/12/14
 
 本文件彙整 `MyProject.Web/Controllers/` 下所有 Web API 端點的實際路由、HTTP 動詞、授權與回傳型別，作為《[Web API 設計慣例](Web%20API%20設計慣例.md)》（樣板與慣例）之外的**端點清單參照**。慣例細節（`ApiResult<T>`、`PagedResult<T>`、Search DTO、動作級授權）見設計慣例文件。
 
@@ -99,7 +99,7 @@
   multipart 的 action 標 `[ApiExplorerSettings(IgnoreApi = true)]`，**Swagger 不顯示**（Swagger 不能在同一個方法＋路徑放兩個 action），格式以本表為準。路由另設 `Order = 1`：請求沒帶 Content-Type 時由 JSON 版處理、回 415（與 0.10.3 之前相同），不會因為兩個 action 都符合而回 500。走與畫面相同的流程：資料與附件在同一個資料庫交易寫入，任何一步失敗就整筆不存（版本號不變，可直接重送）；稽核依序是 `Project.Create`／`Project.Update`，有新附件再一筆 `Project.FileUpload count=N`，有移除再一筆 `Project.FileDelete count=N`。
   單一請求上限 4 GB（`ProjectController.MaxRequestBytes` = `uint.MaxValue`，IIS 允許的最大值，`web.config` 的 `requestLimits` 與它一致）；單一附件上限 1 GB 由服務檢查，超過回 400「檔案 X 超過 1GB 限制」；副檔名不在允許清單回 400「檔案 X 的類型不在允許清單中。」，整筆都不存。其他端點仍是 ASP.NET Core 預設的約 30 MB 上限。
 
-> **樂觀並行（0.9.93 起）**：`GET` 回傳的 DTO 帶有 `ConcurrencyStamp`。`PUT` 必須把它原樣帶回；伺服器以它比對資料庫目前的值，不同代表別人已先修改或刪除，回 409（訊息「這筆資料在你編輯期間已被其他人修改或刪除…」），用戶端應重新 `GET` 後再決定如何合併。`PUT` 成功後版本號會換新，要再次修改請重新 `GET`。`POST` 會忽略這個欄位。
+> **樂觀並行（0.9.93 起）**：`GET` 回傳的 DTO 帶有 `ConcurrencyStamp`。`PUT` 必須把它原樣帶回；伺服器以它比對資料庫目前的值，不同代表別人已先修改或刪除，回 409（訊息「這筆資料在你編輯期間已被其他人修改或刪除。」；0.10.68 起另帶 `ErrorCode = "STALE_VERSION"`，與名稱重複等其他 409 區分），用戶端應重新 `GET` 後再決定如何合併（WASM 畫面：你改過的欄位保留、其他取最新，見 `StaleEditFlow`）。`PUT` 成功後版本號會換新，要再次修改請重新 `GET`。`POST` 會忽略這個欄位。
 >
 > **軟刪除（0.9.94 起）**：`DELETE` 只把資料標記為已刪除，之後對同一筆的 `GET`／`PUT`／`DELETE` 都回 404。分類、團隊 0.10.2 起、專案 0.10.3 起另有還原與永久刪除的端點；`ProjectDto` 0.10.3 起也多了 `IsDeleted`、`DeletedAt`、`DeletedBy`。
 >

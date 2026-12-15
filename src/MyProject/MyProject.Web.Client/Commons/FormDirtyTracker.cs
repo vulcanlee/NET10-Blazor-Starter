@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace MyProject.Web.Components.Commons;
 
 /// <summary>
@@ -23,16 +20,8 @@ namespace MyProject.Web.Components.Commons;
 /// </summary>
 public sealed class FormDirtyTracker
 {
-    private static readonly JsonSerializerOptions SnapshotOptions = new()
-    {
-        // 模型之間若長出雙向參考（例如日後補上 RoleView.Users），序列化會直接丟例外；
-        // 變更偵測不該因為模型多了一個關聯就讓整頁壞掉。
-        ReferenceHandler = ReferenceHandler.IgnoreCycles,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-        WriteIndented = false,
-    };
-
-    private string? snapshot;
+    private string? modelJson;
+    private string? extraJson;
     private Func<string>? extraState;
 
     /// <summary>
@@ -47,39 +36,51 @@ public sealed class FormDirtyTracker
     public void Capture(object? model, Func<string>? extraState = null)
     {
         this.extraState = extraState;
-        snapshot = Serialize(model, extraState);
+        modelJson = Serialize(model);
+        extraJson = extraState?.Invoke();
     }
 
     /// <summary>
-    /// 與快照比對。沒有快照（忘了呼叫 <see cref="Capture"/>）時一律當成「有變更」——
-    /// 寧可多問使用者一次，也不要靜默丟掉整窗輸入。
+    /// 與快照比對。沒有快照（忘了呼叫 <see cref="Capture"/>，或已經 <see cref="Clear"/>）時一律當成「有變更」——
+    /// 寧可多問使用者一次，也不要靜默丟掉整窗輸入。所以換頁攔截（<c>UnsavedChangesGuard</c>）要另外判斷視窗是否開著。
     /// </summary>
     public bool IsDirty(object? model)
-        => snapshot is null
-           || string.Equals(snapshot, Serialize(model, extraState), StringComparison.Ordinal) == false;
+        => modelJson is null
+           || string.Equals(modelJson, Serialize(model), StringComparison.Ordinal) == false
+           || string.Equals(extraJson, extraState?.Invoke(), StringComparison.Ordinal) == false;
+
+    /// <summary>
+    /// 版本衝突時「載入最新資料並保留我的修改」（0.10.68 起，<see cref="StaleEditMerge"/>）：以開窗時的快照為原本合併，
+    /// 之後的「有沒有變更」改以最新資料為準（我保留的修改仍算變更）；不在模型裡的暫存狀態（待上傳檔案）維持原本的指紋。
+    /// </summary>
+    public StaleEditMergeResult<T> Rebase<T>(T mine, T latest)
+        where T : class
+    {
+        var result = StaleEditMerge.Rebase(modelJson ?? Serialize(mine), mine, latest);
+        modelJson = Serialize(latest);
+        return result;
+    }
 
     /// <summary>關窗後清掉快照，避免下次開窗前的空窗期誤判。</summary>
     public void Clear()
     {
-        snapshot = null;
+        modelJson = null;
+        extraJson = null;
         extraState = null;
     }
 
-    private static string Serialize(object? model, Func<string>? extraState)
+    private static string Serialize(object? model)
     {
-        string modelJson;
         try
         {
             // ⚠️ 一定要傳執行時型別：以 object 為靜態型別序列化只會吐出 "{}"，
-            // 那樣每次比對都相等，變更偵測會整組失效且毫無徵兆。
-            modelJson = JsonSerializer.Serialize(model, model?.GetType() ?? typeof(object), SnapshotOptions);
+            // 那樣每次比對都相等，變更偵測會整組失效且毫無徵兆（StaleEditMerge.ToJson 已處理）。
+            return StaleEditMerge.ToJson(model);
         }
         catch (NotSupportedException)
         {
             // 無法序列化時，安全的方向是「當成有變更」：每次回傳不同字串。
             return Guid.NewGuid().ToString("N");
         }
-
-        return extraState is null ? modelJson : string.Concat(modelJson, "", extraState());
     }
 }

@@ -281,7 +281,7 @@ public class TeamService
         {
             // 別人在這段期間先存過或刪除了這筆：使用者情境而非系統錯誤（LOG-11），記 Information、不帶例外物件。
             Logger.LogWarning("Team update rejected by concurrency conflict. TeamId={TeamId}", paraObject.Id);
-            return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage, ex);
+            return VerifyRecordResultFactory.StaleVersion(ex);
         }
         catch (Exception ex)
         {
@@ -378,7 +378,7 @@ public class TeamService
         catch (DbUpdateConcurrencyException ex)
         {
             Logger.LogWarning("Team deletion rejected by concurrency conflict. TeamId={TeamId}", id);
-            return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage, ex);
+            return VerifyRecordResultFactory.StaleVersion(ex);
         }
         catch (Exception ex)
         {
@@ -469,7 +469,7 @@ public class TeamService
         catch (DbUpdateConcurrencyException ex)
         {
             Logger.LogWarning("Team restore rejected by concurrency conflict. TeamId={TeamId}", id);
-            return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage, ex);
+            return VerifyRecordResultFactory.StaleVersion(ex);
         }
         catch (Exception ex)
         {
@@ -518,7 +518,7 @@ public class TeamService
         catch (DbUpdateConcurrencyException ex)
         {
             Logger.LogWarning("Team purge rejected by concurrency conflict. TeamId={TeamId}", id);
-            return VerifyRecordResultFactory.Conflict("這筆團隊已被其他人還原或變更，沒有執行永久刪除。", ex);
+            return VerifyRecordResultFactory.StaleVersion("這筆團隊已被其他人還原或變更，沒有執行永久刪除。", ex);
         }
         catch (Exception ex)
         {

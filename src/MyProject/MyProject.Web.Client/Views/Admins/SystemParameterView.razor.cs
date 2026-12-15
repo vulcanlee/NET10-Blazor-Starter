@@ -200,6 +200,13 @@ namespace MyProject.Web.Client.Views.Admins
             var result = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.SaveAsync(definition.Key, raw, item.Override?.ConcurrencyStamp));
             if (!result.Success)
             {
+                // 別人在開窗後改過這個參數（0.10.68 起）：窗不關，載入最新的版本號（以前沿用舊的，重試永遠衝突），你輸入的值保留。
+                if (StaleEditFlow.IsStale(result))
+                {
+                    await ReloadEditingAsync(result.UserMessage());
+                    return false;
+                }
+
                 editErrorMessage = result.UserMessage();
                 return false;
             }
@@ -209,6 +216,31 @@ namespace MyProject.Web.Client.Views.Admins
             _ = ReloadAsync();
             return true;
         }
+
+        /// <summary>版本衝突時讀回這個參數的最新狀態（版本號、目前的值），視窗裡輸入的值不動（0.10.68 起，StaleEditFlow）。</summary>
+        private async Task ReloadEditingAsync(string serverMessage)
+        {
+            if (editing is not { } item
+                || !await StaleEditFlow.AskReloadAsync(modalService, logger, serverMessage, "你輸入的值保留在視窗裡，再按一次「儲存」會以你的值為準。", "SystemParameter")
+                || !await ReloadAsync())
+            {
+                return;
+            }
+
+            var latest = overview?.Items.FirstOrDefault(x => string.Equals(x.Definition.Key, item.Definition.Key, StringComparison.OrdinalIgnoreCase));
+            if (latest is null)
+            {
+                ViewNotification.Error(notificationService, "讀取最新資料失敗：找不到這個參數。");
+                return;
+            }
+
+            editing = latest;
+            logger.LogInformation("Stale system parameter edit reloaded. ParameterKey={ParameterKey}", latest.Definition.Key);
+            ViewNotification.Info(notificationService, $"已載入最新資料：對方剛存的值是 {SystemParameterValueCodec.Display(latest.Definition, latest.EffectiveValue)}。你輸入的值保留著，請確認後再按「儲存」。");
+        }
+
+        /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗。</summary>
+        private void DiscardForNavigation() => modalVisible = false;
 
         private async Task OnResetAsync(SystemParameterItemDto item)
         {

@@ -336,7 +336,7 @@ public class ProjectController : ControllerBase
         // 先看範圍再比對名稱：範圍外的一律 404，不會因為名稱重複回 409 而透露它存在。
         if ((await projectService.GetAsync(id)).Id == 0)
         {
-            return NotFound(ApiResult.NotFoundResult($"找不到 ID 為 {id} 的專案"));
+            return NotFound(ApiResult.NotFoundResult("找不到這筆專案，可能已被其他人刪除。"));
         }
 
         var model = ProjectDtoMapper.ToModel(dto);

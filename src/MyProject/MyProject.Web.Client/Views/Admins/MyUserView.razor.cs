@@ -112,6 +112,20 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         private readonly FormDirtyTracker dirtyTracker = new();
 
+        /// <summary>版本衝突合併時說出「兩邊都改過」的欄位（屬性→畫面上的欄位名稱，StaleEditFlow，0.10.68 起）。</summary>
+        private static readonly Dictionary<string, string> FieldLabels = new()
+        {
+            [nameof(MyUserAdapterModel.Account)] = "帳號",
+            [nameof(MyUserAdapterModel.Password)] = "密碼",
+            [nameof(MyUserAdapterModel.Name)] = "名稱",
+            [nameof(MyUserAdapterModel.Email)] = "Email",
+            [nameof(MyUserAdapterModel.RoleViewId)] = "角色",
+            [nameof(MyUserAdapterModel.AdditionalRoleIds)] = "額外角色",
+            [nameof(MyUserAdapterModel.TeamNames)] = "團隊",
+            [nameof(MyUserAdapterModel.Status)] = "啟用",
+            [nameof(MyUserAdapterModel.IsAdmin)] = "管理員",
+        };
+
         /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
         private readonly FormSaveFeedback saveFeedback = new();
 
@@ -677,6 +691,19 @@ namespace MyProject.Web.Client.Views.Admins
                 var updateResult = await saveFeedback.WhileSavingAsync(StateHasChanged, () => Api.UpdateAsync(UserDtoMapper.ToDto(CurrentRecord)));
                 if (!updateResult.Success)
                 {
+                    // 別人在開窗後改過這一筆（0.10.68 起）：窗不關，問要不要載入最新資料，你改的欄位保留。
+                    if (StaleEditFlow.IsStale(updateResult))
+                    {
+                        if (await StaleEditFlow.ReloadAsync(modalService, notificationService, logger, updateResult.UserMessage(), CurrentRecord,
+                                async () => StaleLatest.From(await Api.GetAsync(CurrentRecord.Id), UserDtoMapper.ToModel),
+                                dirtyTracker.Rebase, FieldLabels) is { } merged)
+                        {
+                            CurrentRecord = merged;
+                        }
+
+                        return false;
+                    }
+
                     // 0.9.92 之前這裡不看結果，失敗也顯示「修改成功」；0.9.93 起的並行衝突訊息也走這裡，表單維持開啟。
                     logger.LogInformation("User update rejected. UserId={UserId}, Message={Message}", CurrentRecord.Id, updateResult.UserMessage());
                     ViewNotification.Error(notificationService, updateResult.UserMessage());
@@ -765,6 +792,20 @@ namespace MyProject.Web.Client.Views.Admins
                 dirtyTracker.Clear();
                 logger.LogDebug("User modal cancelled. UserId={UserId}", CurrentRecord.Id);
             }
+        }
+
+        /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗、清掉快照。</summary>
+        private void DiscardForNavigation()
+        {
+            modalVisible = false;
+            dirtyTracker.Clear();
+        }
+
+        /// <summary>同上，複製使用者的視窗。</summary>
+        private void DiscardCopyForNavigation()
+        {
+            copyModalVisible = false;
+            copyDirtyTracker.Clear();
         }
 
         public void OnEditContestChanged(EditContext context)

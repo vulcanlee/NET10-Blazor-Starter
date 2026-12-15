@@ -21,7 +21,7 @@ public class PromptTemplateService
 {
     internal const int MaxContentLength = 8000;
     internal const int MaxNoteLength = 200;
-    public const string ConflictMessage = "這個提示詞在你編輯期間已被其他人修改。請關閉視窗、重新整理後再編輯。";
+    public const string ConflictMessage = "這個提示詞在你編輯期間已被其他人修改。";
     private const int SqliteConstraintErrorCode = 19;
 
     private readonly IDbContextFactory<BackendDBContext> contextFactory;
@@ -74,7 +74,7 @@ public class PromptTemplateService
         var active = await ActiveVersionAsync(context, templateKey);
         if (active != expectedActiveVersion)
         {
-            return (VerifyRecordResultFactory.Conflict(ConflictMessage), 0);
+            return (VerifyRecordResultFactory.StaleVersion(ConflictMessage), 0);
         }
 
         var version = (await context.PromptTemplate.Where(x => x.TemplateKey == templateKey).MaxAsync(x => (int?)x.Version) ?? 0) + 1;
@@ -99,7 +99,7 @@ public class PromptTemplateService
         {
             // 兩個人同時儲存：版本號或「唯一作用中」的唯一索引擋下其中一個。
             logger.LogWarning("Prompt template version was not saved because of a concurrent save. TemplateKey={TemplateKey}", templateKey);
-            return (VerifyRecordResultFactory.Conflict(ConflictMessage), 0);
+            return (VerifyRecordResultFactory.StaleVersion(ConflictMessage), 0);
         }
 
         logger.LogInformation("Prompt template saved. TemplateKey={TemplateKey}, Version={Version}", templateKey, version);

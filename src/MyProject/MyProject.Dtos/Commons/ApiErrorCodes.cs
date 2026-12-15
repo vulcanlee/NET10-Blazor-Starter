@@ -17,4 +17,10 @@ public static class ApiErrorCodes
 
     /// <summary>兩步驟驗證的待驗票證無效、過期或已用過（0.10.8 起）：前端回登入頁重新輸入帳號密碼。</summary>
     public const string TwoFactorTicketInvalid = "TWO_FACTOR_TICKET_INVALID";
+
+    /// <summary>
+    /// 版本衝突（0.10.68 起，409）：開窗後別人已經改過或刪除這一筆。和同樣是 409 的「名稱已存在」不同，
+    /// 畫面收到這個代碼時提供「載入最新資料並保留我的修改」。
+    /// </summary>
+    public const string StaleVersion = "STALE_VERSION";
 }

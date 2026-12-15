@@ -17,7 +17,8 @@ import { runSmoke } from './smoke-routes.mjs';
 
 const recorder = createRecorder('m03-results.json');
 const smoke = createRecorder('smoke-results.json');
-const conflictMessage = '這筆資料在你編輯期間已被其他人修改或刪除。請關閉視窗、重新開啟後再編輯。';
+// 版本衝突時不再只跳錯誤通知，改跳這個確認窗（0.10.68 起，可用性報告 P2）。
+const staleTitle = '別人剛改過這筆資料';
 
 seedFixedData();
 const allCategoryKeys = ['分類清單:view', '分類清單:create', '分類清單:edit', '分類清單:delete'];
@@ -67,7 +68,8 @@ try {
   await closeToasts(page);
   recorder.add('C2', '分類重名被擋', duplicateToast > 0, duplicateToast > 0 ? '顯示「分類名稱已存在，無法新增。」' : '沒有擋下');
 
-  // C3：兩個分頁同時修改同一筆：後存的得到版本衝突訊息，先存的內容保留。
+  // C3：兩個分頁同時修改同一筆：後存的跳「別人剛改過這筆資料」、先存的內容保留；
+  //     「載入最新資料」後兩邊都改的「描述」保留自己的值並提示，再存一次才寫入（0.10.68 起）。
   const pageB = await ctx.newPage();
   await openList(pageB, '/categories');
   await clickRowAction(page, 'E2E 軟體', '修改');
@@ -84,13 +86,29 @@ try {
   await submitForm(pageB);
   await confirm(pageB, '儲存');
   await confirmIfTeam(pageB);
-  const conflictShown = await waitForToast(pageB, '已被其他人修改').then(() => true, () => false);
+  const conflictShown = await pageB.locator('.ant-modal-confirm', { hasText: staleTitle }).waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
   await screenshot(pageB, 'm03-c3-版本衝突');
   const savedDescription = query("SELECT Description FROM Category WHERE Name = 'E2E 軟體'")[0].Description;
+  let bothNoticed = false;
+  let keptMine = '';
+  let resaved = '';
+  if (conflictShown) {
+    await confirm(pageB, '載入最新資料');
+    bothNoticed = await waitForToast(pageB, '「描述」對方也改過').then(() => true, () => false);
+    keptMine = await formField(pageB, '描述').inputValue();
+    await closeToasts(pageB);
+    await submitForm(pageB);
+    await confirm(pageB, '儲存');
+    await confirmIfTeam(pageB);
+    await waitForToast(pageB, '修改成功').catch(() => null);
+    resaved = query("SELECT Description FROM Category WHERE Name = 'E2E 軟體'")[0].Description;
+  }
+
   await pageB.close();
   await closeToasts(page);
-  recorder.add('C3', '兩個分頁同時修改：後存的得到衝突訊息', conflictShown && savedDescription === `分頁 A 先存 ${stamp}`,
-    `分頁 B 顯示「${conflictMessage.slice(0, 18)}…」=${conflictShown}；資料庫描述「${savedDescription}」`);
+  recorder.add('C3', '兩個分頁同時修改：後存的跳「別人剛改過」，載入最新後保留自己的修改再存',
+    conflictShown && savedDescription === `分頁 A 先存 ${stamp}` && bothNoticed && keptMine === `分頁 B 後存 ${stamp}` && resaved === keptMine,
+    `分頁 B 跳「${staleTitle}」=${conflictShown}；當下資料庫描述「${savedDescription}」；載入最新後提示兩邊都改=${bothNoticed}、欄位「${keptMine}」；再存後資料庫「${resaved}」`);
 
   // C4：匯出 Excel（下載檔是 xlsx）。
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), clickToolbar(page, '匯出 Excel')]);

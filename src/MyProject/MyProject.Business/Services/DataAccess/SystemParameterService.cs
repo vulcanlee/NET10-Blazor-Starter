@@ -80,7 +80,7 @@ public class SystemParameterService
             catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintErrorCode })
             {
                 logger.LogInformation("System parameter was created by someone else first. ParameterKey={ParameterKey}", key);
-                return VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage);
+                return VerifyRecordResultFactory.StaleVersion();
             }
 
             return VerifyRecordResultFactory.Build(true);
@@ -124,6 +124,6 @@ public class SystemParameterService
     /// </summary>
     private static async Task<VerifyRecordResult> MissingOrConflictAsync(BackendDBContext context, string key, CancellationToken cancellationToken)
         => await context.SystemParameter.AnyAsync(x => x.ParameterKey == key, cancellationToken)
-            ? VerifyRecordResultFactory.Conflict(ConcurrencyStampHelper.ConflictMessage)
+            ? VerifyRecordResultFactory.StaleVersion()
             : VerifyRecordResultFactory.NotFound(ConcurrencyStampHelper.ConflictMessage);
 }

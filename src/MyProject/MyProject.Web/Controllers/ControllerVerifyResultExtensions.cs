@@ -7,7 +7,7 @@ namespace MyProject.Web.Controllers;
 
 /// <summary>
 /// 把服務的 <see cref="VerifyRecordResult"/> 轉成 API 回應（0.10.2 起，WASM 遷移 M3：分類、團隊的 API 改走與畫面相同的服務）。
-/// 狀態碼依 <see cref="VerifyRecordResult.Kind"/>：找不到 404、重複或衝突 409、規則不符 400、未預期錯誤 500；訊息就是畫面上看到的那一句。
+/// 狀態碼依 <see cref="VerifyRecordResult.Kind"/>：找不到 404、重複或衝突 409（版本衝突另帶 <c>ErrorCode = StaleVersion</c>，0.10.68 起）、規則不符 400、未預期錯誤 500；訊息就是畫面上看到的那一句。
 /// 500 時例外細節同樣交給 <see cref="ControllerApiResponseExtensions.ApiServerError(ControllerBase, string, Exception)"/> 依政策決定是否回傳。
 /// </summary>
 public static class ControllerVerifyResultExtensions
@@ -28,9 +28,15 @@ public static class ControllerVerifyResultExtensions
         var body = result.Kind switch
         {
             VerifyRecordErrorKind.NotFound => ApiResult<T>.NotFoundResult(result.Message),
-            VerifyRecordErrorKind.Conflict => ApiResult<T>.ConflictResult(result.Message),
+            VerifyRecordErrorKind.Conflict or VerifyRecordErrorKind.StaleVersion => ApiResult<T>.ConflictResult(result.Message),
             _ => ApiResult<T>.ValidationError(result.Message),
         };
+        if (result.Kind == VerifyRecordErrorKind.StaleVersion)
+        {
+            // 0.10.68 起：版本衝突另帶代碼，畫面才分得出它和同樣是 409 的「名稱已存在」，提供「載入最新資料」。
+            body.ErrorCode = ApiErrorCodes.StaleVersion;
+        }
+
         body.TraceId = controller.HttpContext.TraceIdentifier;
         return controller.StatusCode(body.StatusCode, body);
     }

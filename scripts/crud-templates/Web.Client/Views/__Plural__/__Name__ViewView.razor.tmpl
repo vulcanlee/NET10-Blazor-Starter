@@ -157,6 +157,9 @@ else
         大量資料輸入對話窗，規範見 docs/architecture/對話窗 UI 設計規範.md：Class 一定要有 form-modal；
         EditForm／form 上絕不可掛鍵盤事件；不適合 2 欄的欄位加 Class="form-field-full"（FormModalConventionTests、ModalKeyboardConventionTests 守門）。
     *@
+    @* 換頁攔截：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示（UnsavedChangesGuard）。 *@
+    <UnsavedChangesGuard IsDirty="@(() => modalVisible && !formLoad.IsLoading && dirtyTracker.IsDirty(CurrentRecord))" OnDiscard="DiscardForNavigation" />
+
     <Modal Title="@modalTitle"
            Class="form-modal"
            @bind-Visible="@modalVisible"

@@ -135,7 +135,7 @@ public class TeamController : ControllerBase
 
         if (model.Id > 0 && (await teamService.GetAsync(model.Id)).Id == 0)
         {
-            return NotFound(ApiResult.NotFoundResult($"找不到 ID 為 {model.Id} 的團隊"));
+            return NotFound(ApiResult.NotFoundResult("找不到這筆團隊，可能已被其他人刪除。"));
         }
 
         var result = model.Id > 0 ? await teamService.BeforeUpdateCheckAsync(model) : await teamService.BeforeAddCheckAsync(model);
@@ -180,7 +180,7 @@ public class TeamController : ControllerBase
         // 先看範圍再比對名稱：範圍外的一律 404，不會因為名稱重複回 409 而透露它存在。
         if ((await teamService.GetAsync(id)).Id == 0)
         {
-            return NotFound(ApiResult.NotFoundResult($"找不到 ID 為 {id} 的團隊"));
+            return NotFound(ApiResult.NotFoundResult("找不到這筆團隊，可能已被其他人刪除。"));
         }
 
         var check = await teamService.BeforeUpdateCheckAsync(model);

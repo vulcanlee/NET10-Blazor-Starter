@@ -69,6 +69,20 @@ namespace MyProject.Web.Client.Views.Admins
         private bool modalVisible;
         private AnnouncementAdapterModel editing = new();
         private string openedSnapshot = string.Empty;
+
+        /// <summary>開窗時的模型 JSON：版本衝突時「載入最新資料並保留我的修改」的比對基準（StaleEditMerge，0.10.68 起）。</summary>
+        private string openedJson = string.Empty;
+
+        /// <summary>版本衝突合併時說出「兩邊都改過」的欄位（屬性→畫面上的欄位名稱，StaleEditFlow，0.10.68 起）。</summary>
+        private static readonly Dictionary<string, string> FieldLabels = new()
+        {
+            [nameof(AnnouncementAdapterModel.Title)] = "標題",
+            [nameof(AnnouncementAdapterModel.Content)] = "內容",
+            [nameof(AnnouncementAdapterModel.StartAt)] = "開始時間",
+            [nameof(AnnouncementAdapterModel.EndAt)] = "結束時間",
+            [nameof(AnnouncementAdapterModel.TargetKind)] = "對象",
+            [nameof(AnnouncementAdapterModel.TargetId)] = "對象",
+        };
         private string errorMessage = string.Empty;
 
         protected override async Task OnInitializedAsync()
@@ -233,6 +247,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             editing = model;
             openedSnapshot = Snapshot(model);
+            openedJson = StaleEditMerge.ToJson(model);
             errorMessage = string.Empty;
         }
 
@@ -276,6 +291,17 @@ namespace MyProject.Web.Client.Views.Admins
             var result = await saveFeedback.WhileSavingAsync(StateHasChanged, () => isNew ? Api.AddAsync(editing) : Api.UpdateAsync(editing));
             if (!result.Success)
             {
+                // 別人在開窗後改過這一則（0.10.68 起）：窗不關，問要不要載入最新資料，你改的欄位保留。
+                if (StaleEditFlow.IsStale(result))
+                {
+                    if (await StaleEditFlow.ReloadAsync(modalService, notificationService, logger, result.Message, editing, LoadLatestAsync, RebaseOnto, FieldLabels) is { } merged)
+                    {
+                        editing = merged;
+                    }
+
+                    return false;
+                }
+
                 errorMessage = result.Message;
                 await LoadFormOptionsAsync(); // 失敗可能是選的角色或團隊剛被刪除、停用：讓下拉換成最新的選項
                 return false;
@@ -376,6 +402,33 @@ namespace MyProject.Web.Client.Views.Admins
             var now = ServerNow();
             return now < item.StartAt ? 0 : item.EndAt is { } end && now >= end ? 2 : 1;
         }
+
+        /// <summary>讀回伺服器上這一則的最新內容（公告沒有單筆讀取，從清單找）。</summary>
+        private async Task<StaleLatest<AnnouncementAdapterModel>> LoadLatestAsync()
+        {
+            var result = await Api.GetAllAsync();
+            if (!result.Success || result.Data is null)
+            {
+                return new StaleLatest<AnnouncementAdapterModel>(null, false, result.UserMessage());
+            }
+
+            var latest = result.Data.Items.FirstOrDefault(x => x.Id == editing.Id);
+            return latest is null
+                ? new StaleLatest<AnnouncementAdapterModel>(null, true, null)
+                : new StaleLatest<AnnouncementAdapterModel>(AnnouncementDtoMapper.ToModel(latest), false, null);
+        }
+
+        /// <summary>以開窗時的內容為原本合併；之後的「有沒有變更」改以最新資料為準。</summary>
+        private StaleEditMergeResult<AnnouncementAdapterModel> RebaseOnto(AnnouncementAdapterModel mine, AnnouncementAdapterModel latest)
+        {
+            var result = StaleEditMerge.Rebase(openedJson, mine, latest);
+            openedJson = StaleEditMerge.ToJson(latest);
+            openedSnapshot = Snapshot(latest);
+            return result;
+        }
+
+        /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗。</summary>
+        private void DiscardForNavigation() => modalVisible = false;
 
         private static string Snapshot(AnnouncementAdapterModel x)
             => string.Join('|', x.Title, x.Content, x.StartAt.ToString("O"), x.EndAt?.ToString("O"), x.TargetKind, x.TargetId);

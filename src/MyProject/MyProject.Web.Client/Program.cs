@@ -31,6 +31,8 @@ public static class ClientProgram
         builder.Services.AddSingleton(apiAddress);
         builder.Services.AddScoped(_ => apiAddress.CreateHttpClient());
         builder.Services.AddScoped<TokenStore>();
+        // 換頁攔截（0.10.68 起）：編輯視窗有未儲存的變更時，站內換頁先問、關分頁出瀏覽器提示；ClientSession 強制換頁前放行。
+        builder.Services.AddScoped<UnsavedChanges>();
         builder.Services.AddScoped<ClientSession>();
         // 瀏覽器的連線狀態（0.10.11 起，WASM 遷移 M12）：離線提示列、ApiClient 的離線訊息。
         builder.Services.AddScoped<ClientConnectivity>();

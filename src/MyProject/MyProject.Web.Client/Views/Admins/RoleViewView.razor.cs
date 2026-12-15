@@ -71,6 +71,16 @@ namespace MyProject.Web.Client.Views.Admins
         /// </summary>
         private readonly FormDirtyTracker dirtyTracker = new();
 
+        /// <summary>版本衝突合併時說出「兩邊都改過」的欄位（屬性→畫面上的欄位名稱，StaleEditFlow，0.10.68 起）。</summary>
+        private static readonly Dictionary<string, string> FieldLabels = new()
+        {
+            [nameof(RoleViewAdapterModel.Name)] = "名稱",
+            [nameof(RoleViewAdapterModel.RolePermission)] = "權限",
+            [nameof(RoleViewAdapterModel.TabViewJson)] = "權限",
+            [nameof(RoleViewAdapterModel.DefaultTeams)] = "預設團隊",
+            [nameof(RoleViewAdapterModel.RequireTwoFactor)] = "要求兩步驟驗證",
+        };
+
         /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
         private readonly FormSaveFeedback saveFeedback = new();
 
@@ -535,6 +545,19 @@ namespace MyProject.Web.Client.Views.Admins
             {
                 if (!actionResult.Success)
                 {
+                    // 別人在開窗後改過這一筆（0.10.68 起）：窗不關，問要不要載入最新資料，你改的欄位保留。
+                    if (StaleEditFlow.IsStale(actionResult))
+                    {
+                        if (await StaleEditFlow.ReloadAsync(modalService, notificationService, logger, actionResult.Message, CurrentRecord,
+                                async () => StaleLatest.From(await Api.GetAsync(CurrentRecord.Id), RoleDtoMapper.ToModel),
+                                dirtyTracker.Rebase, FieldLabels) is { } merged)
+                        {
+                            CurrentRecord = merged;
+                        }
+
+                        return false;
+                    }
+
                     // 0.9.92 之前這裡不看結果，失敗也顯示「修改成功」；0.9.93 起的並行衝突訊息也走這裡，表單維持開啟。
                     logger.LogInformation("Role view update rejected. RoleViewId={RoleViewId}, Message={Message}", CurrentRecord.Id, actionResult.Message);
                     ViewNotification.Error(notificationService, actionResult.Message);
@@ -583,6 +606,13 @@ namespace MyProject.Web.Client.Views.Admins
 
             dirtyTracker.Clear();
             logger.LogDebug("Role view modal cancelled.");
+        }
+
+        /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗、清掉快照。</summary>
+        private void DiscardForNavigation()
+        {
+            modalVisible = false;
+            dirtyTracker.Clear();
         }
 
         public void OnEditContestChanged(EditContext context)

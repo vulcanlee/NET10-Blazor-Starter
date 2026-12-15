@@ -133,6 +133,9 @@ else
             修改窗：小型表單，刻意不用 EditForm（含 EditForm 的窗依慣例是 95vw 的大窗，見 FormModalConventionTests）。
             尺寸寫在 MyProject.Web.Client/Commons/OverlayStyles.razor 的 .system-parameter-modal（速查 §6.4）。
         *@
+        @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
+        <UnsavedChangesGuard IsDirty="@(() => modalVisible && editForm != openedForm)" OnDiscard="DiscardForNavigation" />
+
         <Modal Title="修改系統參數"
                Class="system-parameter-modal"
                @bind-Visible="@modalVisible"

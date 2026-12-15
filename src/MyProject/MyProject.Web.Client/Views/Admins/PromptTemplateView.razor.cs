@@ -179,6 +179,13 @@ namespace MyProject.Web.Client.Views.Admins
             }));
             if (!result.Success || result.Data is not { } saved)
             {
+                // 別人在開窗後存了新版本（0.10.68 起）：窗不關，載入最新的版本號，你的內容保留。
+                if (StaleEditFlow.IsStale(result))
+                {
+                    await ReloadBaseVersionAsync(result.UserMessage());
+                    return false;
+                }
+
                 errorMessage = result.UserMessage();
                 return false;
             }
@@ -223,6 +230,32 @@ namespace MyProject.Web.Client.Views.Admins
                 ViewNotification.UnexpectedError(notificationService, "切換 AI 提示詞時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
             }
         }
+
+        /// <summary>版本衝突時讀回最新的作用中版本當作基準（0.10.68 起，StaleEditFlow）：只換版本號，視窗裡的內容不動。</summary>
+        private async Task ReloadBaseVersionAsync(string serverMessage)
+        {
+            if (!await StaleEditFlow.AskReloadAsync(modalService, logger, serverMessage,
+                    "你的內容保留在視窗裡，再按一次「存成新版本」會以你的內容存成新的一版；對方存的版本仍在版本紀錄裡，可以隨時切回。", "PromptTemplate"))
+            {
+                return;
+            }
+
+            var result = await Api.GetAllAsync();
+            var template = result.Success ? result.Data?.FirstOrDefault(x => x.Key == editingKey) : null;
+            if (template is null)
+            {
+                ViewNotification.Error(notificationService, "讀取最新資料失敗：" + (result.Success ? "找不到這個提示詞。" : result.UserMessage()));
+                return;
+            }
+
+            var active = template.Versions.FirstOrDefault(x => x.IsActive);
+            editingBaseVersion = active?.Version;
+            logger.LogInformation("Stale prompt template edit reloaded. PromptKey={PromptKey}, BaseVersion={BaseVersion}", editingKey, editingBaseVersion);
+            ViewNotification.Info(notificationService, $"已載入最新的版本（{(active is null ? "內建預設" : $"第 {active.Version} 版")}），你的內容保留著，請確認後再按「存成新版本」。");
+        }
+
+        /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗。</summary>
+        private void DiscardForNavigation() => modalVisible = false;
 
         private static string Snapshot(PromptEditModel x) => string.Join('|', x.Content, x.Note);
     }

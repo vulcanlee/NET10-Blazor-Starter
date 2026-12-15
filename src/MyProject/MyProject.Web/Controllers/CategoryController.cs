@@ -139,7 +139,7 @@ public class CategoryController : ControllerBase
 
         if (model.Id > 0 && (await categoryService.GetAsync(model.Id)).Id == 0)
         {
-            return NotFound(ApiResult.NotFoundResult($"找不到 ID 為 {model.Id} 的分類"));
+            return NotFound(ApiResult.NotFoundResult("找不到這筆分類，可能已被其他人刪除。"));
         }
 
         var result = model.Id > 0 ? await categoryService.BeforeUpdateCheckAsync(model) : await categoryService.BeforeAddCheckAsync(model);
@@ -184,7 +184,7 @@ public class CategoryController : ControllerBase
         // 先看範圍再比對名稱：範圍外的一律 404，不會因為名稱重複回 409 而透露它存在。
         if ((await categoryService.GetAsync(id)).Id == 0)
         {
-            return NotFound(ApiResult.NotFoundResult($"找不到 ID 為 {id} 的分類"));
+            return NotFound(ApiResult.NotFoundResult("找不到這筆分類，可能已被其他人刪除。"));
         }
 
         var check = await categoryService.BeforeUpdateCheckAsync(model);

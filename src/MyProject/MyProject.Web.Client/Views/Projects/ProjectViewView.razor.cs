@@ -143,6 +143,22 @@ public partial class ProjectViewView
     /// </summary>
     private readonly FormDirtyTracker dirtyTracker = new();
 
+    /// <summary>版本衝突合併時說出「兩邊都改過」的欄位（屬性→畫面上的欄位名稱，StaleEditFlow，0.10.68 起）。</summary>
+    private static readonly Dictionary<string, string> FieldLabels = new()
+    {
+        [nameof(ProjectAdapterModel.Title)] = "標題",
+        [nameof(ProjectAdapterModel.Owner)] = "負責人",
+        [nameof(ProjectAdapterModel.Description)] = "描述",
+        [nameof(ProjectAdapterModel.StartDate)] = "開始日期",
+        [nameof(ProjectAdapterModel.EndDate)] = "結束日期",
+        [nameof(ProjectAdapterModel.Status)] = "狀態",
+        [nameof(ProjectAdapterModel.Priority)] = "優先級",
+        [nameof(ProjectAdapterModel.CompletionPercentage)] = "完成百分比",
+        [nameof(ProjectAdapterModel.Categories)] = "分類",
+        [nameof(ProjectAdapterModel.Teams)] = "團隊",
+        [nameof(ProjectAdapterModel.Files)] = "已上傳檔案",
+    };
+
     /// <summary>存檔的回饋：儲存中轉圈、成功直接關窗、清單列淡綠標示（0.10.62 起，FormSaveFeedback）。</summary>
     private readonly FormSaveFeedback saveFeedback = new();
 
@@ -750,6 +766,20 @@ public partial class ProjectViewView
 
         if (!actionResult.Success)
         {
+            // 別人在開窗後改過這一筆（0.10.68 起）：窗不關，問要不要載入最新資料，你改的欄位保留（待上傳、待移除的附件不在模型裡，原樣保留）。
+            if (StaleEditFlow.IsStale(actionResult))
+            {
+                if (await StaleEditFlow.ReloadAsync(ModalService, NotificationService, Logger, actionResult.Message, CurrentRecord,
+                        async () => StaleLatest.From(await Api.GetAsync(CurrentRecord.Id), ProjectDtoMapper.ToModel),
+                        dirtyTracker.Rebase, FieldLabels) is { } merged)
+                {
+                    CurrentRecord = merged;
+                    BuildModalCategoryOptions();
+                }
+
+                return false;
+            }
+
             ViewNotification.Error(NotificationService, actionResult.Message);
             await LoadFormOptionsAsync(); // 失敗可能是選的分類或團隊剛被停用：讓下拉換成最新的選項
             BuildModalCategoryOptions();
@@ -812,6 +842,13 @@ public partial class ProjectViewView
         => string.Join('|', pendingUploadFiles.Select(x => $"{x.Name}:{x.Size}"))
            + "#"
            + string.Join(',', removedFileIds.OrderBy(x => x));
+
+    /// <summary>換頁前使用者選了「放棄變更」（UnsavedChangesGuard，0.10.68 起）：關窗、清掉快照（待上傳的檔案留在瀏覽器，下次開窗時清掉）。</summary>
+    private void DiscardForNavigation()
+    {
+        modalVisible = false;
+        dirtyTracker.Clear();
+    }
 
     public void OnEditContestChanged(EditContext context)
     {
