@@ -12,9 +12,6 @@ public class DashboardDto
 
     public string SystemVersion { get; set; } = string.Empty;
 
-    /// <summary>執行環境名稱（Development、Production…）。</summary>
-    public string EnvironmentName { get; set; } = string.Empty;
-
     public List<DashboardQuickLinkDto> QuickLinks { get; set; } = [];
 
     /// <summary>依排序；只有看得到的。</summary>

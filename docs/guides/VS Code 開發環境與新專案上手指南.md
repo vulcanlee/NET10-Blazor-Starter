@@ -1,10 +1,10 @@
 ﻿# VS Code 開發環境與新專案上手指南
 
-- 文件版本：3.23
+- 文件版本：3.24
 - 文件狀態：已實作
-- 現行系統版本：0.10.59
+- 現行系統版本：0.10.73
 - 首次實作版本：0.9.1
-- 最後核對日期：2026/12/11
+- 最後核對日期：2026/12/16
 
 > 本文是「拿到這個腳手架之後怎麼開始」的單一入口，涵蓋 **VS Code 環境啟動 → 機密設定檔（User Secrets）→ 品牌客製化 → 複製成新專案並更名 → 驗證**全程。
 >
@@ -491,8 +491,7 @@ done
 | `MyProject.Web.Client/Views/Auths/Login.razor:9`（0.10.8 起在 Client） | `使用者登入` / `請輸入您的帳號資訊以存取系統。`（`AuthShell` 的 `Title`／`Subtitle`）|
 | `MyProject.Web.Client/Views/Auths/Login.razor:57` | `企業級安全登入`（寄信啟用時此處改為「忘記密碼？」連結）|
 | `MyProject.Web.Client/Views/Auths/ForgotPassword.razor`、`ResetPassword.razor` | 兩頁的標題、副標題與提示文字（0.9.60 起）|
-| `MyProject.Web.Client/Views/Commons/SplashView.razor:11`（0.10.8 起在 Client） | `Welcome` |
-| `MyProject.Web.Client/Views/Commons/HomeWelcomeView.razor`（0.10.6 起在 Client）| `Welcome`（Hero 標籤）／`快速入口`／`儀表板`（0.9.106 起）／`系統版本`／`執行環境` |
+| `MyProject.Web.Client/Views/Commons/HomeWelcomeView.razor`（0.10.6 起在 Client）| `快速入口`／`儀表板`（0.9.106 起）／`系統版本`（0.10.73 起沒有 `Welcome` 與執行環境，可用性報告 S3） |
 | `MyProject.Web/Dashboard/DashboardWidgets.cs` 的 `DashboardQuickLinks.All`（0.10.6 起由伺服器依權限過濾後送給 WASM 首頁；之前是 `HomeWelcomeView.razor.cs` 的 `AllQuickLinks`）| 登入後首頁快速入口的標題與圖示：`專案項目`／`分類清單`／`團隊清單`（依權限顯示；原本的六張能力卡片已移除）。⚠️ 改成自家系統的入口時，**圖示名稱必須是 classic Material Icons**，用 Material Symbols 專有名稱會渲染失敗（可能是破圖方塊，也可能被拆成數個子字的圖示並撐破容器），改完請實際開 `/App` 確認 |
 | `MyProject.Web.Client/Views/Commons/SplashView.razor:19` | `系統載入中，正在為你準備工作環境...` |
 | `MyProject.Web.Client/Layout/ClientNavMenu.razor`（0.10.9 起 Server 版 `NavMenu` 已刪除） | `管理後台功能清單`（品牌文字下方副標）/ `功能選單`（選單區塊標題） |

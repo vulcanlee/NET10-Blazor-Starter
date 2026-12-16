@@ -25,7 +25,7 @@ else
             <article class="db-usage-card">
                 <span class="db-usage-card-label">磁碟占用總計</span>
                 <strong class="db-usage-card-value">@SizeFormatHelper.FormatBytes(report.TotalOnDiskBytes)</strong>
-                <span class="db-usage-card-caption">主檔 + WAL + SHM 三個檔案</span>
+                <span class="db-usage-card-caption">主檔＋兩個暫存檔（WAL、SHM）</span>
             </article>
 
             <article class="db-usage-card">
@@ -40,7 +40,7 @@ else
                 <span class="db-usage-card-caption">
                     @(report.WalFileExists
                         ? $"{report.DatabaseFileName}-wal"
-                        : "目前無此檔案（已 checkpoint）")
+                        : "目前沒有（內容已併回主檔）")
                 </span>
             </article>
 
@@ -50,7 +50,7 @@ else
                 <span class="db-usage-card-caption">
                     @(report.ShmFileExists
                         ? $"{report.DatabaseFileName}-shm"
-                        : "目前無此檔案")
+                        : "目前沒有")
                 </span>
             </article>
 
@@ -58,7 +58,7 @@ else
                 <span class="db-usage-card-label">已配置</span>
                 <strong class="db-usage-card-value">@SizeFormatHelper.FormatBytes(report.AllocatedBytes)</strong>
                 <span class="db-usage-card-caption">
-                    @report.PageCount.ToString("N0") 頁 × @report.PageSize.ToString("N0") B，含尚未併回主檔的頁
+                    @report.PageCount.ToString("N0") 頁 × 每頁 @report.PageSize.ToString("N0") 位元組，含還沒併回主檔的部分
                 </span>
             </article>
 
@@ -66,20 +66,20 @@ else
                 <span class="db-usage-card-label">可回收</span>
                 <strong class="db-usage-card-value">@SizeFormatHelper.FormatBytes(report.ReclaimableBytes)</strong>
                 <span class="db-usage-card-caption">
-                    @report.FreelistCount.ToString("N0") 個閒置頁，VACUUM 可釋放
+                    @report.FreelistCount.ToString("N0") 頁閒置，整理資料庫（VACUUM）後可釋放
                 </span>
             </article>
         </div>
 
         <div class="db-usage-banner" role="note">
             <strong>預寫日誌（WAL）比主檔大是正常的。</strong>
-            它是尚未 checkpoint 的交易紀錄，SQLite 會在適當時機把內容併回主檔並回收，不代表資料量暴漲。
+            它是還沒併回主檔的最新異動，資料庫會在適當時機自動併回並回收空間，不代表資料量暴漲。
         </div>
 
         <p class="db-usage-note">
             <strong>「資料量估算」不是磁碟占用量。</strong>
-            它是各欄位內容的位元組加總，<strong>不含索引、頁面碎片與已配置的閒置頁</strong>，與實際磁碟占用會有差距。
-            本專案綁的 SQLite 沒有編入 <code>dbstat</code> 虛擬表，而那是取得每表實際頁數的唯一途徑。
+            它是各欄位內容的大小加總，<strong>不含索引與閒置空間</strong>，與實際磁碟占用會有差距；
+            本系統無法取得每個資料表實際占用的磁碟空間。
         </p>
 
         @if (string.IsNullOrWhiteSpace(report.Message) == false)

@@ -37,7 +37,6 @@ public partial class HomeWelcomeView
     private string SystemName = string.Empty;
     private string SystemDescription = string.Empty;
     private string SystemVersion = string.Empty;
-    private string EnvironmentName = string.Empty;
     private IReadOnlyList<DashboardQuickLinkDto> quickLinks = [];
     private IReadOnlyList<DashboardWidgetDto> widgets = [];
 
@@ -62,7 +61,6 @@ public partial class HomeWelcomeView
             SystemName = dashboard.SystemName;
             SystemDescription = dashboard.SystemDescription;
             SystemVersion = dashboard.SystemVersion;
-            EnvironmentName = dashboard.EnvironmentName;
             quickLinks = dashboard.QuickLinks;
             widgets = dashboard.Widgets;
         }

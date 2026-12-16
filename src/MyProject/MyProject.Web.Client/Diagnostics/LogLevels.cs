@@ -63,6 +63,45 @@ public static class LogLevelRankHelper
         _ => string.Empty,
     };
 
+    /// <summary>
+    /// 等級的中文（0.10.73 起，可用性報告 S3）：追蹤、偵錯、資訊、警告、錯誤、嚴重錯誤。清單裡的等級標籤用這個。
+    /// </summary>
+    public static string ToChineseText(LogLevelRank rank) => rank switch
+    {
+        LogLevelRank.Trace => "追蹤",
+        LogLevelRank.Debug => "偵錯",
+        LogLevelRank.Info => "資訊",
+        LogLevelRank.Warn => "警告",
+        LogLevelRank.Error => "錯誤",
+        LogLevelRank.Fatal => "嚴重錯誤",
+        _ => string.Empty,
+    };
+
+    /// <summary>
+    /// 畫面上的等級說法（0.10.73 起）：中文為主、原文為輔，例如「錯誤（ERROR）」。送 API 與比對一律用 <see cref="ToLevelText"/>。
+    /// </summary>
+    public static string ToDisplayText(LogLevelRank rank)
+        => IsRealLevel(rank) ? $"{ToChineseText(rank)}（{ToLevelText(rank)}）" : string.Empty;
+
+    /// <summary>字串版的 <see cref="ToDisplayText(LogLevelRank)"/>：認不得的照原樣。</summary>
+    public static string ToDisplayText(string? level)
+    {
+        var rank = FromLevelText(level ?? string.Empty, LogLevelRank.Unknown);
+        return IsRealLevel(rank) ? ToDisplayText(rank) : level ?? string.Empty;
+    }
+
+    /// <summary>日誌檔裡的等級字串在清單標籤上的說法：認得的寫中文，認不得的照原樣，空的寫「－」。</summary>
+    public static string ToTagText(string? level)
+    {
+        if (string.IsNullOrEmpty(level))
+        {
+            return "－";
+        }
+
+        var rank = FromLevelText(level, LogLevelRank.Unknown);
+        return IsRealLevel(rank) ? ToChineseText(rank) : level;
+    }
+
     /// <summary>等級 Tag 的 AntDesign 顏色。日誌檢視與系統健康監控共用，兩頁顏色一致。</summary>
     public static string ToTagColor(LogLevelRank rank) => rank switch
     {

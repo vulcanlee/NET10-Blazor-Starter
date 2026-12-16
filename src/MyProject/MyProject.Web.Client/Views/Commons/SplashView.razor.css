@@ -50,15 +50,6 @@
     gap: 0.55rem;
 }
 
-.splash-eyebrow {
-    color: var(--app-accent);
-    font-size: 0.78rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-    margin: 0;
-    text-transform: uppercase;
-}
-
 .splash-title {
     color: var(--app-text);
     font-size: clamp(1.8rem, 2.5vw, 2.6rem);

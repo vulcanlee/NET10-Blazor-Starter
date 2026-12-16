@@ -12,7 +12,7 @@
            Size="TableSize.Small"
            RowKey="@(row => row.Key)"
            HidePagination="true">
-        <Column TData="string" Title="@KeyTitle" Width="150">@context.Key</Column>
+        <Column TData="string" Title="@KeyTitle" Width="150">@(KeyText?.Invoke(context.Key) ?? context.Key)</Column>
         <Column TData="string" Title="輸入" Width="120" Align="ColumnAlign.Right">
             @TokenUsageFormat.Compact(context.InputCount)
         </Column>
@@ -53,4 +53,8 @@
 
     [Parameter]
     public string KeyTitle { get; set; } = string.Empty;
+
+    /// <summary>分組鍵的白話說法（0.10.73 起，例如呼叫類型 Chat → 「對話（Chat）」）；不給就照原樣。</summary>
+    [Parameter]
+    public Func<string, string>? KeyText { get; set; }
 }

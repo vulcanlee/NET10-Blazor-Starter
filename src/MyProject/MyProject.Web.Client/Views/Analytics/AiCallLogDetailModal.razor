@@ -60,7 +60,7 @@
                 </div>
                 <div><dt>供應商／模型</dt><dd>@item.Provider／@ModelText</dd></div>
                 <div><dt>端點</dt><dd>@(detail.Endpoint ?? "—")</dd></div>
-                <div><dt>HTTP／結束原因</dt><dd>@(item.HttpStatus?.ToString() ?? "（沒有回應）")／@(item.FinishReason ?? "—")</dd></div>
+                <div><dt>回應狀態碼／結束原因</dt><dd>@(item.HttpStatus?.ToString() ?? "（沒有回應）")／@(item.FinishReason ?? "—")</dd></div>
                 <div><dt>耗時</dt><dd>@item.ElapsedMilliseconds.ToString("N0") ms</dd></div>
                 <div><dt>關聯說明</dt><dd>@(item.RelatedInfo ?? "—")</dd></div>
                 <div><dt>用量與費用</dt><dd>@UsageText</dd></div>
@@ -151,7 +151,7 @@
             {
                 @if (IsTextView && detail.Messages is null && activeView != ViewResponse)
                 {
-                    <p class="ai-call-log-empty">無法從原始請求解析出訊息，請改看「原始 Request」。</p>
+                    <p class="ai-call-log-empty">無法從原始送出資料解析出訊息，請改看「原始送出資料」。</p>
                 }
 
                 @foreach (var block in CurrentBlocks)

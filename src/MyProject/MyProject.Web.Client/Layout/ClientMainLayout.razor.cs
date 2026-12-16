@@ -293,9 +293,10 @@ public partial class ClientMainLayout : LayoutComponentBase, IDisposable
             new("系統名稱", shellInfo?.SystemName ?? string.Empty),
             new("系統描述", shellInfo?.SystemDescription ?? string.Empty),
             new("系統版本", shellInfo?.SystemVersion ?? string.Empty),
-            new("執行環境", shellInfo?.EnvironmentName ?? string.Empty),
+            // 0.10.73 起執行環境只給管理員看（可用性報告 S3），運作時間寫成「3 天 4 小時 5 分」。
+            .. CurrentUserIsAdmin ? [new KeyValuePair<string, string>("執行環境", PlainTerms.Environment(shellInfo?.EnvironmentName))] : Array.Empty<KeyValuePair<string, string>>(),
             new("啟動時間", startedAt.ToString(DisplayFormats.DateTimeSeconds)),
-            new("已運作時間", (uptime < TimeSpan.Zero ? TimeSpan.Zero : uptime).ToString(@"dd\.hh\:mm\:ss")),
+            new("已運作時間", PlainTerms.Duration(uptime)),
         ];
         isUserMenuOpen = false;
         aboutVisible = true;

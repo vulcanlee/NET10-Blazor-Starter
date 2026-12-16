@@ -23,7 +23,7 @@ else
                             Placeholder="@("結束時間")" Style="width: 190px;" />
 
                 <Select TItem="string" TItemValue="string" @bind-Value="minimumLevel"
-                        Style="width: 118px;">
+                        Style="width: 156px;">
                     @foreach (var option in LevelOptions)
                     {
                         <SelectOption TItemValue="string" TItem="string" Value="@option.Key">@option.Label</SelectOption>
@@ -43,10 +43,10 @@ else
                 <ToolbarIconButton Title="全部收合" Icon="unfold_less"
                                    Disabled="@(entriesAscending.Count == 0)"
                                    OnClick="OnCollapseAll" />
-                <ToolbarIconButton Title="複製本次查詢結果（原始 nlog 格式）" Icon="content_copy"
+                <ToolbarIconButton Title="複製本次查詢結果（日誌檔原文）" Icon="content_copy"
                                    Disabled="@(entriesAscending.Count == 0)"
                                    OnClick="@(async () => await OnCopyAllAsync())" />
-                <ToolbarIconButton Title="匯出本次查詢結果（原始 nlog 格式）" Icon="file_download"
+                <ToolbarIconButton Title="匯出本次查詢結果（日誌檔原文）" Icon="file_download"
                                    Disabled="@(entriesAscending.Count == 0)"
                                    OnClick="@(async () => await OnExportAsync())" />
                 @*
@@ -106,7 +106,7 @@ else
                         @context.Timestamp.ToString(DisplayFormats.DateTimeMillis)
                     </Column>
                     <Column TData="string" Title="等級" Width="90">
-                        <Tag Color="@LogLevelRankHelper.ToTagColor(RankOf(context))">@(string.IsNullOrEmpty(context.Level) ? "－" : context.Level)</Tag>
+                        <Tag Color="@LogLevelRankHelper.ToTagColor(RankOf(context))">@LogLevelRankHelper.ToTagText(context.Level)</Tag>
                     </Column>
                     <Column TData="string" Title="記錄器" Width="260" Ellipsis>@context.Logger</Column>
                     <Column TData="string" Title="訊息" Width="292" Ellipsis>@context.Message</Column>

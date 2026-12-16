@@ -197,7 +197,7 @@ else
                 </div>
                 @if (!isEmailEnabled)
                 {
-                    <div class="email-test-hint">寄信功能未啟用。請在 EmailSettings 將 Provider 設為 Pickup（開發）或 Smtp。</div>
+                    <div class="email-test-hint">寄信功能未啟用。請聯絡系統維護人員在設定檔開啟寄信（EmailSettings:Provider 設為 Smtp；開發時可用 Pickup 存成檔案）。</div>
                 }
                 @if (testEmailResult is { } result)
                 {
@@ -263,7 +263,7 @@ else
                                 @context.Timestamp.ToString(DisplayFormats.DateTimeMillis)
                             </Column>
                             <Column TData="string" Title="等級" Width="90">
-                                <Tag Color="@LogLevelRankHelper.ToTagColor(RankOf(context))">@(string.IsNullOrEmpty(context.Level) ? "－" : context.Level)</Tag>
+                                <Tag Color="@LogLevelRankHelper.ToTagColor(RankOf(context))">@LogLevelRankHelper.ToTagText(context.Level)</Tag>
                             </Column>
                             <Column TData="string" Title="記錄器" Width="260" Ellipsis>@context.Logger</Column>
                             <Column TData="string" Title="訊息" Width="292" Ellipsis>@context.Message</Column>

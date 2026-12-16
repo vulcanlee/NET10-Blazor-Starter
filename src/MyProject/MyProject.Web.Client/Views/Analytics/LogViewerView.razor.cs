@@ -45,12 +45,12 @@ namespace MyProject.Web.Client.Views.Analytics
         private static readonly (string Key, string Label)[] LevelOptions =
         [
             ("", "不限"),
-            ("TRACE", "TRACE"),
-            ("DEBUG", "DEBUG"),
-            ("INFO", "INFO"),
-            ("WARN", "WARN"),
-            ("ERROR", "ERROR"),
-            ("FATAL", "FATAL"),
+            ("TRACE", LogLevelRankHelper.ToDisplayText(LogLevelRank.Trace)),
+            ("DEBUG", LogLevelRankHelper.ToDisplayText(LogLevelRank.Debug)),
+            ("INFO", LogLevelRankHelper.ToDisplayText(LogLevelRank.Info)),
+            ("WARN", LogLevelRankHelper.ToDisplayText(LogLevelRank.Warn)),
+            ("ERROR", LogLevelRankHelper.ToDisplayText(LogLevelRank.Error)),
+            ("FATAL", LogLevelRankHelper.ToDisplayText(LogLevelRank.Fatal)),
         ];
 
         /// <summary>

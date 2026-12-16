@@ -32,10 +32,10 @@ namespace MyProject.Web.Client.Views.Analytics
         private static readonly IReadOnlyList<(string Key, string Label)> Views =
         [
             (ViewConversation, "完整對話"),
-            (ViewPrompt, "送出 Prompt"),
-            (ViewResponse, "取得 Response"),
-            (ViewRawRequest, "原始 Request"),
-            (ViewRawResponse, "原始 Response"),
+            (ViewPrompt, "送出內容"),
+            (ViewResponse, "回覆內容"),
+            (ViewRawRequest, "原始送出資料"),
+            (ViewRawResponse, "原始回覆資料"),
         ];
 
         [Inject]
@@ -182,7 +182,7 @@ namespace MyProject.Web.Client.Views.Analytics
                 var request = content.RawRequest ?? new AiCallLogTextDto();
                 blocks.Add(new DisplayBlock(
                     "raw-request",
-                    "原始 Request（JSON，已排版；不含 HTTP 標頭與金鑰）",
+                    "原始送出資料（JSON，已排版；不含連線標頭與金鑰）",
                     "送出",
                     StatusTone.Accent,
                     "raw",
@@ -196,7 +196,7 @@ namespace MyProject.Web.Client.Views.Analytics
             {
                 blocks.Add(new DisplayBlock(
                     "raw-response",
-                    "原始 Response（JSON，已排版）",
+                    "原始回覆資料（JSON，已排版）",
                     "取得",
                     StatusTone.Positive,
                     "raw",

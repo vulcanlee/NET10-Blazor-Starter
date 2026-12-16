@@ -18,7 +18,7 @@ namespace MyProject.Web.Client.Views.Analytics
     {
         private static readonly (LogLevelRank Level, string Description)[] LevelOptions =
         [
-            (LogLevelRank.Trace, "最詳細，含框架層級細節"),
+            (LogLevelRank.Trace, "最詳細，含系統元件的細節"),
             (LogLevelRank.Debug, "含查詢條件、換頁等排錯資訊"),
             (LogLevelRank.Info, "含使用者操作軌跡，日常建議值"),
             (LogLevelRank.Warn, "僅警告以上"),
@@ -122,7 +122,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
             diagnosticsAccount = string.Empty;
             await LoadDiagnosticsAsync();
-            ViewNotification.Success(NotificationService, $"已對 {session.Account} 開啟前端診斷記錄（{session.Level}，至 {session.ExpiresAtLocal:HH:mm}）");
+            ViewNotification.Success(NotificationService, $"已對 {session.Account} 開啟前端診斷記錄：{LogLevelRankHelper.ToDisplayText(session.Level)}，到 {session.ExpiresAtLocal:HH:mm}");
         }
 
         private async Task OnStopDiagnosticsAsync(ClientDiagnosticsSessionDto session)
@@ -158,7 +158,7 @@ namespace MyProject.Web.Client.Views.Analytics
                 var confirmed = await ConfirmDialog.AskAsync(
                     ModalService,
                     "確認調整日誌等級",
-                    $"調整為 {LogLevelRankHelper.ToLevelText(target)} 會大幅增加日誌量，"
+                    $"調整為「{LogLevelRankHelper.ToDisplayText(target)}」會大幅增加日誌量，"
                         + "請在排查完問題後記得調回來。確定要套用嗎？",
                     "套用");
 
@@ -179,7 +179,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
             ApplyState(state);
             selectedLevel = effectiveLevel;
-            ViewNotification.Success(NotificationService, $"已套用日誌等級：{LogLevelRankHelper.ToLevelText(target)}");
+            ViewNotification.Success(NotificationService, $"已套用日誌等級：{LogLevelRankHelper.ToDisplayText(target)}");
         }
 
         private async Task OnRestoreAsync()
@@ -195,7 +195,7 @@ namespace MyProject.Web.Client.Views.Analytics
             ApplyState(state);
             selectedLevel = effectiveLevel;
             ViewNotification.Success(
-                NotificationService, $"已還原為系統預設等級：{LogLevelRankHelper.ToLevelText(effectiveLevel)}");
+                NotificationService, $"已還原為系統預設等級：{LogLevelRankHelper.ToDisplayText(effectiveLevel)}");
         }
     }
 }
