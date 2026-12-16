@@ -338,6 +338,18 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>鎖定中（伺服器依它的時區算好「鎖定至 HH:mm」帶來；瀏覽器的時區不一定相同）。</summary>
         bool IsLocked(MyUserAdapterModel record) => !string.IsNullOrEmpty(Row(record).LockedText);
 
+        /// <summary>
+        /// 收進「更多」的低頻動作（0.10.75 起，可用性報告 S4）：列上只留修改、複製、異動歷程。
+        /// 這一列不能做的不列出（規則與之前列上的按鈕相同，伺服器仍會再檢查）。
+        /// </summary>
+        IReadOnlyList<RowMoreAction> MoreActions(MyUserAdapterModel record) =>
+        [
+            new("解鎖", "lock_open", () => OnUnlockAsync(record), IsLocked(record)),
+            new("強制登出", "logout", () => OnForceLogoutAsync(record), CanForceLogout(record)),
+            new("重設兩步驟驗證", "phonelink_erase", () => OnResetTwoFactorAsync(record), CanResetTwoFactor(record)),
+            new("刪除", "delete", () => OnDeleteAsync(record), Row(record).CanDelete, Danger: true),
+        ];
+
         string LockedText(MyUserAdapterModel record) => Row(record).LockedText ?? string.Empty;
 
         /// <summary>

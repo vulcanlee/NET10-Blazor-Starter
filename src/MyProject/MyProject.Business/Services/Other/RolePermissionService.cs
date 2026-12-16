@@ -9,6 +9,7 @@ public class RolePermissionService
     public List<List<string>> GetRoleListPermissionAllName()
     {
         // 「首頁」0.10.17 起不在矩陣裡：每個登入的人都能開（PermissionRules.OpenToEveryone）。既有角色存著的「首頁」鍵留著無妨。
+        // 「登出」0.10.75 起也不在：側邊選單的登出項拿掉，只留右上角使用者選單（人人都有，不受權限控管）；既有角色存著的「登出」鍵同樣留著無妨。
         return
         [
             [
@@ -20,7 +21,6 @@ public class RolePermissionService
                 MagicObjectHelper.角色_分類清單,
                 MagicObjectHelper.角色_團隊清單,
             ],
-            [MagicObjectHelper.角色_登出],
         ];
     }
 

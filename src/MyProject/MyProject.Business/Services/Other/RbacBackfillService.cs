@@ -36,7 +36,7 @@ public sealed class RbacBackfillService : IRbacBackfillService
     /// <summary>
     /// 把既有資料中權限鍵的前後空白清掉，讓它與 <c>MagicObjectHelper</c> 的常數對得上。
     ///
-    /// 背景：0.4.32 之前 <c>角色_角色管理</c>／<c>角色_登出</c> 兩個常數帶尾隨空白，
+    /// 背景：0.4.32 之前 <c>角色_角色管理</c> 與「登出」（0.10.75 起已不在權限目錄）兩個常數帶尾隨空白，
     /// 該字串已隨 RBAC 回填寫進 <c>Permission.Key</c> 與 <c>RoleView.TabViewJson</c>。
     /// 常數修好之後，既有部署的資料若不一併正規化，授權就會對不上（Ordinal 比對）。
     ///

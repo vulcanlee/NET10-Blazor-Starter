@@ -307,11 +307,10 @@ try {
   await page.locator('.project-view-table .ant-table-row', { hasText: 'E2E 舊專案' }).first().waitFor({ timeout: 30000 });
   recorder.add('P13', '資料保留頁「前往」直接顯示已刪除的專案', await isWasmPage(page), `${new URL(page.url()).pathname}${new URL(page.url()).search}，看到「E2E 舊專案」`);
 
-  // P14：側邊選單換頁（0.10.8 起全部頁面都在 WASM）。
+  // P14：側邊選單換頁（0.10.8 起全部頁面都在 WASM）。0.10.75 起「專案管理」只有一頁，選單直接顯示「專案項目」。
   await page.goto('/myusers');
   await page.locator('.ant-table-wrapper').first().waitFor({ timeout: 30000 });
   const serverIsWasm = await isWasmPage(page);
-  await page.locator('.ant-menu-submenu-title:visible', { hasText: '專案管理' }).first().click();
   await page.locator('a:visible', { hasText: '專案項目' }).first().click();
   await page.waitForURL(/\/projects$/, { timeout: 30000 });
   await page.locator('.project-view-table .ant-table-row').first().waitFor({ timeout: 60000 });

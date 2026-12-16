@@ -112,18 +112,18 @@ public sealed class DatabaseInitializerTests : IDisposable
         await host.InitializeAsync();
 
         // 0.4.32 之前的資料庫：權限目錄裡的鍵帶尾端空白；管理員已從預設角色移除這個頁面。
-        await RemovePageFromDefaultRoleAsync(host, MagicObjectHelper.角色_登出);
+        await RemovePageFromDefaultRoleAsync(host, MagicObjectHelper.角色_分類清單);
         await using (var db = host.CreateDbContext())
         {
-            await db.Permission.Where(x => x.Key == MagicObjectHelper.角色_登出)
-                .ExecuteUpdateAsync(x => x.SetProperty(p => p.Key, MagicObjectHelper.角色_登出 + " "));
+            await db.Permission.Where(x => x.Key == MagicObjectHelper.角色_分類清單)
+                .ExecuteUpdateAsync(x => x.SetProperty(p => p.Key, MagicObjectHelper.角色_分類清單 + " "));
         }
 
         await host.InitializeAsync();
 
         await using var verify = host.CreateDbContext();
-        Assert.DoesNotContain(MagicObjectHelper.角色_登出, await RolePagesAsync(verify));
-        Assert.Equal(1, await verify.Permission.CountAsync(x => x.Key.Trim() == MagicObjectHelper.角色_登出));
+        Assert.DoesNotContain(MagicObjectHelper.角色_分類清單, await RolePagesAsync(verify));
+        Assert.Equal(1, await verify.Permission.CountAsync(x => x.Key.Trim() == MagicObjectHelper.角色_分類清單));
     }
 
     [Fact]

@@ -102,7 +102,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   測試讀原始碼一律經 `SourceTree`。WASM 改寫的計畫與各里程碑測試報告在 `docs/migration/`。見速查表 §1、§6.20、§6.33。
 - Web API 一律回傳 `ApiResult<T>`，分頁包 `PagedResult<T>`；`/api/` 底下的回應一律 `Cache-Control: no-store`（`UseSecurityHeaders` 統一補，新端點不必自己設）；UI（WASM）與 API 一律用 JWT Bearer（純 Token 登入，不發登入 Cookie）。受保護 CRUD 另以 `[HasPermission("resource:action")]` + `IPermissionChecker` 做動作級授權（無權限回 403，維持 `ApiResult`；管理員短路）；UI 與 API 共用此單一 RBAC 權威來源。
 - Blazor 檢視編輯前 `Clone()`。不需要手動清除 EF 追蹤：資料服務注入 `IDbContextFactory<BackendDBContext>`，每個方法用完即棄。
-- 新增頁面權限採**宣告式**：`Menu.json`（每項唯一 `id`）＋ `SidebarMenuService.MenuPermissionMap`（`id→權限鍵`）＋ `MagicObjectHelper` 權限鍵常數；以 id 對應，重排 `Menu.json` 不錯位。
+- 新增頁面權限採**宣告式**：`Menu.json`（每項唯一 `id`）＋ `SidebarMenuService.MenuPermissionMap`（`id→權限鍵`）＋ `MagicObjectHelper` 權限鍵常數；以 id 對應，重排 `Menu.json` 不錯位。只剩一個子項的群組在側邊選單自動攤平；`Menu.json` 不放登出（登出只在右上角使用者選單，`LogoutConfirmationConventionTests` 守門）。清單一列超過 4 顆按鈕時，低頻的收進 `RowMoreActions`（「更多」）。見速查表 §6.33 第 184 點。
 - 單一版本來源 `SystemSettings.SystemInformation.SystemVersion`（有建置內容〔程式、設定、會隨網站發佈的檔案，例如 `Datas/Help` 的操作說明〕才 Patch +1，例：`0.4.0 → 0.4.1`；只改 `docs/` 或根目錄文件不升版；格式 `Major.Minor.Patch (YYYY/MM/DD)`）。
 - **全站色票的唯一來源是 `src/MyProject/MyProject.Web.Client/wwwroot/theme.css` 的 `:root`**；`--ov-*`（浮層）與
   `--login-*`（登入頁）只是別名層。樣式要寫哪裡的判準是 **DOM 位置**不是元件名稱：AntDesign 渲染在

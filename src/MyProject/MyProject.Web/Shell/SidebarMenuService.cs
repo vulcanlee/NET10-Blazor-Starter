@@ -54,7 +54,6 @@ public sealed class SidebarMenuService
         [5] = MagicObjectHelper.角色_資料定義,
         [51] = MagicObjectHelper.角色_分類清單,
         [52] = MagicObjectHelper.角色_團隊清單,
-        [4] = MagicObjectHelper.角色_登出,
     };
 
     private readonly IWebHostEnvironment environment;
@@ -198,6 +197,14 @@ public sealed class SidebarMenuService
 
             if (!hasPermission && filteredChildren.Count == 0)
             {
+                continue;
+            }
+
+            // 只剩一個子項的群組直接攤平（0.10.75 起，可用性報告 S4）：多一層等於多點一下。
+            // 依「這個人看得到的」判斷：選單檔不必改，群組裡加了第二頁或權限多了，群組自然回來。
+            if (item.HasChildren && filteredChildren.Count == 1)
+            {
+                result.Add(filteredChildren[0]);
                 continue;
             }
 
