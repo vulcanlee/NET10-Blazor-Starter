@@ -14,7 +14,7 @@ else
     <div>
         <div class="scheduled-job-toolbar">
             <div class="scheduled-job-toolbar-left">
-                <span class="scheduled-job-hint">時間依伺服器本地時區；執行時間在 appsettings 的 ScheduledJobSettings 設定。</span>
+                <span class="scheduled-job-hint">時間依伺服器所在的時區；巡檢報告的時間在「系統參數」調整，其他作業由系統維護人員在設定檔（ScheduledJobSettings）調整。滑鼠移到執行時間上可看原始寫法。</span>
             </div>
             <div class="scheduled-job-toolbar-right">
                 <ToolbarIconButton Title="重新整理" Icon="refresh"
@@ -25,7 +25,7 @@ else
         @if (overview is { SchedulingEnabled: false })
         {
             <div class="alert alert-warning scheduled-job-alert" role="alert">
-                排程總開關已關閉（ScheduledJobSettings:Enabled = false）：作業不會依排程執行，也不會補跑；仍可按「立即執行」。
+                排程總開關已關閉（設定檔的 ScheduledJobSettings:Enabled）：作業不會依排程執行，也不會補跑；仍可按「立即執行」。要恢復請聯絡系統維護人員。
             </div>
         }
 
@@ -38,7 +38,7 @@ else
 
         <div class="scheduled-job-table-wrap">
             <Table TItem="ScheduledJobItemDto"
-                   ScrollX="950"
+                   ScrollX="980"
                    Class="scheduled-job-table"
                    DataSource="@(overview?.Items ?? [])"
                    Loading="@(isLoading && hasLoaded)"
@@ -50,8 +50,9 @@ else
                         <div class="scheduled-job-name">@context.DisplayName</div>
                         <div class="scheduled-job-description">@context.Description</div>
                     </Column>
-                    <Column TData="string" Title="執行時間" Width="110">
-                        <code class="scheduled-job-cron">@context.Cron</code>
+                    <Column TData="string" Title="執行時間" Width="140">
+                        @* 0.10.73 起白話為主、原文（cron）放提示框（可用性報告 S3）。 *@
+                        <SafeTooltip Title="@context.Cron"><span class="scheduled-job-cron">@CronText.Describe(context.Cron)</span></SafeTooltip>
                     </Column>
                     <Column TData="string" Title="下次執行" Width="150">
                         @if (context.NextRunLocal is { } next)

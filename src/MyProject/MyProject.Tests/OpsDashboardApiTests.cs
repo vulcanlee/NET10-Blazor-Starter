@@ -209,7 +209,7 @@ public sealed class SystemHealthApiTests : IClassFixture<ApiTestApplicationFacto
         Assert.Contains(report.Status, new[] { "Healthy", "Degraded", "Unhealthy" });
         Assert.Contains(report.Light, new[] { "Green", "Yellow", "Red" });
         Assert.True(report.IsEmailEnabled);
-        Assert.Equal("Pickup", report.EmailProviderText);
+        Assert.Equal("存成檔案、不寄出（Pickup，開發用）", report.EmailProviderText);
         Assert.Equal("ops-admin@e2e.test", report.DefaultTestEmailTo);
         Assert.Equal(DateTimeKind.Unspecified, report.CheckedAtLocal.Kind);
         OpsApiTestUsers.AssertNoOffset(text);
@@ -322,7 +322,6 @@ public sealed class DashboardApiTests : IClassFixture<ApiTestApplicationFactory>
         Assert.Equal(["/projects", "/categories", "/teams"], dashboard.QuickLinks.Select(x => x.Url));
         Assert.False(string.IsNullOrWhiteSpace(dashboard.SystemName));
         Assert.False(string.IsNullOrWhiteSpace(dashboard.SystemVersion));
-        Assert.Equal("Testing", dashboard.EnvironmentName);
     }
 
     [Fact]

@@ -1,10 +1,10 @@
 ﻿# 首頁與導覽 PRD
 
-- 文件版本：1.33
+- 文件版本：1.34
 - 文件狀態：已實作
-- 現行系統版本：0.10.69
+- 現行系統版本：0.10.73
 - 首次實作版本：既有腳手架核心功能（「關於」對話窗為 0.4.24 新增）
-- 最後核對日期：2026/12/15
+- 最後核對日期：2026/12/16
 
 ## 一、目標與範圍
 
@@ -28,7 +28,7 @@
 
   | 區塊 | 內容 | 來源 |
   | --- | --- | --- |
-  | 歡迎列 | 品牌圖片（72px）、`Welcome` 標籤、系統名稱、系統說明、「系統版本 … · 執行環境 …」 | `wwwroot/images/brand-logo.png` ＋ `ISystemIdentity` ＋ `IWebHostEnvironment.EnvironmentName` |
+  | 歡迎列 | 品牌圖片（72px）、系統名稱、系統說明、「系統版本 …」（0.10.73 起拿掉 `Welcome` 標籤與執行環境，可用性報告 S3；`DashboardDto` 不再帶 `EnvironmentName`） | `wwwroot/images/brand-logo.png` ＋ `ISystemIdentity` |
   | 快速入口 | 專案項目／分類清單／團隊清單，**依使用者權限過濾**，全數無權限時整區不顯示 | 伺服器的 `DashboardQuickLinks`（`MyProject.Web/Dashboard/DashboardWidgets.cs`）經 `GET api/v1/dashboard` 依 `PermissionRules.CanAccessPage` 過濾 |
   | 儀表板 | 依權限過濾的小工具卡片（我的通知、我的帳號、排程作業〔管理員〕），各自有錯誤邊界 | `DashboardWidgetCatalog.VisibleTo`（0.10.6 起在伺服器的 `DashboardController`）＋ `DashboardGrid`，見 [首頁儀表板 PRD](首頁儀表板-prd.md) |
 
@@ -96,9 +96,9 @@
   | 系統名稱 | `SystemSettings.SystemInformation.SystemName` |
   | 系統描述 | `SystemSettings.SystemInformation.SystemDescription` |
   | 系統版本 | `SystemSettings.SystemInformation.SystemVersion`（唯一版本來源） |
-  | 執行環境 | `IWebHostEnvironment.EnvironmentName` |
+  | 執行環境（0.10.73 起只給系統管理員看） | `IWebHostEnvironment.EnvironmentName`，經 `PlainTerms.Environment` 寫成「正式環境（Production）」 |
   | 啟動時間 | `SystemStartupState.StartedAt`（`yyyy/MM/dd HH:mm:ss`） |
-  | 已運作時間 | `DateTimeOffset.Now - StartedAt`（`dd.hh:mm:ss`） |
+  | 已運作時間 | `DateTimeOffset.Now - StartedAt`，經 `PlainTerms.Duration` 寫成「3 天 4 小時 5 分」（0.10.73 前是 `dd.hh:mm:ss`） |
 
 ## 四、內部系統運作
 
@@ -143,7 +143,7 @@
 - 手動驗收（首頁）：登入後落在 `/App`，可見品牌圖、系統名稱、系統說明、版本（須與 `appsettings.json` 的 `SystemVersion` 一致）、快速入口與儀表板（一般使用者兩張卡片、管理員三張，圖示皆為單一圖示）。儀表板的測試見 [首頁儀表板 PRD](首頁儀表板-prd.md)。
 - 手動驗收（權限）：0.10.17 起首頁不受權限限制（`PermissionRules.OpenToEveryone`，角色矩陣沒有「首頁」），任何登入的角色都看得到首頁與側邊欄的「首頁」（0.10.16 以前未授予「首頁」會顯示「你沒有權限存取此頁面」）；以**未授予分類／團隊清單**的角色登入，快速入口只剩「專案項目」。
 - 手動驗收（RWD）：視窗縮至 400px 寬，歡迎列改直向、儀表板卡片改單欄、快速入口滿版，頁面不出現水平捲軸。
-- 手動驗收（關於）：點右上角使用者名稱 →「關於」，對話窗顯示六列資訊，系統版本須與 `appsettings.json` 之 `SystemVersion` 一致；關閉後再次開啟，「已運作時間」應有增加。
+- 手動驗收（關於）：點右上角使用者名稱 →「關於」，對話窗顯示六列資訊（一般使用者五列，沒有執行環境），系統版本須與 `appsettings.json` 之 `SystemVersion` 一致；關閉後再次開啟，「已運作時間」應有增加。
 - `MyProject.Tests/PageHelpCatalogTests.cs`：每個 `@page` 都登記說明或明列排除理由、索引與檔案雙向一致、七段章節、頁名＝索引＝選單、「一分鐘看懂」六標籤、第三段四欄表頭、常見問題（≥3 題且以「還是解決不了怎麼辦？」結尾）、相關頁可解析、UTF-8 BOM、csproj 複製規則；`PageHelpParsingTests.cs`、`HelpMarkdownRendererTests.cs` 覆蓋解析、比對、權限過濾與管線；`PageHelpFontSizesTests.cs`（0.9.121 起）覆蓋字體大小的存值往返、讀不到或無效回「中」、選項依小／中／大排列。
 - 手動驗收（操作說明）：在各頁按頁名旁的「?」，滑鼠提示「這個畫面怎麼用？」、標題為「〈頁名〉・操作說明」；切換章節（內容捲回頂端）、Esc 關窗；視窗縮至 640px 以下時頁名與按鈕不顯示；以非管理員登入，相關頁面不出現管理頁；開窗後點相關頁卡片會關窗並導頁。 0.10.72 起：開窗先看到「一分鐘看懂」；搜尋「鎖定」，管理員結果有使用者管理、一般使用者沒有；點別頁結果出現「前往這一頁」並可導頁；在分類「新增」窗打字後按標題旁的說明鈕，說明窗疊在上面只顯示「新增／修改分類視窗」，關掉後輸入還在。
 - 權限判定來源之測試見 `PermissionCheckerTests.cs`（詳「紀錄分類與團隊權控 PRD」）。

@@ -83,7 +83,7 @@ public sealed class SystemHealthController : ControllerBase
                 FailureMessage = x.FailureMessage,
             }).ToList(),
             IsEmailEnabled = isEmailEnabled,
-            EmailProviderText = isEmailEnabled ? provider.ToString() : "None（未啟用）",
+            EmailProviderText = ToEmailProviderText(isEmailEnabled ? provider : EmailProvider.None),
             DefaultTestEmailTo = currentUserService.CurrentUser.Email,
             HostResources = ToDto(report.HostResources, timeProvider, report.CheckedAt),
         };
@@ -259,6 +259,14 @@ public sealed class SystemHealthController : ControllerBase
             ? $"{(int)value.TotalDays} 天 {value.Hours} 小時"
             : value.TotalHours >= 1 ? $"{(int)value.TotalHours} 小時 {value.Minutes} 分鐘" : $"{value.Minutes} 分鐘";
     }
+
+    /// <summary>寄送方式的白話說法（0.10.73 起，可用性報告 S3）：中文為主、原文為輔。</summary>
+    internal static string ToEmailProviderText(EmailProvider provider) => provider switch
+    {
+        EmailProvider.Smtp => "正式寄信（Smtp）",
+        EmailProvider.Pickup => "存成檔案、不寄出（Pickup，開發用）",
+        _ => "未啟用（None）",
+    };
 
     private static LogEntryDto ToDto(LogEntry entry) => new()
     {

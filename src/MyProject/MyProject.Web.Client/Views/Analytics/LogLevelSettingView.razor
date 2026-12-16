@@ -16,8 +16,7 @@ else if (!hasLoaded)
 else if (isAvailable == false)
 {
     <div class="alert alert-danger" role="alert">
-        無法讀取 NLog 設定，日誌等級無法在執行期調整。請檢查 nlog.config 是否存在且含有
-        <code>&lt;logger name="*"&gt;</code> 規則。
+        無法讀取日誌設定，現在不能調整日誌等級。請聯絡系統維護人員檢查日誌設定檔（nlog.config）。
     </div>
 }
 else
@@ -26,34 +25,32 @@ else
         <div class="log-level-cards">
             <article class="log-level-card">
                 <span class="log-level-card-label">目前生效等級</span>
-                <strong class="log-level-card-value">@LogLevelRankHelper.ToLevelText(effectiveLevel)</strong>
+                <strong class="log-level-card-value">@LogLevelRankHelper.ToDisplayText(effectiveLevel)</strong>
                 <span class="log-level-card-caption">此等級以上的日誌才會寫入檔案</span>
             </article>
 
             <article class="log-level-card">
                 <span class="log-level-card-label">系統預設等級</span>
-                <strong class="log-level-card-value">@LogLevelRankHelper.ToLevelText(systemDefaultLevel)</strong>
-                <span class="log-level-card-caption">
-                    來自 nlog.config 的 <code>&lt;logger name="*"&gt;</code> minlevel
-                </span>
+                <strong class="log-level-card-value">@LogLevelRankHelper.ToDisplayText(systemDefaultLevel)</strong>
+                <span class="log-level-card-caption">寫在日誌設定檔裡的等級</span>
             </article>
         </div>
 
         <div class="alert alert-warning log-level-banner" role="alert">
             <p>
-                <strong>這個設定只在執行期有效。</strong>
-                系統重新啟動之後會回到上面的「系統預設等級」，不會寫進任何設定檔。
+                <strong>這個設定只到系統下次重新啟動為止。</strong>
+                重新啟動之後會回到上面的「系統預設等級」，不會改動設定檔。
             </p>
             <p>
-                套用之後即使 <code>nlog.config</code> 被重新載入，這個設定仍會保留 ——
-                要回到檔案裡的值請按「還原為系統預設等級」。
+                套用之後，就算系統維護人員更新了日誌設定檔，這裡的設定仍會保留；
+                要回到設定檔裡的等級，請按「還原為系統預設等級」。
             </p>
             <p>
-                本設定<strong>只影響應用程式日誌</strong>；框架日誌（Microsoft、EntityFrameworkCore）
-                另由 nlog.config 的專屬規則控制，不受這裡影響。
+                本設定<strong>只影響本系統自己的日誌</strong>；系統元件（Microsoft、EntityFrameworkCore）的日誌
+                由設定檔另外決定，不受這裡影響。
             </p>
             <p>
-                <strong>調到 Debug 或 Trace 會大幅增加日誌量</strong>，排查完問題請記得調回來。
+                <strong>調到「偵錯」或「追蹤」會大幅增加日誌量</strong>，查完問題請記得調回來。
             </p>
         </div>
 
@@ -64,7 +61,7 @@ else
                 {
                     <div class="log-level-choice">
                         <Radio TValue="LogLevelRank" Value="@option.Level">
-                            @LogLevelRankHelper.ToLevelText(option.Level)
+                            @LogLevelRankHelper.ToDisplayText(option.Level)
                             <span class="log-level-choice-description">（@option.Description）</span>
                         </Radio>
                     </div>
@@ -88,8 +85,8 @@ else
         <section class="client-diagnostics" aria-labelledby="client-diagnostics-title">
             <h2 id="client-diagnostics-title" class="client-diagnostics-title">前端診斷記錄</h2>
             <p class="client-diagnostics-help">
-                某位使用者回報的問題在伺服器日誌看不出原因時，可以對他開啟：這段時間內他瀏覽器裡的前端日誌（DEBUG 或 TRACE 以上）會送到伺服器，
-                寫進日誌檔（「日誌檢視」的 Logger 是 <code>MyProject.Browser.*</code>）。對方畫面底部會看到「系統管理員已開啟診斷記錄」；
+                某位使用者回報的問題在伺服器日誌看不出原因時，可以對他開啟：這段時間內他瀏覽器裡的日誌（「偵錯」或「追蹤」以上）會送到伺服器，
+                寫進日誌檔（在「日誌檢視」的記錄器欄以 <code>MyProject.Browser</code> 開頭）。對方畫面底部會看到「系統管理員已開啟診斷記錄」；
                 最慢約 1 分鐘後開始送。只在執行期有效，到期自動關閉。
             </p>
 
@@ -101,8 +98,8 @@ else
                 <div class="client-diagnostics-field">
                     <span>等級</span>
                     <RadioGroup TValue="string" @bind-Value="diagnosticsLevel">
-                        <Radio TValue="string" Value="@("DEBUG")">DEBUG</Radio>
-                        <Radio TValue="string" Value="@("TRACE")">TRACE（含每次換頁與 API 呼叫）</Radio>
+                        <Radio TValue="string" Value="@("DEBUG")">@LogLevelRankHelper.ToDisplayText(LogLevelRank.Debug)</Radio>
+                        <Radio TValue="string" Value="@("TRACE")">@LogLevelRankHelper.ToDisplayText(LogLevelRank.Trace)，含每次換頁與連線</Radio>
                     </RadioGroup>
                 </div>
                 <label class="client-diagnostics-field">
@@ -143,7 +140,7 @@ else
                         {
                             <tr>
                                 <td>@session.Account</td>
-                                <td>@session.Level</td>
+                                <td>@LogLevelRankHelper.ToDisplayText(session.Level)</td>
                                 <td>@session.StartedAtLocal.ToString(DisplayFormats.DateTime)</td>
                                 <td>@session.ExpiresAtLocal.ToString(DisplayFormats.DateTime)</td>
                                 <td>@session.EnabledByAccount</td>

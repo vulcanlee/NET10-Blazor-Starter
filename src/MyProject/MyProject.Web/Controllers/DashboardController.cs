@@ -30,7 +30,6 @@ public sealed class DashboardController : ControllerBase
     private readonly DashboardWidgetCatalog widgetCatalog;
     private readonly CurrentUserService currentUserService;
     private readonly ISystemIdentity systemIdentity;
-    private readonly IWebHostEnvironment environment;
     private readonly TimeProvider timeProvider;
     private readonly ILogger<DashboardController> logger;
 
@@ -38,14 +37,12 @@ public sealed class DashboardController : ControllerBase
         DashboardWidgetCatalog widgetCatalog,
         CurrentUserService currentUserService,
         ISystemIdentity systemIdentity,
-        IWebHostEnvironment environment,
         TimeProvider timeProvider,
         ILogger<DashboardController> logger)
     {
         this.widgetCatalog = widgetCatalog;
         this.currentUserService = currentUserService;
         this.systemIdentity = systemIdentity;
-        this.environment = environment;
         this.timeProvider = timeProvider;
         this.logger = logger;
     }
@@ -63,7 +60,6 @@ public sealed class DashboardController : ControllerBase
             SystemName = systemIdentity.Name,
             SystemDescription = systemIdentity.Description,
             SystemVersion = systemIdentity.Version,
-            EnvironmentName = environment.EnvironmentName,
             QuickLinks = DashboardQuickLinks.All
                 .Where(x => CanAccess(x.PermissionKey))
                 .Select(x => new DashboardQuickLinkDto { Url = x.Url, Icon = x.Icon, Title = x.Title })

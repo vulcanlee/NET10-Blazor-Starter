@@ -14,21 +14,21 @@ else
     <div>
         <div class="token-usage-intro">
             <p>
-                記錄每次呼叫大語言模型的 token 用量：是哪個<strong>作業</strong>、哪個 <strong>API 型別</strong>、
+                記錄每次呼叫 AI 的用量（以 token 計，AI 供應商的計費單位）：是哪個<strong>作業</strong>、哪種<strong>呼叫類型</strong>、
                 哪個<strong>模型</strong>、哪個<strong>使用者</strong>，以及供應商回傳的各類 token 數。本頁僅管理員可見。
             </p>
             <p>
-                輸入（送出／prompt）與輸出（接收／completion）計價不同；<strong>快取</strong>是輸入的折扣子集、
+                輸入（送出內容）與輸出（回覆內容）計價不同；<strong>快取</strong>是輸入的折扣子集、
                 <strong>推理</strong>計入輸出，兩者都只是「其中多少」，不另外加進合計。按每列「查看」可看到完整分組與原始明細。
             </p>
             <p>
                 失敗的呼叫也會記錄。其中<strong>回應成功但內容為空</strong>特別值得注意 ——
-                上游照常計費，使用者卻什麼都沒拿到。依音訊時長計費、不回傳 token 數的模型不計入 token 合計。
+                AI 供應商照常計費，使用者卻什麼都沒拿到。依音訊時長計費、不回傳 token 數的模型不計入 token 合計。
             </p>
             <p>
-                <strong>費用</strong>是呼叫當下依 <code>AiPricingSettings</code> 的單價與匯率算好、連同單價快照一起存下來的，
+                <strong>費用</strong>是呼叫當下依費率設定（AiPricingSettings）的單價與匯率算好、連同當時的單價一起存下來的，
                 <strong>事後調整設定不會改變已經記錄的帳</strong>。找不到該模型費率設定的呼叫標示為「未定價」，不計入合計；
-                0.9.17 之前的紀錄沒有單價快照，一律未定價。合計的美金與台幣<strong>各自為逐列加總</strong>，
+                0.9.17 之前的紀錄沒有存單價，一律未定價。合計的美金與台幣<strong>各自為逐列加總</strong>，
                 區間橫跨匯率調整時兩者彼此推不出來。
             </p>
         </div>
@@ -71,10 +71,10 @@ else
                 </Select>
 
                 <Select TItem="string" TItemValue="string" @key="(filterOptions, nameof(selectedCallKind))" @bind-Value="selectedCallKind" Style="width: 130px;">
-                    <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部型別" />
+                    <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部類型" />
                     @foreach (var item in filterOptions.CallKinds)
                     {
-                        <SelectOption TItemValue="string" TItem="string" Value="@item" Label="@item" />
+                        <SelectOption TItemValue="string" TItem="string" Value="@item" Label="@PlainTerms.AiCallKind(item)" />
                     }
                 </Select>
 
@@ -126,14 +126,14 @@ else
             <div class="token-usage-cards-caption">篩選範圍合計　—　套用條件：@FilterScopeText</div>
             <div class="token-usage-total-cards">
                 <article class="token-usage-stat-card">
-                    <span class="token-usage-stat-label">輸入（送出／prompt）</span>
+                    <span class="token-usage-stat-label">輸入（送出內容）</span>
                     <span class="token-usage-stat-value">@FormatCompact(summary.InputCount)</span>
                     <span class="token-usage-stat-meta">其中快取 @FormatCompact(summary.CachedInputCount)</span>
                     <span class="token-usage-stat-note">快取是輸入的折扣子集，不另計入合計</span>
                 </article>
 
                 <article class="token-usage-stat-card">
-                    <span class="token-usage-stat-label">輸出（接收／completion）</span>
+                    <span class="token-usage-stat-label">輸出（回覆內容）</span>
                     <span class="token-usage-stat-value">@FormatCompact(summary.OutputCount)</span>
                     <span class="token-usage-stat-meta">其中推理 @FormatCompact(summary.ReasoningCount)</span>
                     <span class="token-usage-stat-note">推理計入輸出，不另計入合計</span>
@@ -320,14 +320,14 @@ else
             <TabPane Key="@TabByModel" Tab="@($"依模型（{groupedByModel.Count}）")">
                 <TokenUsageGroupTable Rows="groupedByModel" KeyTitle="模型" />
             </TabPane>
-            <TabPane Key="@TabByCallKind" Tab="@($"依型別（{groupedByCallKind.Count}）")">
-                <TokenUsageGroupTable Rows="groupedByCallKind" KeyTitle="型別" />
+            <TabPane Key="@TabByCallKind" Tab="@($"依呼叫類型（{groupedByCallKind.Count}）")">
+                <TokenUsageGroupTable Rows="groupedByCallKind" KeyTitle="呼叫類型" KeyText="PlainTerms.AiCallKind" />
             </TabPane>
             <TabPane Key="@TabDetail" Tab="@($"明細（{_total}）")">
                 <div class="token-usage-table-wrap">
                     <Table @ref="table"
                            TItem="TokenUsageLogAdapterModel"
-                           ScrollX="1350"
+                           ScrollX="1370"
                            RemoteDataSource="true"
                            DataSource="@rows"
                            Loading="@(isLoading && hasLoaded)"
@@ -346,7 +346,7 @@ else
                         </Column>
                         <Column TData="string" Title="使用者" Width="110" Ellipsis>@(context.Account ?? "（系統自動）")</Column>
                         <Column TData="string" Title="作業" Width="140" Ellipsis>@context.Operation</Column>
-                        <Column TData="string" Title="型別" Width="90">@context.CallKind</Column>
+                        <Column TData="string" Title="呼叫類型" Width="110">@PlainTerms.AiCallKind(context.CallKind)</Column>
                         <Column TData="string" Title="模型" Width="150" Ellipsis>@context.Model</Column>
                         <Column TData="string" Title="輸入" Width="90" Align="ColumnAlign.Right">@FormatCell(context.InputCount)</Column>
                         <Column TData="string" Title="輸出" Width="90" Align="ColumnAlign.Right">@FormatCell(context.OutputCount)</Column>
@@ -386,7 +386,7 @@ else
                                 Title="費用" Width="110" Align="ColumnAlign.Right" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(TokenUsageLogAdapterModel.CostTwd), DefaultSort)">
                             @if (context.IsUnpriced)
                             {
-                                <SafeTooltip Title="@("找不到此模型的費率設定（appsettings.json 的 AiPricingSettings），因此不估算費用。")">
+                                <SafeTooltip Title="@("找不到此模型的費率設定（AiPricingSettings），因此不估算費用。")">
                                     <span class="token-usage-unpriced">未定價</span>
                                 </SafeTooltip>
                             }
@@ -430,7 +430,7 @@ else
                     <div><dt>時間</dt><dd>@detailItem.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)</dd></div>
                     <div><dt>使用者</dt><dd>@DetailAccountText</dd></div>
                     <div><dt>作業</dt><dd>@detailItem.Operation</dd></div>
-                    <div><dt>型別</dt><dd>@detailItem.CallKind</dd></div>
+                    <div><dt>呼叫類型</dt><dd>@PlainTerms.AiCallKind(detailItem.CallKind)</dd></div>
                     <div><dt>供應商</dt><dd>@detailItem.Provider</dd></div>
                     <div><dt>模型</dt><dd>@detailItem.Model</dd></div>
                     <div><dt>耗時</dt><dd>@detailItem.ElapsedMilliseconds.ToString("N0") ms</dd></div>
@@ -459,7 +459,7 @@ else
                         <dd>
                             @if (detailHasConversation)
                             {
-                                <ToolbarIconButton Title="查看這次呼叫送出的 Prompt 與取得的 Response" Icon="forum"
+                                <ToolbarIconButton Title="查看這次呼叫的送出內容與回覆內容" Icon="forum"
                                                    OnClick="@OnViewConversation" />
                             }
                             else
@@ -470,18 +470,18 @@ else
                     </div>
                 </dl>
 
-                <h3 class="token-usage-detail-title">輸入 (Input) — 送出／prompt，計價較低（快取更便宜）</h3>
+                <h3 class="token-usage-detail-title">輸入（送出內容）—— 計價較低，快取的部分更便宜</h3>
                 <dl class="token-usage-detail-list">
-                    <div><dt>輸入合計（prompt）</dt><dd>@FormatCell(detailItem.InputCount)</dd></div>
-                    <div><dt>快取命中（cached，輸入折扣）</dt><dd>@FormatCell(detailItem.CachedInputCount)</dd></div>
+                    <div><dt>輸入合計</dt><dd>@FormatCell(detailItem.InputCount)</dd></div>
+                    <div><dt>快取命中（輸入折扣）</dt><dd>@FormatCell(detailItem.CachedInputCount)</dd></div>
                     <div><dt>圖片輸入（含於上方，不另計）</dt><dd>@FormatCell(detailItem.ImageInputCount)</dd></div>
                     <div><dt>圖片輸入快取（含於上方，不另計）</dt><dd>@FormatCell(detailItem.ImageCachedInputCount)</dd></div>
                 </dl>
 
-                <h3 class="token-usage-detail-title">輸出 (Output) — 接收／completion，計價較高（含推理）</h3>
+                <h3 class="token-usage-detail-title">輸出（回覆內容）—— 計價較高，含推理</h3>
                 <dl class="token-usage-detail-list">
-                    <div><dt>輸出合計（completion）</dt><dd>@FormatCell(detailItem.OutputCount)</dd></div>
-                    <div><dt>推理（reasoning，計入輸出）</dt><dd>@FormatCell(detailItem.ReasoningCount)</dd></div>
+                    <div><dt>輸出合計</dt><dd>@FormatCell(detailItem.OutputCount)</dd></div>
+                    <div><dt>推理（計入輸出）</dt><dd>@FormatCell(detailItem.ReasoningCount)</dd></div>
                     <div><dt>圖片輸出（含於上方，不另計）</dt><dd>@FormatCell(detailItem.ImageOutputCount)</dd></div>
                 </dl>
 
@@ -492,21 +492,21 @@ else
                         <dd>@FormatCell(detailItem.DurationSeconds)</dd>
                     </div>
                     <div><dt>字元數（語音合成計費單位）</dt><dd>@FormatCell(detailItem.CharacterCount)</dd></div>
-                    <div><dt>合計 (total)</dt><dd><strong>@FormatCell(detailItem.TotalCount)</strong></dd></div>
+                    <div><dt>合計</dt><dd><strong>@FormatCell(detailItem.TotalCount)</strong></dd></div>
                 </dl>
 
                 <h3 class="token-usage-detail-title">費用 — 呼叫當下的快照，事後改設定不影響這一列</h3>
                 @if (detailItem.IsUnpriced)
                 {
                     <p class="token-usage-detail-empty">
-                        未定價 —— 找不到模型「@detailItem.Model」的費率設定（appsettings.json 的 AiPricingSettings）。
+                        未定價 —— 找不到模型「@detailItem.Model」的費率設定（AiPricingSettings）。
                     </p>
                 }
                 else
                 {
                     <dl class="token-usage-detail-list">
-                        <div><dt>費用 (TWD)</dt><dd><strong>NT$ @FormatCostTwdCell(detailItem.CostTwd)</strong></dd></div>
-                        <div><dt>費用 (USD)</dt><dd>US$ @FormatCostUsdCell(detailItem.CostUsd)</dd></div>
+                        <div><dt>費用（台幣）</dt><dd><strong>NT$ @FormatCostTwdCell(detailItem.CostTwd)</strong></dd></div>
+                        <div><dt>費用（美金）</dt><dd>US$ @FormatCostUsdCell(detailItem.CostUsd)</dd></div>
                         <div><dt>當時匯率</dt><dd>@FormatExchangeRate(detailItem.CostExchangeRate)</dd></div>
                         <div><dt>計價依據</dt><dd>@DetailPriceKeyText</dd></div>
                         <div><dt>長脈絡費率</dt><dd>@(detailItem.CostLongContext ? "是" : "否")</dd></div>

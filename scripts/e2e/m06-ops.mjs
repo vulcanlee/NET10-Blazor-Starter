@@ -55,7 +55,7 @@ try {
     await page.goto('/log-level-setting');
     await page.waitForSelector('.log-level-choices', { timeout: 60000 });
     check(await isWasmPage(page), '日誌等級頁不是 WASM');
-    await page.locator('.log-level-choice', { hasText: /^\s*warn/i }).locator('input').check();
+    await page.locator('.log-level-choice', { hasText: /警告（WARN）/ }).locator('input').check();
     await clickToolbar(page, '套用');
     await waitForToast(page, '已套用日誌等級');
     await clickToolbar(page, '還原為系統預設等級');
@@ -168,7 +168,7 @@ try {
     await page.locator('.log-view-text-filters input').first().fill(seedTag);
     await clickToolbar(page, '查詢');
     await waitForCount(page, '.log-view-table .ant-table-row', 5);
-    const file = await download(page, () => clickToolbar(page, '匯出本次查詢結果（原始 nlog 格式）'));
+    const file = await download(page, () => clickToolbar(page, '匯出本次查詢結果（日誌檔原文）'));
     check(file.bytes[0] === 0xef && file.bytes[1] === 0xbb && file.bytes[2] === 0xbf, '沒有 BOM');
     check(file.bytes.toString('utf8').split('\n').filter((x) => x.includes(seedTag)).length === 5, '匯出筆數不對');
     const export_ = audits('LogViewer.Export', since);

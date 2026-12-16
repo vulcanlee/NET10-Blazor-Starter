@@ -24,7 +24,7 @@ public class SystemHealthReportDto
     /// <summary>寄信功能是否啟用（Provider 不是 None）。</summary>
     public bool IsEmailEnabled { get; set; }
 
-    /// <summary>畫面上的寄送方式文字，例如「Pickup」「None（未啟用）」。</summary>
+    /// <summary>畫面上的寄送方式文字，例如「正式寄信（Smtp）」「未啟用（None）」。</summary>
     public string EmailProviderText { get; set; } = string.Empty;
 
     /// <summary>測試信收件者的預設值（目前使用者的 Email）。</summary>

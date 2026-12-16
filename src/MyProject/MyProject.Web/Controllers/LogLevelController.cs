@@ -109,7 +109,7 @@ public class LogLevelController : ControllerBase
         };
         if (level is null)
         {
-            return BadRequest(ApiResult<ClientDiagnosticsSessionDto>.ValidationError("前端診斷的等級只能是 DEBUG 或 TRACE。"));
+            return BadRequest(ApiResult<ClientDiagnosticsSessionDto>.ValidationError("前端診斷的等級只能是「偵錯（DEBUG）」或「追蹤（TRACE）」。"));
         }
 
         if (!ClientDiagnosticsRegistry.DurationMinutes.Contains(request.DurationMinutes))
