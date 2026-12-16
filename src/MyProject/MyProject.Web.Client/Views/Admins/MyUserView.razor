@@ -52,7 +52,7 @@ else
             <Table @ref="table"
                    TItem="MyUserAdapterModel"
                    Class="my-user-table"
-                   ScrollX="1000"
+                   ScrollX="890"
                    RemoteDataSource="true"
                    DataSource="@myUserAdapterModels"
                    RowClassName="SavedRowClass"
@@ -117,7 +117,7 @@ else
                     <Column TData="DateTime?" DataIndex="@nameof(MyUserAdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />
                     <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.DeletedBy)" Title="刪除者" Width="120" Ellipsis />
                 }
-                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="280">
+                <ActionColumn Fixed="ColumnFixPlacement.Right" Title="操作" Width="170">
                     @if (showDeleted)
                     {
                         <Space>
@@ -134,8 +134,8 @@ else
                     }
                     else
                     {
-                        @* 最多 7 顆（修改、複製、解鎖、強制登出、重設兩步驟驗證、刪除、異動歷程）。0.10.27 起按鈕 28×28，
-                           操作欄 280＝36×7＋24，全部排成一列；Wrap 留著，萬一放不下時折到第二列，不撐寬固定欄（0.10.25 起）。 *@
+                        @* 列上只留常用的修改、複製、異動歷程；解鎖、強制登出、重設兩步驟驗證、刪除收進「更多」（0.10.75 起，可用性報告 S4；
+                           之前 7 顆排一列、操作欄 280）。最多 4 顆，操作欄 170＝36×4＋24；Wrap 留著，萬一放不下時折到第二列，不撐寬固定欄（0.10.25 起）。 *@
                         <Space Wrap>
                             <SpaceItem>
                                 <CrudActionButton Title="修改" Icon="edit"
@@ -149,36 +149,9 @@ else
                                                       OnClick="@(async () => await OnCopyAsync(@context))" />
                                 </SpaceItem>
                             }
-                            @if (IsLocked(context))
-                            {
-                                <SpaceItem>
-                                    <CrudActionButton Title="解鎖" Icon="lock_open"
-                                                      OnClick="@(async () => await OnUnlockAsync(@context))" />
-                                </SpaceItem>
-                            }
-                            @* support 與自己不可刪除（伺服器端仍會再檢查）。 *@
-                            @if (CanForceLogout(context))
-                            {
-                                <SpaceItem>
-                                    <CrudActionButton Title="強制登出" Icon="logout"
-                                                      OnClick="@(async () => await OnForceLogoutAsync(@context))" />
-                                </SpaceItem>
-                            }
-                            @if (CanResetTwoFactor(context))
-                            {
-                                <SpaceItem>
-                                    <CrudActionButton Title="重設兩步驟驗證" Icon="phonelink_erase"
-                                                      OnClick="@(async () => await OnResetTwoFactorAsync(@context))" />
-                                </SpaceItem>
-                            }
-                            @if (Row(context).CanDelete)
-                            {
-                                <SpaceItem>
-                                    <CrudActionButton Title="刪除" Icon="delete" Danger
-                                                      OnClick="@(async () => await OnDeleteAsync(@context))" />
-                                </SpaceItem>
-                            }
                             <AuditHistoryButton OnClick="@(async () => await historyDialog.ShowAsync("MyUser", context.Id.ToString(), context.Account))" />
+                            @* support 與自己不可刪除（伺服器端仍會再檢查）。 *@
+                            <RowMoreActions Actions="@MoreActions(context)" />
                         </Space>
                     }
                 </ActionColumn>

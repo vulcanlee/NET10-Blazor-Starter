@@ -8,6 +8,30 @@
         pointer-events: none;
     }
 
+    /* 清單每一列的「更多」選單（0.10.75 起，RowMoreActions）：圖示＋文字一行；刪除這類動作紅字，與列上的危險按鈕同色。 */
+    .row-more-menu .ant-dropdown-menu {
+        border-radius: var(--app-radius-control);
+        min-width: 10rem;
+        padding: 0.25rem;
+    }
+
+    .row-more-menu .row-more-item,
+    .row-more-menu .row-more-item .ant-dropdown-menu-title-content {
+        align-items: center;
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .row-more-menu .row-more-item-danger,
+    .row-more-menu .row-more-item-danger .material-icons-outlined {
+        color: var(--app-danger);
+    }
+
+    .row-more-menu .row-more-item-danger:hover {
+        background: var(--app-danger-bg);
+        color: var(--app-danger-strong);
+    }
+
     /* ══════════════════════════════════════════════════════════════════
        AntDesign 浮層的全域樣式 —— 粉梅暖雪果凍
        規範全文見 docs/architecture/對話窗 UI 設計規範.md

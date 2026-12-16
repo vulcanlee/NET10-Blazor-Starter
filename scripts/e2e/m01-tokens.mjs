@@ -2,6 +2,7 @@
 // 刷新輪替與重用偵測、登出撤銷整次登入、強制改密碼期間擋 API、改密碼後這台維持登入而舊 Token 失效、登入 Token 清理排程，最後跑全部路由的煙霧測試。
 // 用法見同資料夾的 README.md。結果寫到 E2E_OUT_DIR/m01-results.json 與 smoke-results.json，截圖在 screenshots/。
 import { auditCount, callApi, createRecorder, createUser, execute, launchBrowser, login, newContext, pageTokens, query, screenshot } from './common.mjs';
+import { clickRowAction } from './crud-ui.mjs';
 import { runSmoke } from './smoke-routes.mjs';
 
 const recorder = createRecorder('m01-results.json');
@@ -145,7 +146,7 @@ try {
   await persistentPage.goto('/myusers');
   const userRow = persistentPage.locator('tr', { hasText: userAccount });
   await userRow.first().waitFor({ timeout: 30000 });
-  await userRow.first().getByRole('button', { name: '強制登出' }).click();
+  await clickRowAction(persistentPage, userAccount, '強制登出'); // 0.10.75 起收在「更多」選單
   await persistentPage.locator('.ant-modal').getByRole('button', { name: '強制登出' }).click();
   let forced = false;
   for (let i = 0; i < 40 && !forced; i++) {

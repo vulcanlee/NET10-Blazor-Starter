@@ -9,7 +9,7 @@ namespace MyProject.Web.Client.Layout;
 
 /// <summary>
 /// WASM 外框的側邊欄（0.10.1 起，WASM 遷移 M2；0.10.9 起 Server 版 <c>NavMenu</c> 已刪除，這裡是唯一的一份）。
-/// 選單由版面以 <c>/api/v1/shell/menu</c> 取得（權限已在伺服器端過濾）後傳進來，登出走 <see cref="ClientSession"/>。
+/// 選單由版面以 <c>/api/v1/shell/menu</c> 取得（權限已在伺服器端過濾）後傳進來。登出只在右上角使用者選單（0.10.75 起側邊選單沒有登出項）。
 /// </summary>
 public partial class ClientNavMenu : ComponentBase, IDisposable
 {
@@ -32,11 +32,6 @@ public partial class ClientNavMenu : ComponentBase, IDisposable
     [Inject]
     private NavigationManager NavigationManager { get; set; } = default!;
 
-    [Inject]
-    private ModalService ModalService { get; set; } = default!;
-
-    [Inject]
-    private ClientSession Session { get; set; } = default!;
 
     private string? ActiveMenuPath { get; set; }
 
@@ -88,10 +83,6 @@ public partial class ClientNavMenu : ComponentBase, IDisposable
         }
     }
 
-    private Task OnLogoutClickAsync() => LogoutConfirm.RequestAsync(ModalService, Session.LogoutAsync);
-
-    /// <summary>登出確認窗按「取消」時：子元件以 EventCallback 呼叫，Blazor 之後會自動重新渲染本元件，不必 StateHasChanged（.NET 11 的 BL0012）。</summary>
-    private void RestoreMenuSelection() => SyncMenuStateFromRoute();
 
     private void UpdateActiveMenuPath()
     {

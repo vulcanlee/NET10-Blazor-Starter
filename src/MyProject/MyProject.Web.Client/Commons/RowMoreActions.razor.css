@@ -1,0 +1,13 @@
+﻿/* 「更多」按鈕的文字只給螢幕閱讀器（與 CrudActionButton.razor.css 相同）：CSS 隔離只套在自己元件輸出的元素上，
+   CrudActionButton 那份套不到這裡，0.10.75 實機發現「更多」兩個字露在按鈕上。 */
+.crud-action-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

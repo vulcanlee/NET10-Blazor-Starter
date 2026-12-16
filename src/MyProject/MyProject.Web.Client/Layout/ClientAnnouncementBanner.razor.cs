@@ -14,7 +14,11 @@ public partial class ClientAnnouncementBanner : IAsyncDisposable
 {
     internal static readonly TimeSpan RecheckInterval = TimeSpan.FromSeconds(60);
 
+    /// <summary>每頁先顯示幾則（0.10.75 起，可用性報告 S4）：公告沒有數量上限，全部攤開會把頁面內容推到很下面。</summary>
+    internal const int MaxShown = 2;
+
     private List<ActiveAnnouncementDto> visible = [];
+    private bool expanded;
     private readonly HashSet<int> dismissedHere = [];
     private PeriodicRefresh? periodicRefresh;
     private bool isDisposed;
@@ -66,6 +70,12 @@ public partial class ClientAnnouncementBanner : IAsyncDisposable
             visible = items.Where(x => !dismissedHere.Contains(x.Id)).ToList();
         }
     }
+
+    /// <summary>要畫出來的公告：沒展開時只取前 <see cref="MaxShown"/> 則（伺服器已依開始時間新到舊排好）。</summary>
+    internal static IEnumerable<T> Shown<T>(IReadOnlyList<T> items, bool expanded)
+        => expanded ? items : items.Take(MaxShown);
+
+    private void ToggleExpanded() => expanded = !expanded;
 
     private async Task DismissAsync(ActiveAnnouncementDto item)
     {

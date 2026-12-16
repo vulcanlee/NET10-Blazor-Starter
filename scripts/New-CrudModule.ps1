@@ -410,7 +410,8 @@ Update-Source 'MyProject.Web/Datas/Menu.json' "選單（id $menuId）" "`"url`":
 
 Update-Source 'MyProject.Web/Shell/SidebarMenuService.cs' '選單權限對照' "] = MagicObjectHelper.$permConst," {
     param($t)
-    Insert-Before $t "        [4] = MagicObjectHelper.角色_登出," "        [$menuId] = MagicObjectHelper.$permConst,`n"
+    # 0.10.75 起選單沒有「登出」（之前以 [4] = 角色_登出 為錨點、插在它之前），改插在最後一個資料定義頁之後。
+    Insert-After $t "        [52] = MagicObjectHelper.角色_團隊清單,`n" "        [$menuId] = MagicObjectHelper.$permConst,`n"
 }
 
 if ($AdminOnly) {

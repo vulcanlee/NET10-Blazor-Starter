@@ -1,0 +1,40 @@
+@namespace MyProject.Web.Components.Commons
+@using AntDesign
+@using Microsoft.AspNetCore.Components.Web
+
+@* 清單每一列的「更多」選單（0.10.75 起，可用性報告 S4）：低頻的動作收進這裡，列上只留常用的。
+   選單由 AntDesign 畫在 AntContainer 底下（不會被固定欄裁掉），樣式在 OverlayStyles.razor 的 .row-more-menu。
+   沒有任何可做的動作時整個不顯示。 *@
+
+@if (Visible.Count > 0)
+{
+    <Dropdown Trigger="@(new[] { Trigger.Click })" Placement="Placement.BottomRight" OverlayClassName="row-more-menu">
+        <Overlay>
+            <Menu Selectable="false">
+                @foreach (var action in Visible)
+                {
+                    <MenuItem Key="@action.Title" Class="@(action.Danger ? "row-more-item row-more-item-danger" : "row-more-item")" OnClick="@(_ => action.OnClick())">
+                        <MaterialIcon Theme="@MaterialIcon.Themes.Outlined" Kind="@action.Icon" />
+                        <span>@action.Title</span>
+                    </MenuItem>
+                }
+            </Menu>
+        </Overlay>
+        <ChildContent>
+            @* 用原生 <button>：AntDesign 的 Button 不接受 title、aria-* 這類屬性（給了會在渲染時丟例外，整頁進錯誤畫面）。
+               class 與 CrudActionButton 輸出的相同，外觀一致（theme.css 的 .crud-action-button）。 *@
+            <button type="button" class="ant-btn ant-btn-default crud-action-button row-more-trigger" title="更多" aria-label="更多" aria-haspopup="menu">
+                <MaterialIcon Theme="@MaterialIcon.Themes.Outlined" Kind="more_horiz" />
+                <span class="crud-action-button-label">更多</span>
+            </button>
+        </ChildContent>
+    </Dropdown>
+}
+
+@code {
+    /// <summary>選單裡的動作；<see cref="RowMoreAction.Show"/> 為 false 的不列出。</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RowMoreAction> Actions { get; set; } = [];
+
+    private List<RowMoreAction> Visible => Actions.Where(x => x.Show).ToList();
+}

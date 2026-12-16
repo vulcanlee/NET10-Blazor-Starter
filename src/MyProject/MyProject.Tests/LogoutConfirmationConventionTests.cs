@@ -1,13 +1,16 @@
 using System.Text.RegularExpressions;
+using MyProject.Share.Helpers;
 
 namespace MyProject.Tests;
 
 /// <summary>
 /// 驗證所有 UI 上的登出入口都會先問過使用者。
 ///
-/// 登出有三個入口（使用者選單、側邊欄展開、側邊欄收合），0.9.29 之前全都是直接連到
+/// 登出曾有三個入口（使用者選單、側邊欄展開、側邊欄收合），0.9.29 之前全都是直接連到
 /// <c>/auths/logout</c> —— 按下去就登出，沒有任何確認。只改其中一個的話，
 /// 從另外兩個登出仍然會無聲登出，而那種缺失只有實際點到才會發現。
+/// 0.10.75 起（可用性報告 S4）側邊選單拿掉登出項，只留右上角使用者選單；側邊選單的節點直接連到網址、不會先確認，
+/// 所以選單檔不可再放登出網址。
 ///
 /// 因此規則是：**razor 裡不得出現寫死的登出網址連結**，
 /// 一律走 <c>MyProject.Web.Client/Commons/LogoutConfirm.cs</c>。
@@ -55,10 +58,10 @@ public sealed class LogoutConfirmationConventionTests
     }
 
     /// <summary>
-    /// 三個登出入口的確認行為必須由同一個樣板提供，不可各自寫一份。
+    /// 使用者選單的登出必須走共用的確認樣板，不可各自寫一份。
     /// </summary>
     [Fact]
-    public void LogoutEntryPoints_ShouldUseTheSharedTemplate()
+    public void UserMenuLogout_ShouldUseTheSharedTemplate()
     {
         var users = SourceTree.UiFiles("*.cs")
             .Where(file => File.ReadAllText(file).Contains("LogoutConfirm.RequestAsync", StringComparison.Ordinal))
@@ -66,10 +69,18 @@ public sealed class LogoutConfirmationConventionTests
             .ToList();
 
         Assert.True(
-            users.Count >= 3,
-            "登出有三個 UI 入口（使用者選單、側邊欄展開、側邊欄收合），都必須走 LogoutConfirm。"
-                + $"目前只有 {users.Count} 處呼叫："
-                + Environment.NewLine
+            users.Contains("ClientMainLayout.razor.cs"),
+            "右上角使用者選單的登出必須走 LogoutConfirm.RequestAsync。目前呼叫的檔案："
                 + (users.Count == 0 ? "（無）" : string.Join("、", users)));
+    }
+
+    /// <summary>側邊選單不放登出（0.10.75 起）：選單節點直接連到網址，放回去就變成按了不問就登出。</summary>
+    [Fact]
+    public void SidebarMenu_ShouldNotContainLogout()
+    {
+        var menu = File.ReadAllText(Path.Combine(SourceTree.Web, "Datas", "Menu.json"));
+
+        Assert.DoesNotContain(MagicObjectHelper.SignoutUrl, menu, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"url\"", menu, StringComparison.Ordinal);
     }
 }

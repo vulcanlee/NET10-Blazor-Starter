@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,6 +110,47 @@ public sealed class ShellApiIntegrationTests : IClassFixture<ApiTestApplicationF
         Assert.True(Flatten(adminMenu.Items).Count() > Flatten(plainMenu.Items).Count());
         Assert.Contains("myusers", adminMenu.AllMenuUrls, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(SidebarMenuService.MenuPermissionMap.Keys, id => Flatten(adminMenu.Items).Any(x => x.Id == id));
+    }
+
+    /// <summary>
+    /// 只剩一個子項的群組直接攤平（0.10.75 起，可用性報告 S4）：例如「系統管理 › 管理助理 › 系統管理助理」變成「系統管理 › 系統管理助理」；
+    /// 側邊選單沒有登出項。只看選單檔與 API 的結果，不寫死群組名稱：CRUD 產生器在群組裡加了第二頁，群組就該回來。
+    /// </summary>
+    [Fact]
+    public async Task Menu_ShouldFlattenGroupsWithOneVisibleItem_AndHaveNoLogout()
+    {
+        using var admin = await SignedInClientAsync(await AddUserAsync(isAdmin: true));
+        var menu = await GetAsync<ShellMenuDto>(admin, "/api/v1/shell/menu");
+        var shown = Flatten(menu.Items).ToList();
+
+        Assert.DoesNotContain(shown, x => x.SubMenu.Count == 1);
+        Assert.DoesNotContain(shown, x => x.Url.Contains("logout", StringComparison.OrdinalIgnoreCase));
+
+        // 選單檔裡只有一個子項的群組（管理員全部看得到）：群組不見、子項還在；兩個以上的群組照舊。
+        using var document = JsonDocument.Parse(File.ReadAllText(SourceTree.WebFile(Path.Combine("Datas", "Menu.json"))));
+        var groups = Groups(document.RootElement).ToList();
+        Assert.Contains(groups, x => x.ChildIds.Count == 1);
+        var flattened = groups.Where(x => x.ChildIds.Count == 1).Select(x => x.Id).ToHashSet();
+        foreach (var (id, childIds) in groups)
+        {
+            Assert.Equal(!flattened.Contains(id), shown.Any(x => x.Id == id));
+            Assert.All(childIds.Where(x => !flattened.Contains(x)), childId => Assert.Contains(shown, x => x.Id == childId));
+        }
+
+        static IEnumerable<(int Id, List<int> ChildIds)> Groups(JsonElement items)
+        {
+            foreach (var item in items.EnumerateArray())
+            {
+                if (item.TryGetProperty("subMenu", out var sub) && sub.GetArrayLength() > 0)
+                {
+                    yield return (item.GetProperty("id").GetInt32(), sub.EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToList());
+                    foreach (var nested in Groups(sub))
+                    {
+                        yield return nested;
+                    }
+                }
+            }
+        }
     }
 
     [Fact]

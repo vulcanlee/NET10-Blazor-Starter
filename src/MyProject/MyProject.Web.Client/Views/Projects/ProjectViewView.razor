@@ -77,7 +77,7 @@ else
             <Table @ref="table"
                    TItem="ProjectAdapterModel"
                    Class="project-view-table"
-                   ScrollX="1890"
+                   ScrollX="960"
                    RemoteDataSource="true"
                    DataSource="@projectAdapterModels"
                    RowClassName="SavedRowClass"
@@ -93,6 +93,8 @@ else
                     ⚠️ ScrollX 不要用 max-content：設了 Ellipsis 的欄會被撐到整段文字那麼寬。
                     已刪除模式多出來的欄位會讓欄寬加總超過 ScrollX，這時表格會自動變寬，不用另外改。
                 *@
+                @* 0.10.75 起（可用性報告 S4）清單只留 6 個關鍵欄（標題、結束日期、狀態、優先級、完成百分比、負責人），之前 12 欄、捲動寬度 1890；
+                   描述、開始日期、分類、團隊、建立與更新時間在「修改」視窗看，關鍵字搜尋照樣找得到。 *@
                 @* 0.9.132 起：勾選後可「刪除選取」；0.10.71 起已刪除的資料勾選後可「還原選取」（勾選欄一直都在，切換時不增減欄位）。 *@
                 @*
                     ⚠️ 勾選欄不可包在 <RequirePermission> 裡（0.9.150）：AntDesign 會讓第 3 列起的欄位序號錯位，
@@ -104,9 +106,7 @@ else
                     <Selection Width="50" />
                 }
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Title)" Title="標題" Width="180" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Title), DefaultSort)" />
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Description)" Title="描述" Width="220" Ellipsis />
                 @* 時間格式一律用 DisplayFormats（全站橫線 ISO、24 小時制），不依賴瀏覽器的語系。 *@
-                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.StartDate)" Title="開始日期" Width="110" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.StartDate), DefaultSort)" Format="@DisplayFormats.Date" />
                 <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.EndDate)" Title="結束日期" Width="110" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.EndDate), DefaultSort)" Format="@DisplayFormats.Date" />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Status)" Title="狀態" Width="100" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Status), DefaultSort)">
                     <StatusPill Text="@context.Status" Tone="@ResolveStatusTone(context.Status)" />
@@ -114,10 +114,6 @@ else
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Priority)" Title="優先級" Width="100" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Priority), DefaultSort)" />
                 <Column TData="int" DataIndex="@nameof(ProjectAdapterModel.CompletionPercentage)" Title="完成百分比" Width="130" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.CompletionPercentage), DefaultSort)" />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Owner)" Title="負責人" Width="120" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Owner), DefaultSort)" />
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.CategoriesText)" Title="分類" Width="150" Ellipsis />
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.TeamsText)" Title="團隊" Width="150" Ellipsis />
-                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.CreatedAt)" Title="建立時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.CreatedAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
-                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.UpdatedAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
                 @if (showDeleted)
                 {
                     <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />

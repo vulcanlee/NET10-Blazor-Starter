@@ -25,9 +25,23 @@ export async function clickToolbar(page, title) {
   await page.locator('button.toolbar-icon-button', { hasText: title }).first().click();
 }
 
-/** 某一列的操作按鈕（修改、刪除、還原、永久刪除、異動歷程）。 */
+/**
+ * 某一列的操作按鈕（修改、刪除、還原、永久刪除、異動歷程）。0.10.75 起列上沒有的（例如使用者管理的解鎖、強制登出、
+ * 重設兩步驟驗證、刪除）收在「更多」選單（RowMoreActions）：先按列上的「更多」，再按選單裡的那一項。
+ */
 export async function clickRowAction(page, rowText, title) {
-  await page.locator('.ant-table-row', { hasText: rowText }).first().locator('button.crud-action-button', { hasText: title }).click();
+  const row = page.locator('.ant-table-row', { hasText: rowText }).first();
+  const direct = row.locator('button.crud-action-button:not(.row-more-trigger)', { hasText: title }).first();
+  const more = row.locator('button.row-more-trigger');
+  // 等列上的按鈕畫出來：按鈕本身或「更多」先出現哪個就用哪個（不能立刻判斷，列可能還沒畫完）。
+  await direct.or(more).first().waitFor({ timeout: 30000 });
+  if (await direct.count()) {
+    await direct.click();
+    return;
+  }
+
+  await more.click();
+  await page.locator('.row-more-menu:visible .row-more-item', { hasText: title }).first().click();
 }
 
 /**

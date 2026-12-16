@@ -7,8 +7,8 @@ namespace MyProject.Web.Components.Commons;
 /// <summary>
 /// 「使用者主動按下登出」的二次確認。
 ///
-/// 登出有三個 UI 入口（使用者選單、側邊欄展開、側邊欄收合），文案與確認後的導向
-/// 收斂在這裡，呼叫端只負責觸發 —— 否則三個入口的行為必定漂移。
+/// 使用者主動登出的入口（右上角使用者選單；兩步驟驗證設定頁的「先登出」）文案與確認後的導向
+/// 收斂在這裡，呼叫端只負責觸發 —— 否則各入口的行為必定漂移。0.10.75 起側邊選單沒有登出項。
 ///
 /// ⚠️ **只給使用者主動點擊的入口用。**
 /// <c>ClientSession</c> 有程式化的強制登出（Token 失效、找不到使用者、
@@ -62,9 +62,4 @@ public static class LogoutConfirm
         return true;
     }
 
-    /// <summary>
-    /// 這個選單項是不是登出？三個入口共用同一個判斷，不要各自硬寫網址字串。
-    /// </summary>
-    public static bool IsLogoutUrl(string? url)
-        => string.Equals(url?.Trim(), MagicObjectHelper.SignoutUrl, StringComparison.OrdinalIgnoreCase);
 }
