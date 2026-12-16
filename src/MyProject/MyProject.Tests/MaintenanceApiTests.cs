@@ -118,6 +118,8 @@ public sealed class MaintenanceApiTests : IClassFixture<ApiTestApplicationFactor
         Assert.Equal("application/zip", download.Content.Headers.ContentType?.MediaType);
         Assert.Equal(name, download.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
         Assert.Equal(expected, await download.Content.ReadAsByteArrayAsync());
+        // 0.10.74 起：備份就是整個資料庫，瀏覽器與代理都不可以快取。
+        Assert.True(download.Headers.CacheControl?.NoStore, $"Cache-Control 是「{download.Headers.CacheControl}」");
 
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(ticket.Url)).StatusCode);
         var audit = await SingleAuditAsync(AuditActions.Backup.Download, admin.Id);

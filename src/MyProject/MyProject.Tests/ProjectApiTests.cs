@@ -334,6 +334,7 @@ public sealed class ProjectApiTests : IClassFixture<ApiTestApplicationFactoryWit
         var first = await anonymous.GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal("attachment", first.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.True(first.Headers.CacheControl?.NoStore, $"附件下載不可以被快取（0.10.74 起），Cache-Control 是「{first.Headers.CacheControl}」");
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/api/v1/downloads/not-a-ticket")).StatusCode);
     }

@@ -101,6 +101,23 @@ public static class ApplicationBuilderExtensions
                 headers.ContentSecurityPolicy = indexPage.ContentSecurityPolicy;
             }
 
+            // API 的回應一律不讓瀏覽器與代理快取（0.10.74 起）：附件、系統備份（整個資料庫）與各種匯出檔都經 /api/ 下載，
+            // 之前沒有設定時瀏覽器可以把檔案留在快取裡，共用電腦上下一個人翻得出來；實機也遇過一次性票證第二次下載直接由快取回 200。
+            // 在送出前才補、已經設定的不覆蓋（串流回應的 no-cache, no-transform 照舊），例外處理清掉標頭後也補得到。
+            if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.OnStarting(static state =>
+                {
+                    var response = (HttpResponse)state;
+                    if (string.IsNullOrEmpty(response.Headers.CacheControl))
+                    {
+                        response.Headers.CacheControl = "no-store";
+                    }
+
+                    return Task.CompletedTask;
+                }, context.Response);
+            }
+
             // 重設密碼頁的網址帶 Token（前端頁面，同站台時由主機在整頁請求時加；獨立靜態站由 web.config 加）：不讓它經 Referer 外流，也不讓瀏覽器與代理快取。
             if (context.Request.Path.StartsWithSegments(ResetPasswordPath, StringComparison.OrdinalIgnoreCase))
             {

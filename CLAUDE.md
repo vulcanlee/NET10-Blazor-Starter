@@ -100,7 +100,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `MyProject.Web` 只剩 API（`ClientSettings:BaseUrl` 留空＝同站台時另提供前端靜態檔；有值＝雙站台）；前端連伺服器的網址一律經 `ApiAddress`（`ApiOnlyHostTests`／`SameSiteHostTests`／`DualSiteHostTests` 守門）；
   刷新 Token 一律經 `IRefreshTokenStore`（落庫、輪替、重用撤銷）；API 的目前使用者由 `ApiActorMiddleware`＋`ICurrentUserLoader` 載入（唯一的載入規則）；
   測試讀原始碼一律經 `SourceTree`。WASM 改寫的計畫與各里程碑測試報告在 `docs/migration/`。見速查表 §1、§6.20、§6.33。
-- Web API 一律回傳 `ApiResult<T>`，分頁包 `PagedResult<T>`；UI（WASM）與 API 一律用 JWT Bearer（純 Token 登入，不發登入 Cookie）。受保護 CRUD 另以 `[HasPermission("resource:action")]` + `IPermissionChecker` 做動作級授權（無權限回 403，維持 `ApiResult`；管理員短路）；UI 與 API 共用此單一 RBAC 權威來源。
+- Web API 一律回傳 `ApiResult<T>`，分頁包 `PagedResult<T>`；`/api/` 底下的回應一律 `Cache-Control: no-store`（`UseSecurityHeaders` 統一補，新端點不必自己設）；UI（WASM）與 API 一律用 JWT Bearer（純 Token 登入，不發登入 Cookie）。受保護 CRUD 另以 `[HasPermission("resource:action")]` + `IPermissionChecker` 做動作級授權（無權限回 403，維持 `ApiResult`；管理員短路）；UI 與 API 共用此單一 RBAC 權威來源。
 - Blazor 檢視編輯前 `Clone()`。不需要手動清除 EF 追蹤：資料服務注入 `IDbContextFactory<BackendDBContext>`，每個方法用完即棄。
 - 新增頁面權限採**宣告式**：`Menu.json`（每項唯一 `id`）＋ `SidebarMenuService.MenuPermissionMap`（`id→權限鍵`）＋ `MagicObjectHelper` 權限鍵常數；以 id 對應，重排 `Menu.json` 不錯位。
 - 單一版本來源 `SystemSettings.SystemInformation.SystemVersion`（有建置內容〔程式、設定、會隨網站發佈的檔案，例如 `Datas/Help` 的操作說明〕才 Patch +1，例：`0.4.0 → 0.4.1`；只改 `docs/` 或根目錄文件不升版；格式 `Major.Minor.Patch (YYYY/MM/DD)`）。
