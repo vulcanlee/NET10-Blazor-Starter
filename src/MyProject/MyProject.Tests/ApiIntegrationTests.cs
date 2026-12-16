@@ -954,6 +954,24 @@ public sealed class ApiIntegrationTests : IClassFixture<ApiTestApplicationFactor
     }
 
     /// <summary>
+    /// API 的回應一律 <c>Cache-Control: no-store</c>（0.10.74 起）：附件、備份與匯出檔都經 /api/ 下載，不可留在瀏覽器或代理的快取裡。
+    /// 成功、未登入（401）與找不到（404）都要有；已經自己設定的（串流的 no-cache, no-transform）不覆蓋。
+    /// </summary>
+    [Theory]
+    [InlineData("/api/v1/shell/culture")]
+    [InlineData("/api/v1/Auth/me")]
+    [InlineData("/api/v1/downloads/not-a-ticket")]
+    public async Task ApiResponses_ShouldNotBeCached(string path)
+    {
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync(path);
+
+        Assert.True(response.Headers.CacheControl?.NoStore, $"{path}（{(int)response.StatusCode}）的 Cache-Control 是「{response.Headers.CacheControl}」");
+    }
+
+
+    /// <summary>
     /// /UploadFiles 曾是把 DownloadPath 直接掛出去的靜態檔案端點（只認登入 Cookie）。0.10.8 起不發 Cookie、也沒有地方連到它，整個移除：
     /// 下載一律走一次性票證（DownloadsController）。
     /// 0.10.10 起同站台模式下不是實體檔案的網址一律回前端的 index.html（SPA 回退），所以改成確認拿到的是前端入口頁、不是檔案。
