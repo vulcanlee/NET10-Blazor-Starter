@@ -49,6 +49,10 @@ public partial class ProjectViewView
     [Inject]
     public ILogger<ProjectViewView> Logger { get; set; } = default!;
 
+    /// <summary>清單條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到清單時關鍵字、分類與團隊過濾、頁碼、排序與「顯示已刪除」還在。</summary>
+    [Inject]
+    public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
     /// <summary>匯出 Excel：與清單同一個查詢（伺服器產生檔案並寫稽核），超過上限筆數時顯示原因。</summary>
     private async Task OnExportExcelAsync()
     {
@@ -171,9 +175,16 @@ public partial class ProjectViewView
     /// <summary>新增時預設帶入的團隊：範圍裡最上層的那些（0.9.105 起範圍含下屬部門，全帶會讓專案對所有下屬公開）。</summary>
     private List<string> defaultTeams = [];
 
-    /// <summary>「資料保留與清理」頁的「前往」帶 <c>?deleted=1</c> 進來時為 true：一進頁面就顯示已刪除的資料（0.9.133 起）。</summary>
-    [Parameter]
-    public bool InitialShowDeleted { get; set; }
+    /// <summary>開頁時的清單條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+    private ListQueryState initialQuery = new();
+    private ListQueryPage? listQuery;
+
+    /// <summary>原本的預設排序：標題由小到大（與預設相同的排序不寫進網址）。</summary>
+    private static readonly ListSort DefaultSort = new(nameof(ProjectAdapterModel.Title), SortDirection.Ascending);
+
+    /// <summary>網址上分類、團隊過濾的鍵（可重複：<c>cat=A&amp;cat=B</c>）。</summary>
+    private const string CategoryKey = "cat";
+    private const string TeamKey = "team";
 
     protected override async Task OnInitializedAsync()
     {
@@ -188,7 +199,15 @@ public partial class ProjectViewView
 
         // 只有看得到「顯示已刪除」按鈕的人（刪除權限）才套用。
         canDelete = Permissions.CanAccessAction(MagicObjectHelper.角色_專案項目, PermissionActions.Delete);
-        showDeleted = InitialShowDeleted && canDelete;
+        // 回到清單時條件還在（0.10.71 起）：網址或這次登入記住的關鍵字、分類與團隊過濾、頁碼、排序與「顯示已刪除」（含「資料保留與清理」頁帶的 ?deleted=1）。
+        listQuery = ListQueryNavigator.Open();
+        initialQuery = listQuery.Initial;
+        searchText = initialQuery.Keyword;
+        selectedCategoryFilters = initialQuery.GetList(CategoryKey);
+        selectedTeamFilters = initialQuery.GetList(TeamKey);
+        _pageIndex = initialQuery.Page;
+        (sortField, sortDirection) = initialQuery.Sort;
+        showDeleted = initialQuery.Deleted && canDelete;
 
         // ⚠️ 勾選欄是否出現（canDelete）要在表格第一次畫出來之前定案（見分類頁的說明：之後才加上 <Selection /> 會在釋放時出錯）。
         // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀（之前要等選項讀完才畫，內容區整片空白）。
@@ -228,9 +247,9 @@ public partial class ProjectViewView
         SortDescending = sortDirection == "Descending",
         PageIndex = _pageIndex,
         PageSize = _pageSize,
-        // 「顯示已刪除」時工具列沒有分類、團隊過濾，與 Server 版相同不套用（之前選的值仍保留，回清單時再套用）。
-        Categories = showDeleted ? [] : selectedCategoryFilters.ToList(),
-        Teams = showDeleted ? [] : selectedTeamFilters.ToList(),
+        // 0.10.71 起「顯示已刪除」時分類、團隊過濾照樣套用（伺服器的已刪除查詢本來就支援）。
+        Categories = selectedCategoryFilters.ToList(),
+        Teams = selectedTeamFilters.ToList(),
         Deleted = showDeleted,
         RecordSearch = recordSearch,
     };
@@ -240,6 +259,8 @@ public partial class ProjectViewView
     {
         // 換頁、排序、搜尋、篩選、切換與刪除後都會走到這裡：勾選只在目前這一頁有效（0.9.132 起）。
         selectedRows = [];
+        listQuery?.Save(ListQueryState.ForList(searchText, _pageIndex, sortField, sortDirection, showDeleted, DefaultSort)
+            .SetList(CategoryKey, selectedCategoryFilters).SetList(TeamKey, selectedTeamFilters));
         Logger.LogDebug(
             "Reloading projects. HasSearch={HasSearch}, SortField={SortField}, SortDirection={SortDirection}, PageIndex={PageIndex}, PageSize={PageSize}",
             string.IsNullOrWhiteSpace(searchText) == false, sortField, sortDirection, _pageIndex, _pageSize);
@@ -486,6 +507,32 @@ public partial class ProjectViewView
         {
             Logger.LogError(ex, "Unhandled exception while batch deleting projects.");
             ViewNotification.UnexpectedError(NotificationService, "刪除專案時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
+        }
+        finally
+        {
+            batchDelete.Finish();
+        }
+    }
+
+    /// <summary>「還原選取」（0.10.71 起，可用性報告 S2）：已刪除清單逐筆呼叫還原 API，規則與稽核同單筆還原。</summary>
+    private async Task OnBatchRestoreAsync()
+    {
+        try
+        {
+            var items = selectedRows.ToList();
+            if (items.Count == 0 || !await BatchRestore.AskAsync(ModalService, items.Select(x => x.Title).ToList()))
+            {
+                return;
+            }
+
+            var outcome = await BatchRestore.RunAsync(items, x => x.Id.ToString(), x => x.Title, x => Api.RestoreAsync(x.Id), Logger, batchDelete);
+            BatchRestore.Notify(NotificationService, outcome);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unhandled exception while batch restoring projects.");
+            ViewNotification.UnexpectedError(NotificationService, "還原專案時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
         }
         finally
         {

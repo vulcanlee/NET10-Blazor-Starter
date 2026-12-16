@@ -25,6 +25,11 @@ else
                     <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                        OnClick="@(async () => await OnBatchDeleteAsync())" />
                 }
+                else
+                {
+                    <BatchDeleteButton Restore="true" Count="@selectedRows.Count()" Progress="@batchDelete"
+                                       OnClick="@(async () => await OnBatchRestoreAsync())" />
+                }
                 @* 0.9.95 起刪除為軟刪除：切換到已刪除的資料，可還原或永久刪除（本頁只有管理員能進）。 *@
                 <ToolbarIconButton Title="@(showDeleted ? "返回清單" : "顯示已刪除")"
                                    Icon="@(showDeleted ? "arrow_back" : "auto_delete")"
@@ -56,17 +61,14 @@ else
             @bind-Total=_total
             @bind-SelectedRows="selectedRows">
                 @*
-                    0.9.132 起：勾選後可「刪除選取」；已刪除的資料不可勾選。
+                    0.9.132 起：勾選後可「刪除選取」；0.10.71 起已刪除的資料勾選後可「還原選取」（勾選欄一直都在，切換時不增減欄位）。
                     預設角色一律不能刪，直接反灰；「仍是某人的主要角色」要查資料庫，交給刪除時的規則擋下並列出原因。
                 *@
-                @if (!showDeleted)
-                {
-                    <Selection Width="50" Disabled="@(context.Name == MagicObjectHelper.預設角色)" />
-                }
-                <Column TData="string" DataIndex="@nameof(RoleViewAdapterModel.Name)" Title="名稱" Width="200" Ellipsis Sortable DefaultSortOrder="SortDirection.Ascending" />
+                <Selection Width="50" Disabled="@(context.Name == MagicObjectHelper.預設角色)" />
+                <Column TData="string" DataIndex="@nameof(RoleViewAdapterModel.Name)" Title="名稱" Width="200" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(RoleViewAdapterModel.Name), DefaultSort)" />
                 @* 時間格式一律用 DisplayFormats（全站橫線 ISO、24 小時制），不依賴瀏覽器的語系。 *@
-                <Column TData="DateTime" DataIndex="@nameof(RoleViewAdapterModel.CreateAt)" Title="建立時間" Width="150" Sortable Format="@DisplayFormats.DateTime" />
-                <Column TData="DateTime" DataIndex="@nameof(RoleViewAdapterModel.UpdateAt)" Title="更新時間" Width="150" Sortable Format="@DisplayFormats.DateTime" />
+                <Column TData="DateTime" DataIndex="@nameof(RoleViewAdapterModel.CreateAt)" Title="建立時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(RoleViewAdapterModel.CreateAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
+                <Column TData="DateTime" DataIndex="@nameof(RoleViewAdapterModel.UpdateAt)" Title="更新時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(RoleViewAdapterModel.UpdateAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
                 @if (showDeleted)
                 {
                     <Column TData="DateTime?" DataIndex="@nameof(RoleViewAdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />

@@ -25,7 +25,8 @@ else
                     動作清單取自資料庫的 DISTINCT，不寫死：代碼雖已集中在 AuditActions，但資料庫裡還有舊版本寫入、
                     之後改名或移除的代碼，只列常數會查不到這些舊紀錄。
                 *@
-                <Select TItem="string" TItemValue="string" @bind-Value="selectedAction" Style="width: 190px;">
+                @* 選項是非同步讀的：@key 讓選項讀到後重建這個下拉，網址帶回的條件才會顯示出來（0.10.71 起；先有值、後有選項時 AntDesign 不會補顯示）。 *@
+                <Select TItem="string" TItemValue="string" @key="(actionOptions, nameof(selectedAction))" @bind-Value="selectedAction" Style="width: 190px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="動作：不限" />
                     @foreach (var action in actionOptions)
                     {
@@ -40,18 +41,18 @@ else
                 </Select>
 
                 @* 目標類型＋目標識別是精確比對（0.9.173 起）：查某一筆資料的歷程時，關鍵字查 12 會混到 112。 *@
-                <Select TItem="string" TItemValue="string" @bind-Value="selectedTargetType" Style="width: 170px;">
+                <Select TItem="string" TItemValue="string" @key="(targetTypeOptions, nameof(selectedTargetType))" @bind-Value="selectedTargetType" Style="width: 170px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="目標類型：不限" />
                     @foreach (var targetType in targetTypeOptions)
                     {
                         <SelectOption TItemValue="string" TItem="string" Value="@targetType" Label="@targetType" />
                     }
                 </Select>
-                <Input class="audit-log-target-id-input" @bind-Value="targetIdFilter" Placeholder="目標識別（精確）" />
+                <Input class="audit-log-target-id-input" @bind-Value="targetIdFilter" Placeholder="目標識別（精確）" OnPressEnter="@(async _ => await OnSearchAsync())" />
 
-                <Input class="audit-log-account-input" @bind-Value="accountFilter" Placeholder="操作者帳號" />
-                <Input class="audit-log-ip-input" @bind-Value="ipFilter" Placeholder="來源 IP" />
-                <Input class="audit-log-search-input" @bind-Value="keyword" Placeholder="關鍵字（動作／目標／摘要／IP）" />
+                <Input class="audit-log-account-input" @bind-Value="accountFilter" Placeholder="操作者帳號" OnPressEnter="@(async _ => await OnSearchAsync())" />
+                <Input class="audit-log-ip-input" @bind-Value="ipFilter" Placeholder="來源 IP" OnPressEnter="@(async _ => await OnSearchAsync())" />
+                <Input class="audit-log-search-input" @bind-Value="keyword" Placeholder="關鍵字（動作／目標／摘要／IP）" OnPressEnter="@(async _ => await OnSearchAsync())" />
             </div>
             <div class="audit-log-toolbar-right">
                 <ToolbarIconButton Title="查詢" Icon="search"
@@ -108,7 +109,7 @@ else
                         本地時間與 UTC 單調同序，排序結果一致。
                     *@
                     <Column TData="DateTime" DataIndex="@nameof(AuditLogAdapterModel.OccurredAt)"
-                            Title="發生時間" Width="165" Sortable DefaultSortOrder="SortDirection.Descending">
+                            Title="發生時間" Width="165" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(AuditLogAdapterModel.OccurredAt), DefaultSort)">
                         @context.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                     </Column>
                     <Column TData="bool" Title="結果" Width="80">

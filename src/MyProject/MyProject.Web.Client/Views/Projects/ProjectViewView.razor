@@ -30,6 +30,13 @@ else
                                            OnClick="@(async () => await OnBatchDeleteAsync())" />
                     </RequirePermission>
                 }
+                else
+                {
+                    <RequirePermission Page="@MagicObjectHelper.角色_專案項目" Action="@PermissionActions.Delete">
+                        <BatchDeleteButton Restore="true" Count="@selectedRows.Count()" Progress="@batchDelete"
+                                           OnClick="@(async () => await OnBatchRestoreAsync())" />
+                    </RequirePermission>
+                }
                 <RequirePermission Page="@MagicObjectHelper.角色_專案項目" Action="@PermissionActions.Delete">
                     @* 0.9.94 起刪除為軟刪除：切換到已刪除的資料，可還原或永久刪除。 *@
                     <ToolbarIconButton Title="@(showDeleted ? "返回清單" : "顯示已刪除")"
@@ -38,25 +45,24 @@ else
                 </RequirePermission>
             </div>
             <div class="project-view-toolbar-right">
-                @if (!showDeleted)
-                {
-                    <Select TItem="string" TItemValue="string" Mode="SelectMode.Multiple"
-                            Values="selectedCategoryFilters" OnSelectedItemsChanged="OnCategoryFilterChanged"
-                            Placeholder="分類過濾" AllowClear EnableSearch Style="min-width: 160px;">
-                        @foreach (var c in availableCategories)
-                        {
-                            <SelectOption TItemValue="string" TItem="string" Value="@c" Label="@c">@c</SelectOption>
-                        }
-                    </Select>
-                    <Select TItem="string" TItemValue="string" Mode="SelectMode.Multiple"
-                            Values="selectedTeamFilters" OnSelectedItemsChanged="OnTeamFilterChanged"
-                            Placeholder="團隊過濾" AllowClear EnableSearch Style="min-width: 160px;">
-                        @foreach (var t in availableTeams)
-                        {
-                            <SelectOption TItemValue="string" TItem="string" Value="@t" Label="@t">@t</SelectOption>
-                        }
-                    </Select>
-                }
+                @* 0.10.71 起「顯示已刪除」時分類、團隊過濾照樣顯示並套用（伺服器的已刪除查詢本來就支援）。 *@
+                @* 選項是非同步讀的：@key 讓選項讀到後重建這個下拉，網址帶回的條件才會顯示出來（0.10.71 起；先有值、後有選項時 AntDesign 不會補顯示）。 *@
+                <Select TItem="string" TItemValue="string" Mode="SelectMode.Multiple" @key="(availableCategories, nameof(selectedCategoryFilters))"
+                        Values="selectedCategoryFilters" OnSelectedItemsChanged="OnCategoryFilterChanged"
+                        Placeholder="分類過濾" AllowClear EnableSearch Style="min-width: 160px;">
+                    @foreach (var c in availableCategories)
+                    {
+                        <SelectOption TItemValue="string" TItem="string" Value="@c" Label="@c">@c</SelectOption>
+                    }
+                </Select>
+                <Select TItem="string" TItemValue="string" Mode="SelectMode.Multiple" @key="(availableTeams, nameof(selectedTeamFilters))"
+                        Values="selectedTeamFilters" OnSelectedItemsChanged="OnTeamFilterChanged"
+                        Placeholder="團隊過濾" AllowClear EnableSearch Style="min-width: 160px;">
+                    @foreach (var t in availableTeams)
+                    {
+                        <SelectOption TItemValue="string" TItem="string" Value="@t" Label="@t">@t</SelectOption>
+                    }
+                </Select>
                 <Input class="project-view-search-input" @bind-Value="searchText" Placeholder="請輸入搜尋關鍵字" OnPressEnter="@(async _ => await OnSearchAsync())" />
                 @if (!string.IsNullOrWhiteSpace(searchText))
                 {
@@ -87,31 +93,31 @@ else
                     ⚠️ ScrollX 不要用 max-content：設了 Ellipsis 的欄會被撐到整段文字那麼寬。
                     已刪除模式多出來的欄位會讓欄寬加總超過 ScrollX，這時表格會自動變寬，不用另外改。
                 *@
-                @* 0.9.132 起：勾選後可「刪除選取」；已刪除的資料不可勾選。 *@
+                @* 0.9.132 起：勾選後可「刪除選取」；0.10.71 起已刪除的資料勾選後可「還原選取」（勾選欄一直都在，切換時不增減欄位）。 *@
                 @*
                     ⚠️ 勾選欄不可包在 <RequirePermission> 裡（0.9.150）：AntDesign 會讓第 3 列起的欄位序號錯位，
                     右側固定的操作欄讀到沒寬度的欄而丟 ArgumentNullException，整頁空白。權限改在 canDelete 判斷
                     （與 RequirePermission 同一份規則 PermissionRules.CanAccessAction），見 BatchDeleteConventionTests。
                 *@
-                @if (!showDeleted && canDelete)
+                @if (canDelete)
                 {
                     <Selection Width="50" />
                 }
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Title)" Title="標題" Width="180" Ellipsis Sortable DefaultSortOrder="SortDirection.Ascending" />
+                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Title)" Title="標題" Width="180" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Title), DefaultSort)" />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Description)" Title="描述" Width="220" Ellipsis />
                 @* 時間格式一律用 DisplayFormats（全站橫線 ISO、24 小時制），不依賴瀏覽器的語系。 *@
-                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.StartDate)" Title="開始日期" Width="110" Sortable Format="@DisplayFormats.Date" />
-                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.EndDate)" Title="結束日期" Width="110" Sortable Format="@DisplayFormats.Date" />
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Status)" Title="狀態" Width="100" Sortable>
+                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.StartDate)" Title="開始日期" Width="110" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.StartDate), DefaultSort)" Format="@DisplayFormats.Date" />
+                <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.EndDate)" Title="結束日期" Width="110" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.EndDate), DefaultSort)" Format="@DisplayFormats.Date" />
+                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Status)" Title="狀態" Width="100" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Status), DefaultSort)">
                     <StatusPill Text="@context.Status" Tone="@ResolveStatusTone(context.Status)" />
                 </Column>
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Priority)" Title="優先級" Width="100" Sortable />
-                <Column TData="int" DataIndex="@nameof(ProjectAdapterModel.CompletionPercentage)" Title="完成百分比" Width="130" Sortable />
-                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Owner)" Title="負責人" Width="120" Ellipsis Sortable />
+                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Priority)" Title="優先級" Width="100" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Priority), DefaultSort)" />
+                <Column TData="int" DataIndex="@nameof(ProjectAdapterModel.CompletionPercentage)" Title="完成百分比" Width="130" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.CompletionPercentage), DefaultSort)" />
+                <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.Owner)" Title="負責人" Width="120" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.Owner), DefaultSort)" />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.CategoriesText)" Title="分類" Width="150" Ellipsis />
                 <Column TData="string" DataIndex="@nameof(ProjectAdapterModel.TeamsText)" Title="團隊" Width="150" Ellipsis />
-                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.CreatedAt)" Title="建立時間" Width="150" Sortable Format="@DisplayFormats.DateTime" />
-                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable Format="@DisplayFormats.DateTime" />
+                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.CreatedAt)" Title="建立時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.CreatedAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
+                <Column TData="DateTime" DataIndex="@nameof(ProjectAdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ProjectAdapterModel.UpdatedAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
                 @if (showDeleted)
                 {
                     <Column TData="DateTime?" DataIndex="@nameof(ProjectAdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />

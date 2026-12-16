@@ -146,8 +146,9 @@ try {
     await page.locator('.ant-tabs-tabpane-active .ant-table-row', { hasText: '10:00:00' }).locator('button', { hasText: '查看' }).click();
     await page.waitForSelector('.ant-modal-content:visible', { timeout: 15000 });
     await page.locator('.ant-modal-content:visible button.toolbar-icon-button', { hasText: '查看這次呼叫' }).click();
-    await page.waitForURL(/ai-call-logs\?callId=00000000-0000-4000-8000-000000000002/i, { timeout: 30000 });
-    await page.waitForSelector('.ant-modal-content:visible', { timeout: 60000 });
+    // 0.10.71 起清單一讀完，網址就換成目前的查詢條件（`?callId=` 是一次性的深連結、不留在網址），所以只等路徑，再等 AI 對話紀錄的明細窗。
+    await page.waitForURL(/\/ai-call-logs/i, { timeout: 30000 });
+    await page.waitForSelector('.ai-call-log-modal .ant-modal-content', { state: 'visible', timeout: 60000 });
     const exports = audits('TokenUsage.Export', since);
     check(exports.length === 2, `匯出稽核 ${exports.length} 筆`);
     return `${csv.name}、${pdf.name}；${exports.map((x) => x.Detail).join(' | ')}`;

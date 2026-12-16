@@ -45,6 +45,17 @@ namespace MyProject.Web.Client.Views.Admins
         [Inject]
         public ILogger<ExceptionLogView> logger { get; set; } = default!;
 
+        /// <summary>查詢條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到這頁時條件、頁碼與排序還在。</summary>
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
+        /// <summary>開頁時的條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+        private ListQueryState initialQuery = new();
+        private ListQueryPage? listQuery;
+
+        /// <summary>原本的預設排序：最後發生時間由新到舊（與預設相同的排序不寫進網址）。</summary>
+        private static readonly ListSort DefaultSort = new(nameof(ExceptionLogAdapterModel.LastOccurredAt), SortDirection.Descending);
+
         /// <summary>「清除很久沒再發生的紀錄」門檻（伺服器的 LogRetentionSettings，讀不到時顯示 0）。</summary>
         private int PurgeDays;
 
@@ -103,6 +114,11 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             // 0.10.60 起選項與清單平行讀（之前依序，等待時間是兩次往返）。
+            // 回到這頁時條件還在（0.10.71 起）：網址或這次登入記住的查詢條件、頁碼與排序。
+            listQuery = ListQueryNavigator.Open();
+            initialQuery = listQuery.Initial;
+            ApplyQuery(initialQuery);
+
             await Task.WhenAll(ReloadOptionsAsync(), ReloadAsync());
         }
 
@@ -127,6 +143,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         private async Task ReloadAsync(bool recordSearch = false)
         {
+            listQuery?.Save(CurrentQuery());
             // 換頁、排序、查詢與刪除後都會走到這裡：勾選只在目前這一頁有效（0.9.132 起）。
             selectedRows = [];
             isLoading = true;
@@ -153,6 +170,24 @@ namespace MyProject.Web.Client.Views.Admins
                 hasLoaded = true;
                 StateHasChanged();
             }
+        }
+
+        /// <summary>目前的條件 → 網址（0.10.71 起）。</summary>
+        private ListQueryState CurrentQuery() => new ListQueryState()
+            .SetDateTime("from", startTime).SetDateTime("to", endTime)
+            .Set("source", selectedSource).Set("account", accountFilter).Set(ListQueryState.KeywordKey, keyword)
+            .SetPage(_pageIndex).SetSort(sortField, sortDirection, DefaultSort);
+
+        /// <summary>網址 → 工具列與清單狀態（0.10.71 起）。</summary>
+        private void ApplyQuery(ListQueryState query)
+        {
+            startTime = query.GetDateTime("from");
+            endTime = query.GetDateTime("to");
+            selectedSource = query.GetString("source");
+            accountFilter = query.GetString("account");
+            keyword = query.Keyword;
+            _pageIndex = query.Page;
+            (sortField, sortDirection) = query.Sort;
         }
 
         /// <summary>

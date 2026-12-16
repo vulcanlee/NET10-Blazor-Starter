@@ -89,8 +89,14 @@
     protected override void OnInitialized()
     {
         Hosts.AddOrUpdate(NotificationService, this);
+        currentPath = PathOf(NavigationManager.Uri);
         NavigationManager.LocationChanged += OnLocationChanged;
     }
+
+    /// <summary>目前頁面的路徑：清單條件寫進網址（0.10.71 起，ListQueryNavigator）只改查詢字串，不算換頁。</summary>
+    private string currentPath = string.Empty;
+
+    private static string PathOf(string uri) => new Uri(uri).AbsolutePath;
 
     private static string KindClass(ToastKind kind) => kind switch
     {
@@ -135,6 +141,13 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        var path = PathOf(e.Location);
+        if (string.Equals(path, currentPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        currentPath = path;
         if (toasts.RemoveAll(toast => toast.Action is not null) > 0)
         {
             _ = InvokeAsync(StateHasChanged);

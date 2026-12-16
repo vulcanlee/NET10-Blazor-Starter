@@ -71,6 +71,17 @@ namespace MyProject.Web.Client.Views.Analytics
         [Inject]
         public ILogger<TokenUsageView> logger { get; set; } = default!;
 
+        /// <summary>查詢條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到這頁時條件、頁碼與排序還在。</summary>
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
+        /// <summary>開頁時的條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+        private ListQueryState initialQuery = new();
+        private ListQueryPage? listQuery;
+
+        /// <summary>原本的預設排序：時間由新到舊（與預設相同的排序不寫進網址）。</summary>
+        private static readonly ListSort DefaultSort = new(nameof(TokenUsageLogAdapterModel.OccurredAt), SortDirection.Descending);
+
         private ITable? table;
 
         private string accountFilter = string.Empty;
@@ -227,6 +238,11 @@ namespace MyProject.Web.Client.Views.Analytics
             }
 
             // 0.10.60 起選項與清單平行讀（之前依序，等待時間是兩次往返）。
+            // 回到這頁時條件還在（0.10.71 起）：網址或這次登入記住的查詢條件、頁碼與排序。
+            listQuery = ListQueryNavigator.Open();
+            initialQuery = listQuery.Initial;
+            ApplyQuery(initialQuery);
+
             await Task.WhenAll(ReloadFilterOptionsAsync(), ReloadAsync());
         }
 
@@ -241,6 +257,26 @@ namespace MyProject.Web.Client.Views.Analytics
             {
                 logger.LogWarning("Failed to load usage filter options. Message={Message}", result.UserMessage());
             }
+        }
+
+        /// <summary>目前的條件 → 網址（0.10.71 起）。</summary>
+        private ListQueryState CurrentQuery() => new ListQueryState()
+            .SetDateTime("from", startDate).SetDateTime("to", endDate)
+            .Set("op", selectedOperation).Set("kind", selectedCallKind).Set("model", selectedModel)
+            .Set("account", accountFilter)
+            .SetPage(_pageIndex).SetSort(sortField, sortDirection, DefaultSort);
+
+        /// <summary>網址 → 工具列與清單狀態（0.10.71 起）。</summary>
+        private void ApplyQuery(ListQueryState query)
+        {
+            startDate = query.GetDateTime("from");
+            endDate = query.GetDateTime("to");
+            selectedOperation = query.GetString("op");
+            selectedCallKind = query.GetString("kind");
+            selectedModel = query.GetString("model");
+            accountFilter = query.GetString("account");
+            _pageIndex = query.Page;
+            (sortField, sortDirection) = query.Sort;
         }
 
         /// <summary>由目前的工具列狀態組出查詢條件。清單、CSV 與 PDF 共用，避免條件與順序默默分歧（匯出只有分頁不同）。</summary>
@@ -263,6 +299,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
         private async Task ReloadAsync(bool recordSearch = false)
         {
+            listQuery?.Save(CurrentQuery());
             // 換頁、排序、查詢與刪除後都會走到這裡：勾選只在目前這一頁有效（0.9.132 起）。
             selectedRows = [];
             isLoading = true;

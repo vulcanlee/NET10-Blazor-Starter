@@ -51,6 +51,15 @@ namespace MyProject.Web.Client.Views.Admins
         [Inject]
         public ILogger<EmailLogView> Logger { get; set; } = default!;
 
+        /// <summary>查詢條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到這頁時條件、頁碼與排序還在。</summary>
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
+        /// <summary>開頁時的條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+        private ListQueryState initialQuery = new();
+        private ListQueryPage? listQuery;
+
+
         private bool isAccessChecked;
         private bool isLoading;
 
@@ -80,12 +89,18 @@ namespace MyProject.Web.Client.Views.Admins
                 return;
             }
 
+            // 回到這頁時條件還在（0.10.71 起）：網址或這次登入記住的查詢條件、頁碼與排序。
+            listQuery = ListQueryNavigator.Open();
+            initialQuery = listQuery.Initial;
+            ApplyQuery(initialQuery);
+
             await ReloadAsync();
         }
 
         /// <summary>重新讀取；回傳是否成功（失敗時已顯示通知）。</summary>
         private async Task<bool> ReloadAsync()
         {
+            listQuery?.Save(CurrentQuery());
             isLoading = true;
             StateHasChanged();
             try
@@ -118,6 +133,23 @@ namespace MyProject.Web.Client.Views.Admins
                 isLoading = false;
                 hasLoaded = true;
             }
+        }
+
+        /// <summary>目前的條件 → 網址（0.10.71 起）。</summary>
+        private ListQueryState CurrentQuery() => new ListQueryState()
+            .SetDateTime("from", startTime).SetDateTime("to", endTime)
+            .Set("status", selectedStatus).Set("kind", selectedKind).Set(ListQueryState.KeywordKey, keyword)
+            .SetPage(_pageIndex);
+
+        /// <summary>網址 → 工具列與清單狀態（0.10.71 起）。</summary>
+        private void ApplyQuery(ListQueryState query)
+        {
+            startTime = query.GetDateTime("from");
+            endTime = query.GetDateTime("to");
+            selectedStatus = query.GetString("status");
+            selectedKind = query.GetString("kind");
+            keyword = query.Keyword;
+            _pageIndex = query.Page;
         }
 
         private async Task OnTableChange(QueryModel<EmailLogItemDto> args)

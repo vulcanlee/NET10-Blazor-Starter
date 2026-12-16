@@ -4,10 +4,6 @@
 @* 0.10.4 起在 WASM 執行（WASM 遷移 M5）。版面 ClientMainLayout 由 ClientRoutes 指定，登入檢查通過前不渲染（0.10.8 起不再由伺服器以 [Authorize] 擋整頁請求）。 *@
 <PageTitle>角色管理</PageTitle>
 
-<RoleViewView InitialShowDeleted="@(Deleted == 1)" />
+<RoleViewView />
 
-@code {
-    /// <summary>「資料保留與清理」頁的「前往」帶 <c>?deleted=1</c>：一進來就顯示已刪除的資料（0.9.133 起）。</summary>
-    [SupplyParameterFromQuery(Name = "deleted")]
-    public int? Deleted { get; set; }
-}
+@* 清單條件（含「資料保留與清理」頁「前往」帶的 ?deleted=1）由檢視經 ListQueryNavigator 讀網址（0.10.71 起）。 *@

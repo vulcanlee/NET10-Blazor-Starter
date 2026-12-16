@@ -49,6 +49,10 @@ public partial class __Name__ViewView
     [Inject]
     public ILogger<__Name__ViewView> Logger { get; set; } = default!;
 
+    /// <summary>清單條件的網址與記憶（可用性報告 S2）：回到清單時關鍵字、頁碼、排序與「顯示已刪除」還在。</summary>
+    [Inject]
+    public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
     private List<__Name__AdapterModel> records = [];
     private IEnumerable<__Name__AdapterModel> selectedRows = [];
     private readonly BatchDeleteProgress batchDelete = new();
@@ -66,6 +70,13 @@ public partial class __Name__ViewView
     private string sortField = string.Empty;
     private string sortDirection = "None";
     private bool showDeleted;
+
+    /// <summary>開頁時的清單條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+    private ListQueryState initialQuery = new();
+    private ListQueryPage? listQuery;
+
+    /// <summary>預設排序：更新時間由新到舊（與預設相同的排序不寫進網址）。</summary>
+    private static readonly ListSort DefaultSort = new(nameof(__Name__AdapterModel.UpdatedAt), SortDirection.Descending);
 
     /// <summary>有刪除權限（勾選欄與「刪除選取」用；0.9.150 起不用 RequirePermission 包勾選欄，見 razor 的註解）。</summary>
     private bool canDelete;
@@ -128,6 +139,14 @@ public partial class __Name__ViewView
 
         canDelete = Permissions.CanAccessAction(MagicObjectHelper.__PermConst__, PermissionActions.Delete);
 
+        // 回到清單時條件還在：網址或這次登入記住的關鍵字、頁碼、排序與「顯示已刪除」（含「資料保留與清理」頁帶的 ?deleted=1）。
+        listQuery = ListQueryNavigator.Open();
+        initialQuery = listQuery.Initial;
+        searchText = initialQuery.Keyword;
+        _pageIndex = initialQuery.Page;
+        (sortField, sortDirection) = initialQuery.Sort;
+        showDeleted = initialQuery.Deleted && canDelete;
+
         // ⚠️ 勾選欄是否出現（canDelete）要在表格第一次畫出來之前定案：表格畫好後才加上 <Selection />，
         // AntDesign 之後釋放它時會丟 NullReferenceException（整頁出現錯誤列）。
         // 權限判定完就畫出框架，資料讀到之前表格顯示骨架列（LoadingExperienceConventionTests）。
@@ -156,6 +175,7 @@ public partial class __Name__ViewView
     {
         // 換頁、排序、搜尋、切換與刪除後都會走到這裡：勾選只在目前這一頁有效。
         selectedRows = [];
+        listQuery?.Save(ListQueryState.ForList(searchText, _pageIndex, sortField, sortDirection, showDeleted, DefaultSort));
         var result = await Api.SearchAsync(CurrentRequest(recordSearch));
         hasLoaded = true;
         if (!result.Success || result.Data is null)
@@ -545,6 +565,33 @@ public partial class __Name__ViewView
         {
             Logger.LogError(ex, "Unhandled exception while batch deleting __name__.");
             ViewNotification.UnexpectedError(NotificationService, "刪除__Item__時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
+        }
+        finally
+        {
+            batchDelete.Finish();
+        }
+    }
+
+    /// <summary>「還原選取」：已刪除清單逐筆呼叫還原 API（規則與稽核同單筆還原）。</summary>
+    private async Task OnBatchRestoreAsync()
+    {
+        try
+        {
+            var items = selectedRows.ToList();
+            if (items.Count == 0 || !await BatchRestore.AskAsync(ModalService, items.Select(x => x.Name).ToList()))
+            {
+                return;
+            }
+
+            var outcome = await BatchRestore.RunAsync(items, x => x.Id.ToString(), x => x.Name,
+                x => Api.RestoreAsync(x.Id), Logger, batchDelete);
+            BatchRestore.Notify(NotificationService, outcome);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Unhandled exception while batch restoring __name__.");
+            ViewNotification.UnexpectedError(NotificationService, "還原__Item__時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
         }
         finally
         {

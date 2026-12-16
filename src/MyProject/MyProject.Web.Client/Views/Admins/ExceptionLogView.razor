@@ -29,8 +29,8 @@ else
                     }
                 </Select>
 
-                <Input class="exception-log-account-input" @bind-Value="accountFilter" Placeholder="使用者帳號" />
-                <Input class="exception-log-search-input" @bind-Value="keyword" Placeholder="關鍵字（類型／訊息／頁面／操作／追蹤碼）" />
+                <Input class="exception-log-account-input" @bind-Value="accountFilter" Placeholder="使用者帳號" OnPressEnter="@(async _ => await OnSearchAsync())" />
+                <Input class="exception-log-search-input" @bind-Value="keyword" Placeholder="關鍵字（類型／訊息／頁面／操作／追蹤碼）" OnPressEnter="@(async _ => await OnSearchAsync())" />
             </div>
             <div class="exception-log-toolbar-right">
                 <ToolbarIconButton Title="查詢" Icon="search"
@@ -98,11 +98,11 @@ else
                         而且當時日誌樣板那一欄也叫「操作」，與動作欄同名，看不出哪個是哪個。
                     *@
                     <Column TData="DateTime" DataIndex="@nameof(ExceptionLogAdapterModel.LastOccurredAt)"
-                            Title="最後發生" Width="165" Sortable DefaultSortOrder="SortDirection.Descending">
+                            Title="最後發生" Width="165" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ExceptionLogAdapterModel.LastOccurredAt), DefaultSort)">
                         @context.LastOccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                     </Column>
                     <Column TData="long" DataIndex="@nameof(ExceptionLogAdapterModel.OccurrenceCount)"
-                            Title="次數" Width="80" Sortable Align="ColumnAlign.Right">
+                            Title="次數" Width="80" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(ExceptionLogAdapterModel.OccurrenceCount), DefaultSort)" Align="ColumnAlign.Right">
                         <Tag Color="@GetCountColor(context.OccurrenceCount)">@context.OccurrenceCount.ToString("N0")</Tag>
                     </Column>
                     <Column TData="string" Title="類型" Width="150" Ellipsis>

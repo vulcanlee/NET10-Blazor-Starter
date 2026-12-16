@@ -39,6 +39,17 @@ namespace MyProject.Web.Client.Views.Analytics
         [Inject]
         public ILogger<AiCallLogView> logger { get; set; } = default!;
 
+        /// <summary>查詢條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到這頁時條件、頁碼與排序還在。</summary>
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
+        /// <summary>開頁時的條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+        private ListQueryState initialQuery = new();
+        private ListQueryPage? listQuery;
+
+        /// <summary>原本的預設排序：送出時間由新到舊（與預設相同的排序不寫進網址）。</summary>
+        private static readonly ListSort DefaultSort = new(nameof(AiCallLogAdapterModel.OccurredAt), SortDirection.Descending);
+
         private ITable? table;
         private AiCallLogDetailModal? detailModal;
 
@@ -91,6 +102,20 @@ namespace MyProject.Web.Client.Views.Analytics
         [Parameter]
         public Guid? InitialCallId { get; set; }
 
+        /// <summary>
+        /// 還沒開啟的深連結（0.10.71 起）：開頁時（<c>OnInitializedAsync</c> 的第一個 await 之前）與之後參數再帶值時（<c>OnParametersSet</c>）記下來。清單讀取時 <c>ListQueryNavigator</c> 會把網址換成目前的查詢條件
+        ///（不含 <c>callId</c>），頁面隨即把 <see cref="InitialCallId"/> 改回 null —— 直接看參數的話，明細窗還沒開就被清掉。
+        /// </summary>
+        private Guid? pendingCallId;
+
+        protected override void OnParametersSet()
+        {
+            if (InitialCallId is { } callId)
+            {
+                pendingCallId = callId;
+            }
+        }
+
         protected override async Task OnInitializedAsync()
         {
             // 管理員專屬：權限鍵刻意未上架角色矩陣，以 IsAdmin 直接判斷（與同群組的 Token 用量頁一致）。
@@ -105,6 +130,13 @@ namespace MyProject.Web.Client.Views.Analytics
 
             // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀；保留天數讀到前說明框不寫天數（optionsLoaded）。
             isAccessChecked = true;
+            // 深連結要在第一個 await 之前記下：OnParametersSet 要等這個方法整個跑完才執行，那時清單已讀完、網址已換掉、參數已是 null。
+            pendingCallId = InitialCallId;
+            // 回到這頁時條件還在（0.10.71 起）：網址或這次登入記住的查詢條件、頁碼與排序。
+            listQuery = ListQueryNavigator.Open();
+            initialQuery = listQuery.Initial;
+            ApplyQuery(initialQuery);
+
             await Task.WhenAll(ReloadFilterOptionsAsync(), ReloadAsync());
         }
 
@@ -149,12 +181,12 @@ namespace MyProject.Web.Client.Views.Analytics
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             // 深連結：等畫面（含明細元件）渲染完才開，detailModal 的 @ref 才有值。
-            if (InitialCallId is not { } callId || detailModal is null)
+            if (pendingCallId is not { } callId || detailModal is null)
             {
                 return;
             }
 
-            InitialCallId = null;
+            pendingCallId = null;
 
             var result = await Api.FindByCallIdAsync(callId);
             if (result.Success)
@@ -208,6 +240,7 @@ namespace MyProject.Web.Client.Views.Analytics
         /// </summary>
         private async Task LoadAsync(bool scan, bool recordSearch)
         {
+            listQuery?.Save(CurrentQuery());
             // 換頁、排序、查詢與刪除後都會走到這裡：勾選只在目前這一頁有效（0.9.132 起）。
             selectedRows = [];
             var request = BuildRequest(_pageIndex, _pageSize);
@@ -283,6 +316,28 @@ namespace MyProject.Web.Client.Views.Analytics
                     StateHasChanged();
                 }
             }
+        }
+
+        /// <summary>目前的條件 → 網址（0.10.71 起）。</summary>
+        private ListQueryState CurrentQuery() => new ListQueryState()
+            .SetDateTime("from", startDate).SetDateTime("to", endDate)
+            .Set("op", selectedOperation).Set("result", selectedSuccess).Set("model", selectedModel)
+            .Set("account", accountFilter).Set(ListQueryState.KeywordKey, keyword)
+            .SetPage(_pageIndex).SetSort(sortField, sortDirection, DefaultSort);
+
+        /// <summary>網址 → 工具列與清單狀態（0.10.71 起）。</summary>
+        private void ApplyQuery(ListQueryState query)
+        {
+            // 內文關鍵字不記：要逐檔重新掃描（長時間請求），回到這頁時只套用其他條件。
+            startDate = query.GetDateTime("from");
+            endDate = query.GetDateTime("to");
+            selectedOperation = query.GetString("op");
+            selectedSuccess = query.GetString("result");
+            selectedModel = query.GetString("model");
+            accountFilter = query.GetString("account");
+            keyword = query.Keyword;
+            _pageIndex = query.Page;
+            (sortField, sortDirection) = query.Sort;
         }
 
         /// <summary>清單與匯出共用同一組條件，只有分頁不同（日期當成伺服器的本地日期送出，不帶時差）。</summary>
