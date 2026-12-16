@@ -7,8 +7,72 @@ namespace MyProject.Web.Components.Commons;
 /// <summary>批次刪除中沒有刪掉的一筆：畫面上的名稱與原因。</summary>
 public sealed record BatchDeleteFailure(string Label, string Reason);
 
-/// <summary>批次刪除的結果。<see cref="FirstException"/> 不為 null 表示途中有未預期的例外（已逐筆記錄）。</summary>
-public sealed record BatchDeleteOutcome(int Succeeded, IReadOnlyList<BatchDeleteFailure> Failures, Exception? FirstException);
+/// <summary>
+/// 批次刪除的結果。<see cref="FirstException"/> 不為 null 表示途中有未預期的例外（已逐筆記錄）。
+/// <see cref="Remaining"/>（0.10.70 起）：按了「停止」而沒有做的筆數；<see cref="DeletedPositions"/>：刪掉的那幾筆在原清單的位置（給「復原」用，見 <see cref="DeletedFrom"/>）。
+/// </summary>
+public sealed record BatchDeleteOutcome(int Succeeded, IReadOnlyList<BatchDeleteFailure> Failures, Exception? FirstException)
+{
+    public int Remaining { get; init; }
+
+    public IReadOnlyList<int> DeletedPositions { get; init; } = [];
+
+    /// <summary>從交給 <see cref="BatchDelete.RunAsync"/> 的同一份清單取出真的刪掉的那幾筆。</summary>
+    public IReadOnlyList<T> DeletedFrom<T>(IReadOnlyList<T> items) => DeletedPositions.Select(position => items[position]).ToList();
+}
+
+/// <summary>
+/// 批次刪除的進度與「停止」（0.10.70 起，可用性報告 S6，使用者 2026/12/15 決定）：頁面持有一個實例傳給
+/// <see cref="BatchDeleteButton"/>（顯示「刪除中 n／N」與「停止」）與 <see cref="BatchDelete.RunAsync"/>（每刪完一筆前進一格）。
+/// 按「停止」後做完當下那一筆就不再繼續，已刪的保留。從 <see cref="BatchDelete.RunAsync"/> 開始算執行中，到頁面在 finally 呼叫 <see cref="Finish"/>
+/// （彙整通知、重讀清單之後）為止，這段期間按鈕不能再按。
+/// </summary>
+public sealed class BatchDeleteProgress
+{
+    public int Total { get; private set; }
+
+    public int Done { get; private set; }
+
+    public bool IsRunning { get; private set; }
+
+    public bool IsStopRequested { get; private set; }
+
+    /// <summary>進度或狀態變了：<see cref="BatchDeleteButton"/> 訂閱後重畫自己，頁面不用另外 StateHasChanged。</summary>
+    public event Action? Changed;
+
+    /// <summary>要求停止：做完當下那一筆就不再繼續。沒有在執行時不做事。</summary>
+    public void Stop()
+    {
+        if (IsRunning && !IsStopRequested)
+        {
+            IsStopRequested = true;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>整個批次（含通知與重讀清單）結束：頁面在 finally 呼叫。</summary>
+    public void Finish()
+    {
+        IsRunning = false;
+        IsStopRequested = false;
+        Changed?.Invoke();
+    }
+
+    internal void Start(int total)
+    {
+        Total = total;
+        Done = 0;
+        IsRunning = true;
+        IsStopRequested = false;
+        Changed?.Invoke();
+    }
+
+    internal void Advance()
+    {
+        Done++;
+        Changed?.Invoke();
+    }
+}
 
 /// <summary>
 /// 列表頁「刪除選取」的共用流程（0.9.132 起）：確認 → 逐筆呼叫該頁既有的單筆刪除 → 彙整通知。
@@ -46,26 +110,40 @@ public static class BatchDelete
     /// <summary>
     /// 依序刪除每一筆。<paramref name="keyOf"/> 只用於日誌（請給 Id 或檔名，不要給姓名）；
     /// <paramref name="labelOf"/> 是失敗清單上給使用者看的名稱。
+    /// <paramref name="progress"/>（0.10.70 起，頁面一律要傳，<c>RecoveryConventionTests</c> 守門）：每刪完一筆前進一格；
+    /// 按了「停止」就不再刪下一筆，沒做的筆數放在 <see cref="BatchDeleteOutcome.Remaining"/>。
     /// </summary>
     public static async Task<BatchDeleteOutcome> RunAsync<T>(
         IReadOnlyList<T> items,
         Func<T, string> keyOf,
         Func<T, string> labelOf,
         Func<T, Task<VerifyRecordResult>> deleteOne,
-        ILogger logger)
+        ILogger logger,
+        BatchDeleteProgress? progress = null)
     {
         var succeeded = 0;
         var failures = new List<BatchDeleteFailure>();
+        var deletedPositions = new List<int>();
         Exception? firstException = null;
+        var processed = 0;
+        progress?.Start(items.Count);
 
-        foreach (var item in items)
+        for (var position = 0; position < items.Count; position++)
         {
+            if (progress?.IsStopRequested == true)
+            {
+                break;
+            }
+
+            var item = items[position];
+            processed++;
             try
             {
                 var result = await deleteOne(item);
                 if (result.Success)
                 {
                     succeeded++;
+                    deletedPositions.Add(position);
                     continue;
                 }
 
@@ -78,23 +156,36 @@ public static class BatchDelete
                 firstException ??= ex;
                 failures.Add(new BatchDeleteFailure(labelOf(item), UnexpectedReason));
             }
+            finally
+            {
+                progress?.Advance();
+            }
         }
 
-        logger.LogInformation("Batch delete completed. Requested={Requested}, Succeeded={Succeeded}, Failed={Failed}",
-            items.Count, succeeded, failures.Count);
-        return new BatchDeleteOutcome(succeeded, failures, firstException);
+        var remaining = items.Count - processed;
+        logger.LogInformation("Batch delete completed. Requested={Requested}, Succeeded={Succeeded}, Failed={Failed}, Remaining={Remaining}",
+            items.Count, succeeded, failures.Count, remaining);
+        return new BatchDeleteOutcome(succeeded, failures, firstException) { Remaining = remaining, DeletedPositions = deletedPositions };
     }
 
     /// <summary>
-    /// 全部成功：一般成功通知。有失敗：可複製、不自動關閉的錯誤通知並列出原因；
+    /// 全部成功：一般成功通知；有 <paramref name="undo"/>（軟刪除的頁面，0.10.70 起）且有刪掉的時改用 <see cref="ViewNotification.Deleted"/>，卡上有「復原」。
+    /// 有失敗：可複製、不自動關閉的錯誤通知並列出原因（不放「復原」：錯誤通知要使用者先看原因，刪掉的那幾筆仍可在「顯示已刪除」裡還原）；
     /// 途中有例外時改用 <see cref="ViewNotification.UnexpectedError"/>（附追蹤碼與例外詳細資料）。
     /// </summary>
-    public static void Notify(NotificationService notificationService, BatchDeleteOutcome outcome)
+    public static void Notify(NotificationService notificationService, BatchDeleteOutcome outcome, Func<Task>? undo = null)
     {
         var text = BuildResultText(outcome);
         if (outcome.Failures.Count == 0)
         {
-            ViewNotification.Success(notificationService, text);
+            if (undo is not null && outcome.Succeeded > 0)
+            {
+                ViewNotification.Deleted(notificationService, text, undo);
+            }
+            else
+            {
+                ViewNotification.Success(notificationService, text);
+            }
         }
         else if (outcome.FirstException is { } ex)
         {
@@ -134,9 +225,10 @@ public static class BatchDelete
 
     internal static string BuildResultText(BatchDeleteOutcome outcome)
     {
+        var stopped = outcome.Remaining > 0 ? $"其餘 {outcome.Remaining} 筆未刪除（已停止）" : null;
         if (outcome.Failures.Count == 0)
         {
-            return $"已刪除 {outcome.Succeeded} 筆";
+            return stopped is null ? $"已刪除 {outcome.Succeeded} 筆" : $"已刪除 {outcome.Succeeded} 筆，{stopped}";
         }
 
         var sb = new StringBuilder();
@@ -149,6 +241,11 @@ public static class BatchDelete
         if (outcome.Failures.Count > MaxListed)
         {
             sb.Append('\n').Append("另有 ").Append(outcome.Failures.Count - MaxListed).Append(" 筆未列出");
+        }
+
+        if (stopped is not null)
+        {
+            sb.Append('\n').Append(stopped);
         }
 
         return sb.ToString();

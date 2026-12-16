@@ -88,7 +88,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         List<MyUserAdapterModel> myUserAdapterModels = new();
         IEnumerable<MyUserAdapterModel> selectedRows = [];
-        bool batchDeleting;
+        readonly BatchDeleteProgress batchDelete = new();
         List<RoleViewAdapterModel> roleViewAdapterModels = new();
 
         string modalTitle = "使用者維護";
@@ -306,7 +306,8 @@ namespace MyProject.Web.Client.Views.Admins
 
             logger.LogInformation("User delete completed. UserId={UserId}", myUserAdapterModel.Id);
 
-            ViewNotification.Success(notificationService, "刪除成功");
+            ViewNotification.Deleted(notificationService, $"已刪除「{myUserAdapterModel.Account}」",
+                DeleteUndo.For([myUserAdapterModel.Id], Api.RestoreAsync, () => ReloadAsync(), notificationService, logger));
 
             await ReloadAsync();
         }
@@ -465,10 +466,10 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                batchDeleting = true;
                 var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Account,
-                    x => Api.DeleteAsync(x.Id), logger);
-                BatchDelete.Notify(notificationService, outcome);
+                    x => Api.DeleteAsync(x.Id), logger, batchDelete);
+                BatchDelete.Notify(notificationService, outcome,
+                    DeleteUndo.For(outcome.DeletedFrom(items).Select(x => x.Id).ToList(), Api.RestoreAsync, () => ReloadAsync(), notificationService, logger));
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -478,7 +479,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
         }
 

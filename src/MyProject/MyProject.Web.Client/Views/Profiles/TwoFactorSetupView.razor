@@ -17,6 +17,11 @@ else
             {
                 <Alert Type="AlertType.Info" ShowIcon="true" Class="tfa-required"
                        Message="系統要求你的帳號使用兩步驟驗證，設定完成前無法使用其他頁面。" />
+                @* 必須設定的人唯一的出口原本只有頂端選單裡的「登出」（0.10.70 起，可用性報告 S6）：直接放在頁面上。 *@
+                <div class="tfa-row tfa-actions">
+                    <span class="tfa-muted">現在不方便設定的話，可以先登出；下次登入仍會回到這裡。</span>
+                    <Button OnClick="SignOutForNowAsync">先登出</Button>
+                </div>
             }
         </section>
 
@@ -30,13 +35,18 @@ else
         {
             <section class="tfa-section">
                 <h2 class="tfa-heading">請保存這 @backupCodes.Count 組備用碼</h2>
-                <div class="tfa-muted">手機遺失或不在身邊時，用一組備用碼代替驗證碼登入，每組只能用一次。<b>這些碼只會顯示這一次</b>，請抄下來或存進密碼管理工具。</div>
+                <div class="tfa-muted">手機遺失或不在身邊時，用一組備用碼代替驗證碼登入，每組只能用一次。<b>這些碼只會顯示這一次</b>，請複製或下載保存（例如存進密碼管理工具）。</div>
                 <ol class="tfa-codes">
                     @foreach (var backupCode in backupCodes)
                     {
                         <li>@backupCode</li>
                     }
                 </ol>
+                @* 複製與下載（0.10.70 起，可用性報告 S6）：「只會顯示這一次」的碼要有不用手抄的保存方式。 *@
+                <div class="tfa-row tfa-save">
+                    <Button Loading="@isBusy" OnClick="CopyBackupCodesAsync">複製全部</Button>
+                    <Button Loading="@isBusy" OnClick="DownloadBackupCodesAsync">下載文字檔</Button>
+                </div>
                 <Button Type="ButtonType.Primary" OnClick="ContinueAsync">我已保存，繼續</Button>
             </section>
         }
@@ -62,6 +72,8 @@ else
                 <div class="tfa-row">
                     <Input @bind-Value="enableCode" Placeholder="6 位數驗證碼" MaxLength="6" Style="width: 12rem;" />
                     <Button Type="ButtonType.Primary" Loading="@isBusy" OnClick="EnableAsync">啟用</Button>
+                    @* 取消設定（0.10.70 起）：回到「開始設定」；確認驗證碼之前伺服器沒有存任何東西。 *@
+                    <Button Disabled="@isBusy" OnClick="CancelEnrollment">取消設定</Button>
                 </div>
             </section>
         }

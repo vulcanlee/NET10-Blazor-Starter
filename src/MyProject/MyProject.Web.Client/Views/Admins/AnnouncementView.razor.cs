@@ -47,7 +47,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         private List<AnnouncementAdapterModel> items = [];
         private IEnumerable<AnnouncementAdapterModel> selectedRows = [];
-        private bool batchDeleting;
+        private readonly BatchDeleteProgress batchDelete = new();
         private Table<AnnouncementAdapterModel>? table;
         private List<AnnouncementTargetOptionDto> roleOptions = [];
         private List<AnnouncementTargetOptionDto> teamOptions = [];
@@ -364,9 +364,8 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                batchDeleting = true;
                 var outcome = await BatchDelete.RunAsync(selected, x => x.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), x => x.Title,
-                    item => Api.DeleteAsync(item.Id, item.ConcurrencyStamp), logger);
+                    item => Api.DeleteAsync(item.Id, item.ConcurrencyStamp), logger, batchDelete);
 
                 BatchDelete.Notify(notificationService, outcome);
                 await ReloadAsync();
@@ -379,7 +378,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
         }
 

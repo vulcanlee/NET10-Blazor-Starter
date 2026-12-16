@@ -100,7 +100,7 @@ public partial class ProjectViewView
 
     private List<ProjectAdapterModel> projectAdapterModels = [];
     private IEnumerable<ProjectAdapterModel> selectedRows = [];
-    private bool batchDeleting;
+    private readonly BatchDeleteProgress batchDelete = new();
 
     /// <summary>待上傳的檔案（內容在瀏覽器，這裡只有 id、檔名、大小）。</summary>
     private readonly List<PickedFile> pendingUploadFiles = [];
@@ -460,7 +460,8 @@ public partial class ProjectViewView
 
         Logger.LogInformation("Project delete completed. ProjectId={ProjectId}", projectAdapterModel.Id);
 
-        ViewNotification.Success(NotificationService, "刪除成功");
+        ViewNotification.Deleted(NotificationService, $"已刪除「{projectAdapterModel.Title}」",
+                DeleteUndo.For([projectAdapterModel.Id], Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
 
         await ReloadAsync();
     }
@@ -476,9 +477,9 @@ public partial class ProjectViewView
                 return;
             }
 
-            batchDeleting = true;
-            var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Title, x => Api.DeleteAsync(x.Id), Logger);
-            BatchDelete.Notify(NotificationService, outcome);
+            var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Title, x => Api.DeleteAsync(x.Id), Logger, batchDelete);
+            BatchDelete.Notify(NotificationService, outcome,
+                    DeleteUndo.For(outcome.DeletedFrom(items).Select(x => x.Id).ToList(), Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -488,7 +489,7 @@ public partial class ProjectViewView
         }
         finally
         {
-            batchDeleting = false;
+            batchDelete.Finish();
         }
     }
 

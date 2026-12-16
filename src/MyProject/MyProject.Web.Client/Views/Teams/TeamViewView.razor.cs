@@ -75,7 +75,7 @@ namespace MyProject.Web.Client.Views.Teams
 
         List<TeamAdapterModel> teamAdapterModels = new();
         IEnumerable<TeamAdapterModel> selectedRows = [];
-        bool batchDeleting;
+        readonly BatchDeleteProgress batchDelete = new();
 
         /// <summary>每個團隊的上層 Id，給「刪除選取」排出先下屬、後上層的順序（0.9.132 起）。</summary>
         Dictionary<int, int?> parentIds = new();
@@ -450,7 +450,8 @@ namespace MyProject.Web.Client.Views.Teams
 
             Logger.LogInformation("Team delete completed. TeamId={TeamId}", teamAdapterModel.Id);
 
-            ViewNotification.Success(NotificationService, "刪除成功");
+            ViewNotification.Deleted(NotificationService, $"已刪除「{teamAdapterModel.Name}」",
+                DeleteUndo.For([teamAdapterModel.Id], Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
 
             await ReloadAsync();
         }
@@ -470,10 +471,10 @@ namespace MyProject.Web.Client.Views.Teams
                     return;
                 }
 
-                batchDeleting = true;
                 var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Name,
-                    x => Api.DeleteAsync(x.Id), Logger);
-                BatchDelete.Notify(NotificationService, outcome);
+                    x => Api.DeleteAsync(x.Id), Logger, batchDelete);
+                BatchDelete.Notify(NotificationService, outcome,
+                    DeleteUndo.For(outcome.DeletedFrom(items).Select(x => x.Id).ToList(), Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -483,7 +484,7 @@ namespace MyProject.Web.Client.Views.Teams
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
         }
 

@@ -1,5 +1,6 @@
 @namespace MyProject.Web.Components.Commons
 @using System.Runtime.CompilerServices
+@using Microsoft.AspNetCore.Components.Routing
 @implements IDisposable
 @inject NotificationService NotificationService
 
@@ -13,11 +14,12 @@
     ⚠️ @onanimationend 要靠 Commons/EventHandlers.cs 的宣告才認得（類別名稱必須是 EventHandlers）。
     掛在 ClientRoutes（AntContainer 旁邊），登入頁等每一頁都有；渲染在頁面 DOM 內，樣式在 ToastHost.razor.css。
     以注入的 NotificationService 實例登記（不是靜態的單一實例），測試之間不會互相干擾。
+    動作按鈕（0.10.70 起，可用性報告 S6）：例如刪除後的「復原」（ViewNotification.Deleted），帶動作的卡停留 UndoDurationSeconds 秒、換頁時移除。
 *@
 <div class="app-toasts" role="status" aria-live="polite">
     @foreach (var toast in toasts)
     {
-        <div @key="toast.Id" class="app-toast app-toast-@KindClass(toast.Kind)" style="animation-duration: @(DurationSeconds)s" @onanimationend="() => Remove(toast.Id)">
+        <div @key="toast.Id" class="app-toast app-toast-@KindClass(toast.Kind)" style="animation-duration: @(toast.DurationSeconds)s" @onanimationend="() => Remove(toast.Id)">
             <svg class="app-toast-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="12" r="11" />
                 @if (toast.Kind == ToastKind.Success)
@@ -37,6 +39,13 @@
                 <div class="app-toast-title">@ViewNotification.SystemTitle</div>
                 <div class="app-toast-text">@toast.Message</div>
             </div>
+            @if (toast.Action is not null)
+            {
+                @* 動作按鈕（0.10.70 起，例如刪除後的「復原」）：執行中停用並改字，不放轉圈動畫（子元素的 animationend 會冒泡到卡片、把卡片提早移除）。 *@
+                <button type="button" class="app-toast-action" disabled="@toast.Running" @onclick="() => RunActionAsync(toast)">
+                    @(toast.Running ? $"{toast.ActionLabel}中…" : toast.ActionLabel)
+                </button>
+            }
             <button type="button" class="app-toast-close" aria-label="關閉" title="關閉" @onclick="() => Remove(toast.Id)">×</button>
         </div>
     }
@@ -46,30 +55,42 @@
     /// <summary>每張卡完整停留的秒數（含滑入與淡出；滑鼠停在卡上時暫停）。</summary>
     public const int DurationSeconds = 8;
 
+    /// <summary>帶動作按鈕（例如刪除後的「復原」）的卡停留秒數（0.10.70 起，使用者 2026/12/15 決定）：要留時間讀完再決定。</summary>
+    public const int UndoDurationSeconds = 15;
+
     /// <summary>同時最多幾張；再多時拿掉最舊的。</summary>
     public const int MaxToasts = 3;
 
     private static readonly ConditionalWeakTable<NotificationService, ToastHost> Hosts = new();
 
-    private readonly List<(int Id, ToastKind Kind, string Message)> toasts = [];
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
+
+    private readonly List<Toast> toasts = [];
     private int nextId;
 
     /// <summary>
     /// 交給這個 <paramref name="notificationService"/> 所屬畫面上的提示卡顯示；畫面上沒有提示卡（例如只渲染 AntContainer 的測試）時回傳 false，
     /// 由 <see cref="ViewNotification"/> 改用 AntDesign 的通知。
+    /// <paramref name="actionLabel"/>／<paramref name="action"/>（0.10.70 起）：卡上多一個動作按鈕，停留 <see cref="UndoDurationSeconds"/> 秒，
+    /// 按下執行一次後移除卡片；換頁時移除（動作通常要重讀原本那頁的清單，離開後就不該再做）。
     /// </summary>
-    internal static bool TryShow(NotificationService notificationService, ToastKind kind, string message)
+    internal static bool TryShow(NotificationService notificationService, ToastKind kind, string message, string? actionLabel = null, Func<Task>? action = null)
     {
         if (!Hosts.TryGetValue(notificationService, out var host))
         {
             return false;
         }
 
-        host.Show(kind, message);
+        host.Show(kind, message, actionLabel, action);
         return true;
     }
 
-    protected override void OnInitialized() => Hosts.AddOrUpdate(NotificationService, this);
+    protected override void OnInitialized()
+    {
+        Hosts.AddOrUpdate(NotificationService, this);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
 
     private static string KindClass(ToastKind kind) => kind switch
     {
@@ -78,9 +99,11 @@
         _ => "warning",
     };
 
-    private void Show(ToastKind kind, string message)
+    private void Show(ToastKind kind, string message, string? actionLabel, Func<Task>? action)
     {
-        toasts.Add((++nextId, kind, message));
+        var withAction = action is not null && !string.IsNullOrEmpty(actionLabel);
+        toasts.Add(new Toast(++nextId, kind, message, withAction ? actionLabel : null, withAction ? action : null,
+            withAction ? UndoDurationSeconds : DurationSeconds));
         while (toasts.Count > MaxToasts)
         {
             toasts.RemoveAt(0);
@@ -89,13 +112,58 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private async Task RunActionAsync(Toast toast)
+    {
+        if (toast.Running || toast.Action is null)
+        {
+            return;
+        }
+
+        toast.Running = true;
+        try
+        {
+            // 動作自己負責顯示結果與處理例外（例如 DeleteUndo）；這裡只確保做完一定移除卡片。
+            await toast.Action();
+        }
+        finally
+        {
+            Remove(toast.Id);
+        }
+    }
+
     private void Remove(int id) => toasts.RemoveAll(toast => toast.Id == id);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (toasts.RemoveAll(toast => toast.Action is not null) > 0)
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
 
     public void Dispose()
     {
+        NavigationManager.LocationChanged -= OnLocationChanged;
         if (Hosts.TryGetValue(NotificationService, out var host) && ReferenceEquals(host, this))
         {
             Hosts.Remove(NotificationService);
         }
+    }
+
+    private sealed class Toast(int id, ToastKind kind, string message, string? actionLabel, Func<Task>? action, int durationSeconds)
+    {
+        public int Id { get; } = id;
+
+        public ToastKind Kind { get; } = kind;
+
+        public string Message { get; } = message;
+
+        public string? ActionLabel { get; } = actionLabel;
+
+        public Func<Task>? Action { get; } = action;
+
+        public int DurationSeconds { get; } = durationSeconds;
+
+        public bool Running { get; set; }
     }
 }

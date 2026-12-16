@@ -26,7 +26,7 @@ else
                 @if (!showDeleted)
                 {
                     <RequirePermission Page="@MagicObjectHelper.角色_專案項目" Action="@PermissionActions.Delete">
-                        <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
+                        <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                            OnClick="@(async () => await OnBatchDeleteAsync())" />
                     </RequirePermission>
                 }

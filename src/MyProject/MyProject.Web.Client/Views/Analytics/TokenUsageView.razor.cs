@@ -99,7 +99,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
         private List<TokenUsageLogAdapterModel> rows = [];
         private IEnumerable<TokenUsageLogAdapterModel> selectedRows = [];
-        private bool batchDeleting;
+        private readonly BatchDeleteProgress batchDelete = new();
         private TokenUsageSummary summary = new();
         private TokenUsageOptionsDto filterOptions = new();
 
@@ -551,8 +551,7 @@ namespace MyProject.Web.Client.Views.Analytics
                     return;
                 }
 
-                batchDeleting = true;
-                var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), Describe, x => Api.DeleteAsync(x.Id), logger);
+                var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), Describe, x => Api.DeleteAsync(x.Id), logger, batchDelete);
                 BatchDelete.Notify(notificationService, outcome);
                 await ReloadAsync();
             }
@@ -563,7 +562,7 @@ namespace MyProject.Web.Client.Views.Analytics
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
 
             static string Describe(TokenUsageLogAdapterModel x) => $"{x.OccurredAt:yyyy-MM-dd HH:mm:ss} {x.Operation}";

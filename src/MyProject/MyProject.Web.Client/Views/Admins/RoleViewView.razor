@@ -22,7 +22,7 @@ else
                                    OnClick="@(async () => await OnRefreshAsync())" />
                 @if (!showDeleted)
                 {
-                    <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
+                    <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                        OnClick="@(async () => await OnBatchDeleteAsync())" />
                 }
                 @* 0.9.95 起刪除為軟刪除：切換到已刪除的資料，可還原或永久刪除（本頁只有管理員能進）。 *@

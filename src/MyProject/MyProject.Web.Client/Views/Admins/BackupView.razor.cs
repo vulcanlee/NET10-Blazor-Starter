@@ -54,7 +54,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         private List<BackupFileDto> backups = [];
         private IEnumerable<BackupFileDto> selectedRows = [];
-        private bool batchDeleting;
+        private readonly BatchDeleteProgress batchDelete = new();
         private MaintenanceJobDto? job;
         private int keepCount;
         private bool isLoading;
@@ -229,8 +229,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                batchDeleting = true;
-                var outcome = await BatchDelete.RunAsync(selected, x => x.FileName, x => x.FileName, DeleteOneAsync, Logger);
+                var outcome = await BatchDelete.RunAsync(selected, x => x.FileName, x => x.FileName, DeleteOneAsync, Logger, batchDelete);
                 BatchDelete.Notify(NotificationService, outcome);
                 await ReloadAsync();
             }
@@ -241,7 +240,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
         }
 
