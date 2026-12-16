@@ -122,6 +122,33 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 
 > ⚠️ 0.10.13 起 `Start-E2EHost.ps1` 的主機是 Development，同站台時前端的 CSP 會放寬 localhost 的開發工具（`connect-src` 多了 `http(s)://localhost:*`、`ws(s)://localhost:*`），同站台跑的情境因此**不再**驗證正式 CSP 對 localhost 連線的阻擋；正式 CSP 由雙站台（靜態站 `web.config`）與 `FrontendDevelopmentCspTests` 涵蓋。`-Published` 以 Release 發佈後執行（`perf.mjs` 用），環境同樣是 Development。
 
+## 回歸要跑哪幾支 ⚠️
+
+改完程式後的實機回歸**只跑跟這次異動相關的腳本**，每支各用一台全新主機（`Start-E2EHost.ps1` 的隔離資料夾）：改到下表哪一列，就跑那一列的腳本；`smoke-routes.mjs` 每次都跑。修正後重跑只跑失敗的與受修正影響的腳本，不必整輪重來。
+
+只有大範圍或高風險的異動才全部跑：`Commons/` 裡被多頁共用的元件、外框與版面、登入與權限、API 用戶端與連線、資料存取層、套件或 SDK 升級。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段。
+
+| 改到的地方 | 要跑的腳本 |
+|---|---|
+| 每次都跑 | `smoke-routes.mjs` |
+| 外框、選單、頂欄、通知與公告橫幅、操作說明窗、個人資料 | `m02-shell.mjs` |
+| 分類、團隊，以及清單的共用寫法（搜尋、排序、分頁、顯示已刪除、匯出） | `m03-crud.mjs`、`explore-lists.mjs` |
+| 專案、附件上傳與下載 | `m04-projects.mjs` |
+| 使用者、角色、稽核紀錄、寄信紀錄 | `m05-admin.mjs` |
+| 日誌檢視與等級、提示詞、系統例外、AI 對話紀錄、Token 用量 | `m06-ops.mjs`（AI 分析本身另跑 `m06-ai.mjs`，需要真實模型） |
+| 排程作業、系統備份、資料保留、系統參數、公告、系統健康、資料庫用量 | `m07-ops.mjs`、`explore-ops.mjs` |
+| 系統管理助理、巡檢報告 | `m08-agents.mjs`（需要真實模型） |
+| 登入、Token、登出、忘記與重設密碼、兩步驟驗證、變更密碼 | `m01-tokens.mjs`、`m09-auth.mjs`、`explore-auth.mjs` |
+| 權限判斷、選單權限 | `explore-perm.mjs` |
+| 表單的輸入檢查 | `explore-input.mjs` |
+| 首次載入畫面、錯誤頁、找不到頁面 | `ux-loading-pages.mjs` |
+| 下拉選項的讀取時機與一致性 | `ux-data-freshness.mjs` |
+| 提示框 | `ux-tooltips.mjs` |
+| 雙站台、靜態站設定 | `m11-split.mjs` |
+| PWA、Service Worker | `m12-pwa.mjs`（要以發佈版前端執行，見上方 M12 的說明） |
+
+改了 CRUD 產生器的樣板時另跑 `pwsh ./scripts/Test-CrudGenerator.ps1`（它會實跑產生的頁面），不在這張表裡。
+
 ## 檔案
 
 | 檔案 | 內容 |

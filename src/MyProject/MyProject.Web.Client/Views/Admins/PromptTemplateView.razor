@@ -133,7 +133,7 @@ else
         @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
         <UnsavedChangesGuard IsDirty="@(() => modalVisible && Snapshot(editing) != openedSnapshot)" OnDiscard="DiscardForNavigation" />
 
-        <Modal Title="@($"修改提示詞：{TitleOf(editingKey)}")"
+        <Modal TitleTemplate="@DialogHelpButton.Title($"修改提示詞：{TitleOf(editingKey)}", "修改窗的欄位")"
                Class="prompt-template-modal"
                @bind-Visible="@modalVisible"
                Keyboard="true"

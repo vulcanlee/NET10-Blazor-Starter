@@ -1,0 +1,11 @@
+@*
+    編輯窗標題列的「這個視窗怎麼填？」說明鈕（0.10.72 起，可用性報告 S5）。
+    按下後經 PageHelpLauncher 打開這一頁的操作說明，直接顯示 Section 那個小節；說明窗疊在編輯窗上面，關掉後回到編輯窗。
+    每個有 UnsavedChangesGuard 的編輯窗都要放：Modal 寫 TitleTemplate="@DialogHelpButton.Title(標題, "小節")"（不用 Title），
+    Section 必須是這一頁說明第三段裡真的存在的「### 小節」（DialogHelpConventionTests 守門，CRUD 產生器樣板照做）。
+*@
+<SafeTooltip Title="@TipText">
+    <button type="button" class="dialog-help-button" aria-label="@TipText" @onclick="OpenAsync">
+        <MaterialIcon Theme="@MaterialIcon.Themes.Outlined" Kind="help_outline" />
+    </button>
+</SafeTooltip>

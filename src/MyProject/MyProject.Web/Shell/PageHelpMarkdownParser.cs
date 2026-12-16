@@ -148,6 +148,52 @@ public static class PageHelpMarkdownParser
         return string.Join('\n', lines).Trim();
     }
 
+    /// <summary>
+    /// 把一個章節的 Markdown 依 <c>### </c> 切成小節（0.10.72 起：對話窗說明鈕與搜尋結果可直接開到某一小節）。
+    /// 第一個 <c>### </c> 之前的文字是 <c>Intro</c>；程式碼區塊（<c>```</c>）裡的 <c>### </c> 不算。
+    /// </summary>
+    public static (string Intro, List<PageHelpSubsection> Subsections) SplitSubsections(string? sectionMarkdown)
+    {
+        var subsections = new List<PageHelpSubsection>();
+        if (string.IsNullOrWhiteSpace(sectionMarkdown))
+        {
+            return (string.Empty, subsections);
+        }
+
+        var intro = new StringBuilder();
+        string? currentHeading = null;
+        var currentBody = new StringBuilder();
+        var inFence = false;
+
+        void Flush()
+        {
+            if (currentHeading is not null)
+            {
+                subsections.Add(new PageHelpSubsection(currentHeading, currentBody.ToString().Trim('\r', '\n')));
+                currentBody.Clear();
+            }
+        }
+
+        foreach (var line in SplitLines(sectionMarkdown))
+        {
+            if (line.StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+            }
+            else if (!inFence && line.StartsWith("### ", StringComparison.Ordinal) && line[4..].Trim().Length > 0)
+            {
+                Flush();
+                currentHeading = line[4..].Trim();
+                continue;
+            }
+
+            (currentHeading is null ? intro : currentBody).AppendLine(line);
+        }
+
+        Flush();
+        return (intro.ToString().Trim('\r', '\n'), subsections);
+    }
+
     /// <summary>取出所有 <c>## </c> 章節標題（依出現順序，含重複）。供內容完整性測試使用。</summary>
     public static List<string> ExtractSectionHeadings(string? markdown)
     {

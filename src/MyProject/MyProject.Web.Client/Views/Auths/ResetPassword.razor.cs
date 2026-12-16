@@ -42,7 +42,7 @@ public partial class ResetPassword
     private InputModel Input { get; } = new();
 
     private string Subtitle => isTokenValid
-        ? $"為帳號「{account}」設定新密碼。密碼規則：{passwordRule}"
+        ? $"為帳號「{account}」設定新密碼。"
         : "請使用重設密碼信中的連結開啟本頁。";
 
     protected override async Task OnInitializedAsync()

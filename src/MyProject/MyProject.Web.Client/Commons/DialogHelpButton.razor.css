@@ -1,0 +1,37 @@
+/*
+ * 編輯窗標題列的說明鈕（0.10.72 起）：接在標題文字後面，小而不搶眼，滑過轉為重點色（與頂欄的 .page-help-button 同一套）。
+ * 色彩一律取 theme.css 的 token（ThemeConventionTests 守門）。
+ */
+.dialog-help-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: 6px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--app-muted);
+    vertical-align: middle;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.dialog-help-button:hover,
+.dialog-help-button:focus-visible {
+    color: var(--app-accent);
+    background: rgba(var(--app-accent-rgb), 0.1);
+}
+
+.dialog-help-button:focus-visible {
+    outline: 2px solid var(--app-accent-dim);
+    outline-offset: 1px;
+}
+
+.dialog-help-button ::deep .material-icons,
+.dialog-help-button ::deep .material-icons-outlined {
+    font-size: 18px;
+    line-height: 1;
+}

@@ -77,6 +77,7 @@ pwsh ./scripts/New-CrudModule.ps1 -Name Equipment -DisplayName 設備清單
 - ⚠️ 日期時間欄位一律指定 `Format="@DisplayFormats.DateTime"`（只有日期用 `DisplayFormats.Date`，欄寬 150／110）：不指定時用的是瀏覽器內建的格式；全站的日期、每頁筆數、按鈕用語與圖示見《介面視覺設計規範》§10 的用語與格式表（0.10.69 起，`DisplayConsistencyConventionTests` 守門）。
 - ⚠️ 刪除成功用 `ViewNotification.Deleted`（提示卡上有「復原」，`DeleteUndo.For` 逐筆呼叫還原 API），「刪除選取」用頁面的 `BatchDeleteProgress batchDelete` 同時傳給 `<BatchDeleteButton Progress>` 與 `BatchDelete.RunAsync`（顯示「刪除中 n／N」與「停止」）；樣板已照做，改寫時不要拿掉（`RecoveryConventionTests` 守門，0.10.70 起）。
 - ⚠️ 回到清單時條件還在（0.10.71 起）：開頁時 `listQuery = ListQueryNavigator.Open()` 讀網址或這次登入記住的關鍵字、頁碼、排序與「顯示已刪除」（放在權限判定之後、第一個 await 之前），`ReloadAsync` 一開始 `listQuery?.Save(ListQueryState.ForList(…, DefaultSort))` 寫回網址；每個可排序欄位寫 `DefaultSortOrder="@initialQuery.SortOrderOf(nameof(…), DefaultSort)"`，原本的預設排序寫在 `DefaultSort`（與它相同的排序不寫進網址）。有自己的篩選條件時用 `.SetList`／`.Set` 加鍵，開頁時以 `initialQuery.GetList`／`GetString` 讀回；選項是非同步讀的下拉加 `@key="(選項, nameof(欄位))"`。「顯示已刪除」時勾選後有「還原選取」（`<BatchDeleteButton Restore="true">`＋`OnBatchRestoreAsync` 經 `BatchRestore.RunAsync`），勾選欄要一直在。樣板已照做（`ListQueryStateConventionTests` 守門）。
+- ⚠️ 編輯窗標題列的說明鈕（0.10.72 起）：`<Modal TitleTemplate="@DialogHelpButton.Title(modalTitle, "新增／修改視窗")"`，按下直接打開操作說明第三段的「新增／修改視窗」小節。改了說明裡那個小節的標題，這裡的字串要一起改（`DialogHelpConventionTests` 守門）。
 - ⚠️ `isAccessChecked = true` 要等「決定勾選欄（`<Selection />`）要不要出現」的權限與選項都拿到之後才設：表格先畫出來、之後才加上 `<Selection />`，AntDesign 會在 `Selection.Dispose` 丟 `NullReferenceException`（頁面出現錯誤列）。
 
 0.10.15 起另有兩條「畫面選項資料一致性」的規則（速查 §6.33 第 126～128 點），新增下拉選項時照做：

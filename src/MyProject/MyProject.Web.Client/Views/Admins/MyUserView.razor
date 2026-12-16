@@ -194,7 +194,7 @@ else
     @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
     <UnsavedChangesGuard IsDirty="@(() => modalVisible && !formLoad.IsLoading && dirtyTracker.IsDirty(CurrentRecord))" OnDiscard="DiscardForNavigation" />
 
-    <Modal Title="@modalTitle"
+    <Modal TitleTemplate="@DialogHelpButton.Title(modalTitle, "新增／修改使用者視窗")"
            Class="form-modal"
            @bind-Visible="@modalVisible"
            Keyboard="true"
@@ -318,7 +318,7 @@ else
     @* 換頁攔截（0.10.68 起）：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示。 *@
     <UnsavedChangesGuard IsDirty="@(() => copyModalVisible && !copyLoad.IsLoading && copyDirtyTracker.IsDirty(copyRecord))" OnDiscard="DiscardCopyForNavigation" />
 
-    <Modal Title="@copyModalTitle"
+    <Modal TitleTemplate="@DialogHelpButton.Title(copyModalTitle, "複製使用者視窗")"
            Class="form-modal"
            @bind-Visible="@copyModalVisible"
            Keyboard="true"

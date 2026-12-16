@@ -162,12 +162,54 @@ public sealed class ShellController : ControllerBase
         {
             Title = topic.Title,
             PreambleHtml = HelpMarkdownRenderer.ToHtml(document.Preamble),
-            Sections = document.Sections.Select(x => new HelpSectionDto { Heading = x.Heading, Html = HelpMarkdownRenderer.ToHtml(x.Markdown) }).ToList(),
+            Sections = document.Sections.Select(ToSectionDto).ToList(),
             RelatedPages = related.Select(x => new HelpRelatedPageDto { Title = x.Title, Route = x.Route, Description = x.Description }).ToList(),
             RelatedPagesIntroHtml = relatedSection is null ? null : HelpMarkdownRenderer.ToHtml(PageHelpMarkdownParser.RelatedPagesIntro(relatedSection.Markdown)),
         };
         return Ok(ApiResult<HelpDocumentDto>.SuccessResult(dto, "取得操作說明成功"));
     }
+
+    /// <summary>
+    /// 操作說明的全文搜尋（0.10.72 起，可用性報告 S5）：只在目前使用者看得到的頁面說明裡找
+    /// （<see cref="PageHelpService.IsVisibleRoute"/>，與「相關頁面」同一套），比對規則見 <see cref="PageHelpSearch"/>。
+    /// </summary>
+    [HttpGet("help/search")]
+    public async Task<ActionResult<ApiResult<List<HelpSearchHitDto>>>> HelpSearch([FromQuery] string? q)
+    {
+        var query = (q ?? string.Empty).Trim();
+        if (query.Length == 0)
+        {
+            return BadRequest(ApiResult<List<HelpSearchHitDto>>.ValidationError("請輸入要搜尋的文字。"));
+        }
+
+        if (query.Length > PageHelpSearch.MaxQueryLength)
+        {
+            return BadRequest(ApiResult<List<HelpSearchHitDto>>.ValidationError($"搜尋文字最多 {PageHelpSearch.MaxQueryLength} 字。"));
+        }
+
+        var authorizedUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        SidebarMenuService.CollectUrls(await sidebarMenuService.LoadAuthorizedMenuItemsAsync(currentUserService.CurrentUser), authorizedUrls);
+        var allMenuUrls = await sidebarMenuService.LoadAllMenuUrlsAsync();
+        var pages = new List<PageHelpSearch.Page>();
+        foreach (var topic in (await pageHelpService.LoadTopicsAsync()).Where(x => PageHelpService.IsVisibleRoute(x.Route, allMenuUrls, authorizedUrls)))
+        {
+            pages.Add(new PageHelpSearch.Page(topic.Route, topic.Title, await pageHelpService.LoadDocumentAsync(topic)));
+        }
+
+        var hits = PageHelpSearch.Search(pages, query);
+        logger.LogDebug("Page help search completed. Pages={Pages}, Hits={Hits}", pages.Count, hits.Count);
+        return Ok(ApiResult<List<HelpSearchHitDto>>.SuccessResult(hits, "搜尋操作說明成功"));
+    }
+
+    /// <summary>章節與它的 <c>### </c> 小節（0.10.72 起）都在伺服器端轉成 HTML。</summary>
+    private static HelpSectionDto ToSectionDto(PageHelpSection section) => new()
+    {
+        Heading = section.Heading,
+        Html = HelpMarkdownRenderer.ToHtml(section.Markdown),
+        Subsections = PageHelpMarkdownParser.SplitSubsections(section.Markdown).Subsections
+            .Select(x => new HelpSubsectionDto { Heading = x.Heading, Html = HelpMarkdownRenderer.ToHtml(x.Markdown) })
+            .ToList(),
+    };
 
     /// <summary>
     /// 開頁紀錄：由前端路由在換頁時呼叫（路徑去掉 query string）。日誌檔一律記一行 <c>User navigated.</c>（0.10.49 起），

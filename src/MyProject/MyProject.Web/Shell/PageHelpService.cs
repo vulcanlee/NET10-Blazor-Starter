@@ -114,13 +114,17 @@ public sealed class PageHelpService
         IEnumerable<PageHelpRelatedPage> relatedPages,
         IReadOnlySet<string> allMenuUrls,
         IReadOnlySet<string> authorizedMenuUrls)
-        => relatedPages
-            .Where(page =>
-            {
-                var key = NormalizePath(page.Route);
-                return !allMenuUrls.Contains(key) || authorizedMenuUrls.Contains(key);
-            })
-            .ToList();
+        => relatedPages.Where(page => IsVisibleRoute(page.Route, allMenuUrls, authorizedMenuUrls)).ToList();
+
+    /// <summary>
+    /// 這個人看不看得到這一頁（「相關頁面」與說明搜尋共用，0.10.72 起抽出）：受選單控管、但不在此人授權選單裡的頁面看不到；
+    /// 不在 Menu.json 的頁面（例如 /ChangePassword）登入者都看得到。
+    /// </summary>
+    public static bool IsVisibleRoute(string? route, IReadOnlySet<string> allMenuUrls, IReadOnlySet<string> authorizedMenuUrls)
+    {
+        var key = NormalizePath(route);
+        return !allMenuUrls.Contains(key) || authorizedMenuUrls.Contains(key);
+    }
 
     /// <summary>讀取並解析說明內容。永不回 null、永不拋例外：檔案讀不到一律回佔位文件。</summary>
     public async Task<PageHelpDocument> LoadDocumentAsync(PageHelpTopicModel topic)

@@ -48,6 +48,27 @@ public sealed class PageHelpParsingTests
         Assert.Contains("### 小節", document.Sections[0].Markdown);
     }
 
+    /// <summary>0.10.72 起：章節依 <c>### </c> 切成小節；第一個 <c>### </c> 之前是開頭，程式碼區塊與表格裡的字樣不算。</summary>
+    [Fact]
+    public void SplitSubsections_SplitsOnH3_KeepsTheIntro_AndIgnoresFencedOrInlineFakes()
+    {
+        var (intro, subsections) = PageHelpMarkdownParser.SplitSubsections(
+            "開頭\r\n\r\n### 上方工具列\r\n\r\n| 按鈕 | ### 不是標題 |\r\n\r\n### 新增／修改視窗\r\n\r\n```\r\n### 程式碼裡\r\n```\r\n\r\n結尾\r\n");
+
+        Assert.Equal("開頭", intro);
+        Assert.Equal(["上方工具列", "新增／修改視窗"], subsections.Select(x => x.Heading));
+        Assert.Contains("### 不是標題", subsections[0].Markdown);
+        Assert.Contains("### 程式碼裡", subsections[1].Markdown);
+        Assert.EndsWith("結尾", subsections[1].Markdown);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("只有內文，沒有小節")]
+    public void SplitSubsections_WithoutH3_ReturnsNoSubsections(string? markdown)
+        => Assert.Empty(PageHelpMarkdownParser.SplitSubsections(markdown).Subsections);
+
     [Fact]
     public void Parse_IgnoresIndentedFakeHeading()
     {

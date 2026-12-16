@@ -68,6 +68,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 * 所有文件都要採用 UTF-8 繁體中文編碼，並且不能夠有亂碼存在（`docs/` 下與根目錄的 `.md` 須**含 BOM**；專案沒有 CI，提交前在本機跑 `pwsh ./scripts/Invoke-QualityGate.ps1`，它依序執行建置、格式、測試（同時蒐集覆蓋率）、覆蓋率門檻、文件編碼、CRUD 產生器錨點與弱點掃描）
 
+* 實機回歸（`scripts/e2e/`）只跑跟這次異動相關的腳本：對照 `scripts/e2e/README.md` 的「回歸要跑哪幾支」挑選（`smoke-routes.mjs` 每次都跑），每支各用一台全新主機；修正後重跑只跑失敗的與受修正影響的腳本。只有共用元件、外框與版面、登入與權限、API 連線、資料存取層、套件或 SDK 升級這類大範圍或高風險的異動才全部跑。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段
+
 * 需要 commit 的時候，不能自動去做 commit
 
 * 每次有異動後，要確認相關文件也要進行更新
@@ -112,6 +114,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - **每個登入後頁面都有「操作說明」**：新增 `@page` 必須登記 `MyProject.Web/Datas/HelpTopics.json` 並寫
   `Datas/Help/<路由>.md`（UTF-8 含 BOM、固定七段），或列入 `PageHelpCatalogTests.RoutesWithoutHelp`；
   並在 `docs/guides/新手完整操作指南.md` 新增標題含 `` `/路由` `` 的章節（`UserManualCoverageTests` 守門）；
-  改了頁面的按鈕／欄位要同步改說明第三段，手冊也要同步。見速查表 §6.14。
+  改了頁面的按鈕／欄位要同步改說明第三段，手冊也要同步。說明窗打開先看「一分鐘看懂」、可搜尋全部說明（只找看得到的頁面，`PageHelpSearch`）；
+  每個要填資料的編輯窗（有 `UnsavedChangesGuard`）寫 `<Modal TitleTemplate="@DialogHelpButton.Title(標題, "小節")"`，小節必須是那一頁說明第三段的 `### 小節`
+  （`DialogHelpConventionTests` 守門，CRUD 樣板照做）。見速查表 §6.14、§6.33 第 181 點。
 - `docs/*.md` 與根目錄 `*.md` 須 UTF-8 **含 BOM**（`scripts/Test-DocsEncoding.ps1` 檢查，已含在 `Invoke-QualityGate.ps1` 內）。
 - 本檔（與內容相同的 `AGENTS.md`）只寫**現行**規則，不寫「x.x.x 起」等版本標註與歷史；規則從哪一版開始、以前怎麼做，記在 `docs/changelog/` 與速查表（逐點保留版本號）。新增或修改條目時兩個檔案一起改。

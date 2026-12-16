@@ -5,6 +5,11 @@ namespace MyProject.Web.Shell;
 /// <param name="Markdown">章節本文的原始 Markdown（不含標題那一行）。</param>
 public sealed record PageHelpSection(string Heading, string Markdown);
 
+/// <summary>章節裡的一個 <c>### </c> 小節（0.10.72 起）。</summary>
+/// <param name="Heading">小節標題（不含 <c>### </c>），例如「新增／修改分類視窗」。</param>
+/// <param name="Markdown">小節本文的原始 Markdown（不含標題那一行）。</param>
+public sealed record PageHelpSubsection(string Heading, string Markdown);
+
 /// <summary>「六、相關頁面」段解析出的一列。</summary>
 /// <param name="Title">顯示文字。</param>
 /// <param name="Route">目標路由（以 <c>/</c> 開頭）。</param>

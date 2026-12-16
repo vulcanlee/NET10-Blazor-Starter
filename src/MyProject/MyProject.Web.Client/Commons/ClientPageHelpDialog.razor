@@ -2,6 +2,8 @@
     WASM 外框的「操作說明」按鈕與說明窗（0.10.1 起；0.10.9 前與 Server 版 PageHelpDialog 並存，標記相同）。
     內容由 /api/v1/shell/help 取得：Markdown 已在伺服器端以安全管線轉成 HTML，相關頁面已依權限過濾。
     頂欄的「操作說明」按鈕與近滿版說明窗。掛在 ClientMainLayout 的頁名旁，全站一處、依路由自動對應。
+    0.10.72 起（可用性報告 S5）：打開先看「一分鐘看懂」；左上可搜尋全部說明（只含看得到的頁面，/api/v1/shell/help/search）；
+    編輯窗標題列的 DialogHelpButton 經 PageHelpLauncher 開到那個視窗的小節；ZIndex 高於編輯窗，從編輯窗打開時疊在上面。
     尺寸與捲動版型寫在 OverlayStyles.razor 的 .page-help-modal；內文樣式寫在本元件的 .razor.css
     （Markdown 注入的 HTML 沒有 scope 屬性，一律用 ::deep）。
     內容格式與守門規則見 docs/architecture/開發慣例與限制速查.md「頁面操作說明」一節。
@@ -18,6 +20,7 @@
     <Modal Title="@ModalTitle"
            Class="page-help-modal"
            Visible="@visible"
+           ZIndex="@ModalZIndex"
            Keyboard="true"
            Footer="null"
            OnCancel="Close">
@@ -45,9 +48,32 @@
             {
                 <div class="page-help-layout @PageHelpFontSizes.CssClass(fontSize)">
                     <nav class="page-help-nav" aria-label="說明目錄">
+                        @* 搜尋全部說明（0.10.72 起）：按 Enter 就搜尋，與全站清單的搜尋框一致。 *@
+                        <div class="page-help-search" role="search">
+                            <input type="search"
+                                   class="page-help-search-input"
+                                   placeholder="搜尋全部說明"
+                                   aria-label="搜尋全部說明"
+                                   maxlength="@MaxQueryLength"
+                                   @bind="searchText"
+                                   @bind:event="oninput"
+                                   @onkeydown="OnSearchKeyDownAsync" />
+                            <button type="button" class="page-help-search-button" aria-label="搜尋" disabled="@isSearching" @onclick="SearchAsync">
+                                <MaterialIcon Theme="@MaterialIcon.Themes.Outlined" Kind="search" />
+                            </button>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(document.PreambleHtml))
+                        {
+                            <button type="button"
+                                    class="@NavCssClass(SummaryKey)"
+                                    aria-current="@(IsNavActive(SummaryKey) ? "true" : null)"
+                                    @onclick="@(() => SelectSection(SummaryKey))">
+                                一分鐘看懂
+                            </button>
+                        }
                         <button type="button"
                                 class="@NavCssClass(AllSectionsKey)"
-                                aria-current="@(activeSection == AllSectionsKey ? "true" : null)"
+                                aria-current="@(IsNavActive(AllSectionsKey) ? "true" : null)"
                                 @onclick="@(() => SelectSection(AllSectionsKey))">
                             全部
                         </button>
@@ -56,48 +82,109 @@
                             var heading = section.Heading;
                             <button type="button"
                                     class="@NavCssClass(heading)"
-                                    aria-current="@(activeSection == heading ? "true" : null)"
+                                    aria-current="@(IsNavActive(heading) ? "true" : null)"
                                     @onclick="@(() => SelectSection(heading))">
                                 @heading
                             </button>
                         }
                     </nav>
 
-                    @* @key 讓切換章節時整塊重建，捲動位置自然回到頂端。 *@
-                    <div class="page-help-content" @key="activeSection">
-                        @if (activeSection == AllSectionsKey && !string.IsNullOrWhiteSpace(document.PreambleHtml))
+                    @* @key 讓切換章節、小節與搜尋結果時整塊重建，捲動位置自然回到頂端。 *@
+                    <div class="page-help-content" @key="ContentKey">
+                        @if (IsViewingOtherPage)
+                        {
+                            <div class="page-help-other-page" role="status">
+                                <span>你正在看〈@viewingTopic!.Title〉的說明。</span>
+                                <Button Type="ButtonType.Link" Class="page-help-other-page-go" OnClick="@(() => NavigateTo(viewingTopic!.Route))">前往這一頁</Button>
+                                <Button Type="ButtonType.Link" Class="page-help-other-page-back" OnClick="BackToCurrentPageAsync">回到本頁說明</Button>
+                            </div>
+                        }
+
+                        @if (searchResults is not null)
+                        {
+                            <div class="page-help-search-results">
+                                @if (searchResults.Count == 0)
+                                {
+                                    <p class="page-help-search-empty">目前沒有符合「@searchedText」的說明。換個說法，或少打幾個字再試一次。</p>
+                                }
+                                else
+                                {
+                                    <p class="page-help-search-summary">
+                                        找到 @searchResults.Count 筆符合「@searchedText」的說明@(searchResults.Count >= MaxResults ? $"（只列出前 {MaxResults} 筆，多打一個詞可以縮小範圍）" : string.Empty)。
+                                    </p>
+                                    @foreach (var hit in searchResults)
+                                    {
+                                        var current = hit;
+                                        <button type="button" class="page-help-search-hit" @onclick="@(() => OpenHitAsync(current))">
+                                            <span class="page-help-search-hit-path">@HitPath(current)</span>
+                                            <span class="page-help-search-hit-snippet">
+                                                @foreach (var segment in Highlight(current.Snippet, searchTerms))
+                                                {
+                                                    if (segment.Hit)
+                                                    {
+                                                        <mark>@segment.Text</mark>
+                                                    }
+                                                    else
+                                                    {
+                                                        @segment.Text
+                                                    }
+                                                }
+                                            </span>
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        }
+                        else if (activeSection == SummaryKey)
                         {
                             @((MarkupString)document.PreambleHtml)
                         }
-
-                        @foreach (var section in VisibleSections)
+                        else if (FocusedSubsection is { } focused)
                         {
-                            <h2>@section.Heading</h2>
-                            @if (section.Heading == RelatedPagesHeading)
+                            @* 只看一個小節（對話窗的說明鈕、搜尋結果）：上方可展開成整段。 *@
+                            <div class="page-help-focus-bar">
+                                <span>@activeSection › @focused.Heading</span>
+                                <Button Type="ButtonType.Link" Class="page-help-focus-expand" OnClick="ShowWholeSection">看整段〈@activeSection〉</Button>
+                            </div>
+                            <h3>@focused.Heading</h3>
+                            @((MarkupString)focused.Html)
+                        }
+                        else
+                        {
+                            @if (activeSection == AllSectionsKey && !string.IsNullOrWhiteSpace(document.PreambleHtml))
                             {
-                                @* 相關頁面不用 Markdown 連結渲染：改成結構化卡片，先關窗再導覽，並依權限過濾。 *@
-                                @((MarkupString)(document.RelatedPagesIntroHtml ?? string.Empty))
-                                @if (document.RelatedPages.Count == 0)
-                                {
-                                    <p class="page-help-related-empty">目前沒有你可前往的相關頁面。</p>
-                                }
-                                @foreach (var related in document.RelatedPages)
-                                {
-                                    <div class="page-help-related-item">
-                                        <div class="page-help-related-head">
-                                            <Button Type="ButtonType.Link"
-                                                    Class="page-help-related-link"
-                                                    OnClick="@(() => NavigateTo(related.Route))">
-                                                @related.Title
-                                            </Button>
-                                        </div>
-                                        <div class="page-help-related-desc">@related.Description</div>
-                                    </div>
-                                }
+                                @((MarkupString)document.PreambleHtml)
                             }
-                            else
+
+                            @foreach (var section in VisibleSections)
                             {
-                                @((MarkupString)section.Html)
+                                <h2>@section.Heading</h2>
+                                @if (section.Heading == RelatedPagesHeading)
+                                {
+                                    @* 相關頁面不用 Markdown 連結渲染：改成結構化卡片，先關窗再導覽，並依權限過濾。 *@
+                                    @((MarkupString)(document.RelatedPagesIntroHtml ?? string.Empty))
+                                    @if (document.RelatedPages.Count == 0)
+                                    {
+                                        <p class="page-help-related-empty">目前沒有你可前往的相關頁面。</p>
+                                    }
+                                    @foreach (var related in document.RelatedPages)
+                                    {
+                                        <div class="page-help-related-item">
+                                            <div class="page-help-related-head">
+                                                <Button Type="ButtonType.Link"
+                                                        Class="page-help-related-link"
+                                                        OnClick="@(() => NavigateTo(related.Route))">
+                                                    @related.Title
+                                                </Button>
+                                            </div>
+                                            <div class="page-help-related-desc">@related.Description</div>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    @((MarkupString)section.Html)
+                                }
                             }
                         }
                     </div>
