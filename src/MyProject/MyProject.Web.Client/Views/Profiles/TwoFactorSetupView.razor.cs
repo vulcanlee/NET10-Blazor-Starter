@@ -1,6 +1,7 @@
 using AntDesign;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using MyProject.Dtos.Auths;
 using MyProject.Web.Client.Api;
 using MyProject.Web.Client.Auth;
@@ -46,6 +47,12 @@ public partial class TwoFactorSetupView
 
     [Inject]
     public NotificationService NotificationService { get; set; } = default!;
+
+    [Inject]
+    public IJSRuntime JS { get; set; } = default!;
+
+    [Inject]
+    public ModalService ModalService { get; set; } = default!;
 
     [Inject]
     public ILogger<TwoFactorSetupView> Logger { get; set; } = default!;
@@ -137,6 +144,74 @@ public partial class TwoFactorSetupView
             await LoadAsync();
         }
     });
+
+    /// <summary>
+    /// 取消設定（0.10.70 起，可用性報告 S6）：回到「開始設定」。伺服器在確認驗證碼之前不存金鑰（只發設定票證），所以不用問、也沒有要清的資料。
+    /// </summary>
+    private void CancelEnrollment()
+    {
+        enrollment = null;
+        enableCode = string.Empty;
+        Logger.LogDebug("Two-factor enrollment cancelled by user.");
+    }
+
+    /// <summary>必須設定的人先登出（0.10.70 起）：與使用者選單的「登出」同一條路（先確認）。下次登入仍會回到這一頁。</summary>
+    private Task SignOutForNowAsync() => LogoutConfirm.RequestAsync(ModalService, Session.LogoutAsync);
+
+    /// <summary>「複製全部」（0.10.70 起）：一行一組。日誌只記動作，不寫碼。</summary>
+    private Task CopyBackupCodesAsync() => RunAsync(async () =>
+    {
+        if (backupCodes is null)
+        {
+            return;
+        }
+
+        var result = await JS.CopyTextAsync(string.Join('\n', backupCodes), NotificationService, "已複製備用碼", "複製備用碼時發生未預期的錯誤，請手動抄下。");
+        if (result.Error is { } ex)
+        {
+            Logger.LogError(ex, "Copying two-factor backup codes failed.");
+        }
+        else if (result.Copied)
+        {
+            Logger.LogInformation("Two-factor backup codes copied. Count={Count}", backupCodes.Count);
+        }
+    });
+
+    /// <summary>「下載文字檔」（0.10.70 起）：在瀏覽器裡產生 UTF-8 文字檔，不經伺服器。日誌只記動作，不寫碼。</summary>
+    private Task DownloadBackupCodesAsync() => RunAsync(async () =>
+    {
+        if (backupCodes is null)
+        {
+            return;
+        }
+
+        var now = DateTime.Now;
+        var content = System.Text.Encoding.UTF8.GetPreamble()
+            .Concat(System.Text.Encoding.UTF8.GetBytes(BuildBackupCodesFile(account, backupCodes, now, NavigationManager.BaseUri)))
+            .ToArray();
+        await JS.DownloadFileAsync(BackupCodesFileName(account, now), content, "text/plain;charset=utf-8");
+        Logger.LogInformation("Two-factor backup codes downloaded. Count={Count}", backupCodes.Count);
+    });
+
+    internal static string BackupCodesFileName(string account, DateTime now)
+        => $"備用碼-{account}-{now.ToString(DisplayFormats.Date, System.Globalization.CultureInfo.InvariantCulture)}.txt";
+
+    internal static string BuildBackupCodesFile(string account, IReadOnlyList<string> codes, DateTime now, string site)
+    {
+        var lines = new List<string>
+        {
+            "兩步驟驗證備用碼",
+            $"網站：{site}",
+            $"帳號：{account}",
+            $"產生時間：{now.ToString(DisplayFormats.DateTime, System.Globalization.CultureInfo.InvariantCulture)}",
+            string.Empty,
+            "手機遺失或不在身邊時，登入時用一組備用碼代替驗證碼。每組只能用一次；重新產生後這些碼全部失效。",
+            "請存在安全的地方（例如密碼管理工具），不要和密碼放在一起。",
+            string.Empty,
+        };
+        lines.AddRange(codes);
+        return string.Join("\r\n", lines) + "\r\n";
+    }
 
     /// <summary>看完備用碼：剛啟用的話工作階段版本已換掉，換發這台的登入再回個人資料頁；只是重新產生就留在這頁。</summary>
     private Task ContinueAsync() => RunAsync(async () =>

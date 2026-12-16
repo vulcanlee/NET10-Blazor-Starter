@@ -85,7 +85,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
         private List<AiCallLogAdapterModel> items = [];
         private IEnumerable<AiCallLogAdapterModel> selectedRows = [];
-        private bool batchDeleting;
+        private readonly BatchDeleteProgress batchDelete = new();
 
         /// <summary>從 Token 用量明細帶過來的呼叫識別碼；有值時載入後自動開啟該筆明細。</summary>
         [Parameter]
@@ -466,8 +466,7 @@ namespace MyProject.Web.Client.Views.Analytics
                     return;
                 }
 
-                batchDeleting = true;
-                var outcome = await BatchDelete.RunAsync(selected, x => x.Id.ToString(), Describe, x => Api.DeleteAsync(x.Id), logger);
+                var outcome = await BatchDelete.RunAsync(selected, x => x.Id.ToString(), Describe, x => Api.DeleteAsync(x.Id), logger, batchDelete);
                 BatchDelete.Notify(notificationService, outcome);
                 await ReloadFilterOptionsAsync();
                 await ReloadAsync();
@@ -479,7 +478,7 @@ namespace MyProject.Web.Client.Views.Analytics
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
 
             static string Describe(AiCallLogAdapterModel x) => $"{x.OccurredAt:yyyy-MM-dd HH:mm:ss}「{x.Operation}」";

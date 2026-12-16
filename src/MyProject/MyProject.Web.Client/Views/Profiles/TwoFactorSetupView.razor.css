@@ -65,3 +65,8 @@
     grid-template-columns: repeat(2, max-content);
     margin: 0.75rem 0 1rem;
 }
+
+/* 備用碼的複製與下載（0.10.70 起）：在碼清單與「我已保存，繼續」之間。 */
+.tfa-save {
+    margin-bottom: 0.75rem;
+}

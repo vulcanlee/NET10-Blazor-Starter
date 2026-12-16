@@ -62,6 +62,23 @@ public static class ViewNotification
         }
     }
 
+    /// <summary>刪除後提示卡上的動作按鈕文字。</summary>
+    public const string UndoLabel = "復原";
+
+    /// <summary>
+    /// 軟刪除成功（0.10.70 起，可用性報告 S6，使用者 2026/12/15 決定）：與 <see cref="Success"/> 同一張綠色提示卡，多一個「復原」按鈕，
+    /// 停留 <see cref="ToastHost.UndoDurationSeconds"/> 秒、換頁時收起。<paramref name="undo"/> 一般是 <see cref="DeleteUndo.For{TKey}"/>
+    /// （逐筆呼叫該頁的還原 API、顯示結果、重讀清單）。只用在刪了還能還原的頁面（分類、團隊、專案、使用者、角色與 CRUD 產生的模組）；
+    /// 永久刪除不要用（<c>RecoveryConventionTests</c> 守門）。畫面上沒有提示卡時退回一般的成功通知（沒有「復原」）。
+    /// </summary>
+    public static void Deleted(NotificationService notificationService, string description, Func<Task> undo)
+    {
+        if (!ToastHost.TryShow(notificationService, ToastKind.Success, description, UndoLabel, undo))
+        {
+            Open(notificationService, BuildSuccessConfig(description));
+        }
+    }
+
     /// <summary>沒有提示卡時，AntDesign 成功通知的停留秒數（AntDesign 預設 4.5 秒）。</summary>
     internal const double SuccessDurationSeconds = 8;
 

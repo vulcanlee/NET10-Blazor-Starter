@@ -79,7 +79,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         private List<ExceptionLogAdapterModel> exceptionLogAdapterModels = [];
         private IEnumerable<ExceptionLogAdapterModel> selectedRows = [];
-        private bool batchDeleting;
+        private readonly BatchDeleteProgress batchDelete = new();
 
         // 明細窗：清單放不下的欄位與完整堆疊都在這裡看。開窗當下才向伺服器讀堆疊。
         private bool detailVisible;
@@ -371,8 +371,7 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                batchDeleting = true;
-                var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), Describe, x => Api.DeleteAsync(x.Id), logger);
+                var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), Describe, x => Api.DeleteAsync(x.Id), logger, batchDelete);
                 BatchDelete.Notify(notificationService, outcome);
                 await ReloadAsync();
             }
@@ -383,7 +382,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
 
             static string Describe(ExceptionLogAdapterModel x) => $"{x.LastOccurredAt:yyyy-MM-dd HH:mm:ss} {x.ShortExceptionType}";

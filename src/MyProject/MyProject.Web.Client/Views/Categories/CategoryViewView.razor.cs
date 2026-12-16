@@ -71,7 +71,7 @@ namespace MyProject.Web.Client.Views.Categories
 
         List<CategoryAdapterModel> categoryAdapterModels = new();
         IEnumerable<CategoryAdapterModel> selectedRows = [];
-        bool batchDeleting;
+        readonly BatchDeleteProgress batchDelete = new();
         List<string> availableTeams = new();
 
         /// <summary>
@@ -390,7 +390,8 @@ namespace MyProject.Web.Client.Views.Categories
 
             Logger.LogInformation("Category delete completed. CategoryId={CategoryId}", categoryAdapterModel.Id);
 
-            ViewNotification.Success(NotificationService, "刪除成功");
+            ViewNotification.Deleted(NotificationService, $"已刪除「{categoryAdapterModel.Name}」",
+                DeleteUndo.For([categoryAdapterModel.Id], Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
 
             await ReloadAsync();
         }
@@ -406,10 +407,10 @@ namespace MyProject.Web.Client.Views.Categories
                     return;
                 }
 
-                batchDeleting = true;
                 var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Name,
-                    x => Api.DeleteAsync(x.Id), Logger);
-                BatchDelete.Notify(NotificationService, outcome);
+                    x => Api.DeleteAsync(x.Id), Logger, batchDelete);
+                BatchDelete.Notify(NotificationService, outcome,
+                    DeleteUndo.For(outcome.DeletedFrom(items).Select(x => x.Id).ToList(), Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -419,7 +420,7 @@ namespace MyProject.Web.Client.Views.Categories
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
         }
 

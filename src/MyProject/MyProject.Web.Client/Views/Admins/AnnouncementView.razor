@@ -19,7 +19,7 @@ else
             <div class="announcement-toolbar-right">
                 <ToolbarIconButton Title="新增" Icon="add" OnClick="OnAddAsync" />
                 <ToolbarIconButton Title="重新整理" Icon="refresh" OnClick="@(async () => await OnRefreshAsync())" />
-                <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
+                <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                    OnClick="@(async () => await OnBatchDeleteAsync())" />
             </div>
         </div>

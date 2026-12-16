@@ -47,7 +47,7 @@ else
                     圖示用 classic Material Icons 世代的名稱。Icon 打錯只會渲染成破圖方塊，
                     而且沒有任何守門測試會抓到（MenuIconTests 只管 Menu.json），改動時請目視確認。
                 *@
-                <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
+                <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                    OnClick="@(async () => await OnBatchDeleteAsync())" />
                 <ToolbarIconButton Title="@($"清除 {PurgeDays} 天未再發生的紀錄")" Icon="delete_sweep"
                                    OnClick="@(async () => await OnPurgeAsync())" />

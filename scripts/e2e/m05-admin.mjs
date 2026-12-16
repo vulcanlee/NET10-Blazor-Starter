@@ -95,7 +95,7 @@ try {
   await waitForToast(page, `已啟用「${account}」`);
   await clickRowAction(page, account, '刪除');
   await confirm(page, '刪除');
-  await waitForToast(page, '刪除成功');
+  await waitForToast(page, `已刪除「${account}」`);
   await clickToolbar(page, '顯示已刪除');
   await page.locator('.ant-table-row', { hasText: account }).first().waitFor();
   await clickRowAction(page, account, '還原');

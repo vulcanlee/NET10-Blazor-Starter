@@ -57,7 +57,7 @@ namespace MyProject.Web.Client.Views.Admins
 
         List<RoleViewAdapterModel> roleViewAdapterModels = new();
         IEnumerable<RoleViewAdapterModel> selectedRows = [];
-        bool batchDeleting;
+        readonly BatchDeleteProgress batchDelete = new();
 
         string modalTitle = "角色維護";
         bool modalVisible = false;
@@ -281,7 +281,8 @@ namespace MyProject.Web.Client.Views.Admins
 
             logger.LogInformation("Role view delete completed. RoleViewId={RoleViewId}", roleViewAdapterModel.Id);
 
-            ViewNotification.Success(notificationService, "刪除成功");
+            ViewNotification.Deleted(notificationService, $"已刪除「{roleViewAdapterModel.Name}」",
+                DeleteUndo.For([roleViewAdapterModel.Id], Api.RestoreAsync, () => ReloadAsync(), notificationService, logger));
 
             await ReloadAsync();
         }
@@ -297,10 +298,10 @@ namespace MyProject.Web.Client.Views.Admins
                     return;
                 }
 
-                batchDeleting = true;
                 var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Name,
-                    x => Api.DeleteAsync(x.Id), logger);
-                BatchDelete.Notify(notificationService, outcome);
+                    x => Api.DeleteAsync(x.Id), logger, batchDelete);
+                BatchDelete.Notify(notificationService, outcome,
+                    DeleteUndo.For(outcome.DeletedFrom(items).Select(x => x.Id).ToList(), Api.RestoreAsync, () => ReloadAsync(), notificationService, logger));
                 await ReloadAsync();
             }
             catch (Exception ex)
@@ -310,7 +311,7 @@ namespace MyProject.Web.Client.Views.Admins
             }
             finally
             {
-                batchDeleting = false;
+                batchDelete.Finish();
             }
         }
 

@@ -91,7 +91,7 @@ else
             <Button Danger Disabled="@(purgeBeforeDate is null)"
                     OnClick="@(async () => await OnPurgeAsync())">批次清除</Button>
             @* 0.9.132 起：勾選後出現。 *@
-            <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
+            <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                OnClick="@(async () => await OnBatchDeleteAsync())" />
             @* 0.9.169 起：勾選後可合併匯出成一份 PDF。 *@
             @if (selectedRows.Any())

@@ -23,7 +23,7 @@ else
                                    OnClick="@(async () => await OnBackupNowAsync())" />
                 <ToolbarIconButton Title="重新整理" Icon="refresh"
                                    OnClick="@(async () => await OnRefreshAsync())" />
-                <BatchDeleteButton Count="@selectedRows.Count()" Busy="@batchDeleting"
+                <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                    OnClick="@(async () => await OnBatchDeleteAsync())" />
             </div>
         </div>

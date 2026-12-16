@@ -51,7 +51,7 @@ public partial class __Name__ViewView
 
     private List<__Name__AdapterModel> records = [];
     private IEnumerable<__Name__AdapterModel> selectedRows = [];
-    private bool batchDeleting;
+    private readonly BatchDeleteProgress batchDelete = new();
     /// <summary>「異動歷程」對話窗（0.9.173 起），由每列的 AuditHistoryButton 叫出。</summary>
     private AuditHistoryDialog historyDialog = default!;
 #IF TEAMS
@@ -505,7 +505,17 @@ public partial class __Name__ViewView
                 return;
             }
 
-            await ShowResultAsync(await Api.DeleteAsync(record.Id), "刪除成功");
+            var result = await Api.DeleteAsync(record.Id);
+            if (!result.Success)
+            {
+                ViewNotification.Error(NotificationService, result.Message);
+                return;
+            }
+
+            // 軟刪除：提示卡上有「復原」（逐筆呼叫還原 API、重讀清單；見 Commons/DeleteUndo.cs）。
+            ViewNotification.Deleted(NotificationService, $"已刪除「{record.Name}」",
+                DeleteUndo.For([record.Id], Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -525,10 +535,10 @@ public partial class __Name__ViewView
                 return;
             }
 
-            batchDeleting = true;
             var outcome = await BatchDelete.RunAsync(items, x => x.Id.ToString(), x => x.Name,
-                x => Api.DeleteAsync(x.Id), Logger);
-            BatchDelete.Notify(NotificationService, outcome);
+                x => Api.DeleteAsync(x.Id), Logger, batchDelete);
+            BatchDelete.Notify(NotificationService, outcome,
+                DeleteUndo.For(outcome.DeletedFrom(items).Select(x => x.Id).ToList(), Api.RestoreAsync, () => ReloadAsync(), NotificationService, Logger));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -538,7 +548,7 @@ public partial class __Name__ViewView
         }
         finally
         {
-            batchDeleting = false;
+            batchDelete.Finish();
         }
     }
 

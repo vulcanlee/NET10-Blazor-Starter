@@ -108,6 +108,32 @@ body:has(.ant-modal-root.ant-modal-open) .app-toasts {
     width: 28px;
 }
 
+/* 卡上的動作按鈕（0.10.70 起，例如刪除後的「復原」）：文字按鈕、主色字，與 ✕ 並排。 */
+.app-toast-action {
+    align-self: center;
+    background: transparent;
+    border: 1px solid var(--toast-line);
+    border-radius: var(--app-radius-pill);
+    color: var(--app-text);
+    cursor: pointer;
+    flex: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.5;
+    padding: 2px 12px;
+    white-space: nowrap;
+}
+
+.app-toast-action:hover:not(:disabled),
+.app-toast-action:focus-visible {
+    background: var(--app-accent-soft);
+}
+
+.app-toast-action:disabled {
+    color: var(--app-muted);
+    cursor: default;
+}
+
 .app-toast-close:hover,
 .app-toast-close:focus-visible {
     background: var(--app-accent-soft);

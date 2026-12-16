@@ -1,8 +1,8 @@
 ﻿# 建立一個新 CRUD 操作網頁
 
-- 文件版本：3.5
+- 文件版本：3.6
 - 文件狀態：已實作
-- 現行系統版本：0.10.69
+- 現行系統版本：0.10.70
 - 首次實作版本：—（未追溯，約 0.1.x 初始腳手架）
 - 最後核對日期：2026/12/15
 
@@ -75,6 +75,7 @@ pwsh ./scripts/New-CrudModule.ps1 -Name Equipment -DisplayName 設備清單
 產出的 WASM 檢視已照下列兩條規則寫好，補欄位時要維持（速查 §6.33）：
 
 - ⚠️ 日期時間欄位一律指定 `Format="@DisplayFormats.DateTime"`（只有日期用 `DisplayFormats.Date`，欄寬 150／110）：不指定時用的是瀏覽器內建的格式；全站的日期、每頁筆數、按鈕用語與圖示見《介面視覺設計規範》§10 的用語與格式表（0.10.69 起，`DisplayConsistencyConventionTests` 守門）。
+- ⚠️ 刪除成功用 `ViewNotification.Deleted`（提示卡上有「復原」，`DeleteUndo.For` 逐筆呼叫還原 API），「刪除選取」用頁面的 `BatchDeleteProgress batchDelete` 同時傳給 `<BatchDeleteButton Progress>` 與 `BatchDelete.RunAsync`（顯示「刪除中 n／N」與「停止」）；樣板已照做，改寫時不要拿掉（`RecoveryConventionTests` 守門，0.10.70 起）。
 - ⚠️ `isAccessChecked = true` 要等「決定勾選欄（`<Selection />`）要不要出現」的權限與選項都拿到之後才設：表格先畫出來、之後才加上 `<Selection />`，AntDesign 會在 `Selection.Dispose` 丟 `NullReferenceException`（頁面出現錯誤列）。
 
 0.10.15 起另有兩條「畫面選項資料一致性」的規則（速查 §6.33 第 126～128 點），新增下拉選項時照做：

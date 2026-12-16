@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AntDesign;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MyProject.Web.Components.Commons;
 
@@ -96,6 +97,64 @@ public sealed class ToastHostTests : ComponentTestBase
         ViewNotification.Success(notificationService, "新增成功");
 
         container.WaitForAssertion(() => Assert.NotEmpty(container.FindAll(".ant-notification-notice-icon-success")));
+    }
+
+    /// <summary>刪除後的「復原」（0.10.70 起，可用性報告 S6，使用者 2026/12/15 決定）：綠色卡多一個按鈕、停留 15 秒，按下執行一次後移除卡片。</summary>
+    [Fact]
+    public void Deleted_ShouldShowAnUndoButton_StayLonger_AndRunTheActionOnce()
+    {
+        var notificationService = Services.GetRequiredService<NotificationService>();
+        var host = Render<ToastHost>();
+        var release = new TaskCompletionSource();
+        var runs = 0;
+
+        ViewNotification.Deleted(notificationService, "已刪除「研發」", async () =>
+        {
+            runs++;
+            await release.Task;
+        });
+
+        host.WaitForAssertion(() => Assert.Equal("復原", host.Find(".app-toast-action").TextContent.Trim()));
+        Assert.Contains("app-toast-success", host.Find(".app-toast").ClassName);
+        Assert.Contains($"animation-duration: {ToastHost.UndoDurationSeconds}s", host.Find(".app-toast").GetAttribute("style"));
+
+        host.Find(".app-toast-action").Click();
+        host.WaitForAssertion(() => Assert.Equal("復原中…", host.Find(".app-toast-action").TextContent.Trim()));
+        Assert.True(host.Find(".app-toast-action").HasAttribute("disabled"));
+        host.Find(".app-toast-action").Click();
+
+        host.InvokeAsync(release.SetResult);
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".app-toast")));
+        Assert.Equal(1, runs);
+    }
+
+    [Fact]
+    public void Navigation_ShouldDropCardsWithAnAction_ButKeepPlainOnes()
+    {
+        var notificationService = Services.GetRequiredService<NotificationService>();
+        var host = Render<ToastHost>();
+        ViewNotification.Deleted(notificationService, "已刪除「研發」", () => Task.CompletedTask);
+        ViewNotification.Success(notificationService, "修改成功");
+        host.WaitForAssertion(() => Assert.Equal(2, host.FindAll(".app-toast").Count));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/Team");
+
+        host.WaitForAssertion(() => Assert.Equal("修改成功", host.Find(".app-toast-text").TextContent.Trim()));
+        Assert.Empty(host.FindAll(".app-toast-action"));
+    }
+
+    [Fact]
+    public async Task WithoutTheHost_DeletedShouldFallBackToAPlainSuccessNotification()
+    {
+        var notificationService = Services.GetRequiredService<NotificationService>();
+        Render<ToastHost>();
+        await DisposeComponentsAsync();
+        var container = Render<AntContainer>();
+
+        ViewNotification.Deleted(notificationService, "已刪除「研發」", () => Task.CompletedTask);
+
+        container.WaitForAssertion(() => Assert.NotEmpty(container.FindAll(".ant-notification-notice-icon-success")));
+        Assert.DoesNotContain("復原", container.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
