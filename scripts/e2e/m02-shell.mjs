@@ -77,13 +77,13 @@ try {
   await page.getByRole('button', { name: /儲\s*存/ }).click();
   await page.locator('.user-menu-name', { hasText: /^support$/ }).waitFor({ timeout: 15000 });
 
-  // W4：操作說明窗：七個章節、相關頁面。
+  // W4：操作說明窗：「一分鐘看懂」（0.10.72 起打開時先看它）、「全部」與七個章節。
   await page.locator('.page-help-button').click();
   await page.locator('.page-help-modal .page-help-nav-item').first().waitFor({ timeout: 15000 });
   const helpSections = await page.locator('.page-help-modal .page-help-nav-item').count();
   await screenshot(page, 'W4-help');
   await page.keyboard.press('Escape');
-  recorder.add('W4', '操作說明窗', helpSections === 8, `目錄項目 ${helpSections} 個（「全部」＋七個章節）`);
+  recorder.add('W4', '操作說明窗', helpSections === 9, `目錄項目 ${helpSections} 個（「一分鐘看懂」＋「全部」＋七個章節）`);
 
   // W5：通知：伺服器端新增一則給 support 的通知，打開鈴鐺看得到，點下去標為已讀並導到連結。
   const support = query("SELECT Id FROM MyUser WHERE Account = 'support'")[0].Id;

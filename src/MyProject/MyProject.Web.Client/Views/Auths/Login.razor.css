@@ -268,6 +268,14 @@
     line-height: 1.6;
 }
 
+/* 欄位下方的說明（重設密碼的密碼規則，0.10.72 起）：與上面的提示字同一套顏色與字級。 */
+.field-hint {
+    margin: 6px 0 0;
+    color: var(--login-muted);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+
 .login-button,
 .google-login-button {
     box-sizing: border-box;

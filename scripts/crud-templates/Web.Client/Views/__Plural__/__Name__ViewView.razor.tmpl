@@ -167,7 +167,7 @@ else
     @* 換頁攔截：視窗開著而且有未儲存的變更時，返回鍵、側邊選單先問；關分頁出瀏覽器提示（UnsavedChangesGuard）。 *@
     <UnsavedChangesGuard IsDirty="@(() => modalVisible && !formLoad.IsLoading && dirtyTracker.IsDirty(CurrentRecord))" OnDiscard="DiscardForNavigation" />
 
-    <Modal Title="@modalTitle"
+    <Modal TitleTemplate="@DialogHelpButton.Title(modalTitle, "新增／修改視窗")"
            Class="form-modal"
            @bind-Visible="@modalVisible"
            Keyboard="true"

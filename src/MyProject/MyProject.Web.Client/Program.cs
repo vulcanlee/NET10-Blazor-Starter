@@ -35,6 +35,8 @@ public static class ClientProgram
         builder.Services.AddScoped<UnsavedChanges>();
         // 清單條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到清單時條件還在；登出、登入整頁重新載入時清掉。
         builder.Services.AddScoped<ListQueryNavigator>();
+        // 從編輯窗打開操作說明（0.10.72 起，可用性報告 S5）：DialogHelpButton → 版面上的說明窗。
+        builder.Services.AddScoped<PageHelpLauncher>();
         builder.Services.AddScoped<ClientSession>();
         // 瀏覽器的連線狀態（0.10.11 起，WASM 遷移 M12）：離線提示列、ApiClient 的離線訊息。
         builder.Services.AddScoped<ClientConnectivity>();

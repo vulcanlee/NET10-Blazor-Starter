@@ -80,12 +80,14 @@
   那是系統行為不是使用者意圖。詳見 [登入與帳號流程 PRD](登入與帳號流程-prd.md)。
   - ⚠️ **版面層級**（0.4.44 修正）：`.top-row` 帶 `z-index` 即建立 stacking context，選單自己的 `z-index: 20` 只在其內部有效，整個頂部列是以 `.top-row` 的數值參與根層級堆疊。該值必須高於 AntDesign 表格的固定欄／sticky 標頭（2–4），否則「關於」「登出」會被有固定「操作」欄的頁面蓋住。詳見 [開發慣例與限制速查 §6.2](../architecture/開發慣例與限制速查.md)。
 - **頂欄「操作說明」按鈕**（0.9.66 起，0.9.67 對齊 ReviewSkills.AI；0.10.9 起是 `MyProject.Web.Client/Commons/ClientPageHelpDialog`，內容經 `GET api/v1/shell/help`）：頁名右側一顆 28px 透明圓形 `help_outline` 圖示鈕
-  （滑鼠提示「這個畫面怎麼用？」），開啟近滿版的「〈頁名〉・操作說明」對話窗 —— 左側說明目錄（全部／一～七），右側內容。
-  - 點「全部」顯示前言（頁名、簡介、提醒框、「一分鐘看懂這一頁」）與全部章節；點單一章節只顯示該章節（篩選，不是捲動），切換時內容捲回頂端。每次開啟都回到「全部」。
+  （滑鼠提示「這個畫面怎麼用？」），開啟近滿版的「〈頁名〉・操作說明」對話窗 —— 左側說明目錄（一分鐘看懂／全部／一～七，0.10.72 起最上面有「搜尋全部說明」），右側內容。
+  - 每次開啟先顯示「一分鐘看懂」（前言：頁名、簡介、提醒框、「一分鐘看懂這一頁」；0.10.72 起，之前每次開啟回到「全部」）；點「全部」顯示前言與全部章節；點單一章節只顯示該章節（篩選，不是捲動），切換時內容捲回頂端。
+  - **搜尋全部說明**（0.10.72 起，可用性報告 S5）：`GET api/v1/shell/help/search?q=`（1～50 字），**只找此人看得到的頁面**（與相關頁面同一套判斷）；結果「頁名 › 章節 › 小節」＋命中處前後文，最多 30 筆。點結果在窗內看那一段；別頁的說明上方有「前往這一頁」與「回到本頁說明」。
+  - **編輯窗的說明鈕**（0.10.72 起）：要填資料的編輯窗（分類、團隊、專案、使用者〔新增／修改、複製〕、角色、公告、AI 提示詞、系統參數，以及 CRUD 產生器產生的頁面）標題後面有 `help_outline` 小圖示（「這個視窗怎麼填？」），打開這一頁說明第三段裡那個視窗的小節，說明窗疊在編輯窗上，關掉回到編輯窗、輸入還在。
   - 「六、相關頁面」以卡片呈現，點名稱會先關窗再導頁；**使用者無權進入的頁面不顯示**。
   - **字體大小**（0.9.121 起）：標題列右側「字體 小／中／大」，內文與左側目錄（字級與寬度）一起縮放（0.9.124 起內文約 14／16／20px，預設「中」；0.9.121～0.9.123 為 13／14／17px）。
     選擇記在這個瀏覽器（localStorage `app.helpFontSize`），所有頁面的說明窗共用；換電腦、換瀏覽器或讀不到時回到「中」。
-  - 目前路由沒有登記說明時不顯示按鈕；切換頁面時對話窗自動關閉。窄視窗（≤640px）頁名與按鈕整組隱藏（與 ReviewSkills.AI 一致）；若開著窗縮小視窗，對話窗改為滿版、章節導覽改為橫向一排。
+  - 目前路由沒有登記說明時不顯示按鈕；切換頁面時對話窗自動關閉（0.10.72 起只看路徑，清單把條件寫回網址不關）。窄視窗（≤640px）頁名與按鈕整組隱藏（與 ReviewSkills.AI 一致）；若開著窗縮小視窗，對話窗改為滿版、章節導覽改為橫向一排。
   - 涵蓋登入後的 26 個頁面（23 個選單頁＋`/ChangePassword`、`/Profile`、`/TwoFactorSetup`；0.9.66 起始時為 14 個）；內容與規則見 [開發慣例與限制速查 §6.14](../architecture/開發慣例與限制速查.md)。
 - 「關於」對話窗（`ClientMainLayout.razor` 之 `about-modal`）：以 AntDesign `Modal`（寬 520、無 Footer）呈現六列唯讀系統資訊。
 
@@ -143,7 +145,7 @@
 - 手動驗收（RWD）：視窗縮至 400px 寬，歡迎列改直向、儀表板卡片改單欄、快速入口滿版，頁面不出現水平捲軸。
 - 手動驗收（關於）：點右上角使用者名稱 →「關於」，對話窗顯示六列資訊，系統版本須與 `appsettings.json` 之 `SystemVersion` 一致；關閉後再次開啟，「已運作時間」應有增加。
 - `MyProject.Tests/PageHelpCatalogTests.cs`：每個 `@page` 都登記說明或明列排除理由、索引與檔案雙向一致、七段章節、頁名＝索引＝選單、「一分鐘看懂」六標籤、第三段四欄表頭、常見問題（≥3 題且以「還是解決不了怎麼辦？」結尾）、相關頁可解析、UTF-8 BOM、csproj 複製規則；`PageHelpParsingTests.cs`、`HelpMarkdownRendererTests.cs` 覆蓋解析、比對、權限過濾與管線；`PageHelpFontSizesTests.cs`（0.9.121 起）覆蓋字體大小的存值往返、讀不到或無效回「中」、選項依小／中／大排列。
-- 手動驗收（操作說明）：在各頁按頁名旁的「?」，滑鼠提示「這個畫面怎麼用？」、標題為「〈頁名〉・操作說明」；切換章節（內容捲回頂端）、Esc 關窗；視窗縮至 640px 以下時頁名與按鈕不顯示；以非管理員登入，相關頁面不出現管理頁；開窗後點相關頁卡片會關窗並導頁。
+- 手動驗收（操作說明）：在各頁按頁名旁的「?」，滑鼠提示「這個畫面怎麼用？」、標題為「〈頁名〉・操作說明」；切換章節（內容捲回頂端）、Esc 關窗；視窗縮至 640px 以下時頁名與按鈕不顯示；以非管理員登入，相關頁面不出現管理頁；開窗後點相關頁卡片會關窗並導頁。 0.10.72 起：開窗先看到「一分鐘看懂」；搜尋「鎖定」，管理員結果有使用者管理、一般使用者沒有；點別頁結果出現「前往這一頁」並可導頁；在分類「新增」窗打字後按標題旁的說明鈕，說明窗疊在上面只顯示「新增／修改分類視窗」，關掉後輸入還在。
 - 權限判定來源之測試見 `PermissionCheckerTests.cs`（詳「紀錄分類與團隊權控 PRD」）。
 
 ## 八、相關程式與文件
@@ -158,7 +160,7 @@
 - `src/MyProject/MyProject.Web.Client/Layout/ClientNavMenu.razor`、`ClientSidebarMenuNode.razor`、`ClientMenuItem.cs`（0.10.9 起；Server 版 `NavMenu`／`SidebarMenuNode` 已刪除）
 - `src/MyProject/MyProject.Web.Client/Layout/ClientMainLayout.razor`（使用者選單與「關於」對話窗）
 - `src/MyProject/MyProject.Web.Client/Layout/ClientMainLayout.razor.cs`（`OnAboutClick`、`ResolvePageTitle`）
-- `src/MyProject/MyProject.Web.Client/Commons/ClientPageHelpDialog.razor`／`.razor.cs`／`.razor.css`（操作說明對話窗）；`src/MyProject/MyProject.Web/Shell/PageHelpMarkdownParser.cs`、`HelpMarkdownRenderer.cs`（0.10.9 以前在 `Components/Commons/`）（伺服器端解析與轉 HTML）
+- `src/MyProject/MyProject.Web.Client/Commons/ClientPageHelpDialog.razor`／`.razor.cs`／`.razor.css`（操作說明對話窗）；`src/MyProject/MyProject.Web/Shell/PageHelpMarkdownParser.cs`、`HelpMarkdownRenderer.cs`（0.10.9 以前在 `Components/Commons/`）（伺服器端解析與轉 HTML）；`PageHelpSearch.cs`（0.10.72 起，全文搜尋）；`src/MyProject/MyProject.Web.Client/Commons/DialogHelpButton.razor`、`PageHelpLauncher.cs`（0.10.72 起，編輯窗的說明鈕）
 - `src/MyProject/MyProject.Web/Shell/PageHelpService.cs`（0.10.9 以前在 `Components/Layout/`）、`src/MyProject/MyProject.Web/Datas/HelpTopics.json`、`Datas/Help/*.md`
 - `src/MyProject/MyProject.Web/Health/SystemStartupState.cs`（啟動時間來源）
 - `src/MyProject/MyProject.Models/Others/PermissionRules.cs`（`CanAccessPage`；0.10.9 前在 `AuthenticationStateHelper`）

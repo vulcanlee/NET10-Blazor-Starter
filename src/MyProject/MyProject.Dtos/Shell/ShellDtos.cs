@@ -97,6 +97,35 @@ public class HelpSectionDto
     public string Heading { get; set; } = string.Empty;
 
     public string Html { get; set; } = string.Empty;
+
+    /// <summary>章節裡的 <c>### </c> 小節（0.10.72 起）：對話窗的說明鈕與搜尋結果直接開到某一小節。</summary>
+    public List<HelpSubsectionDto> Subsections { get; set; } = [];
+}
+
+/// <summary>章節裡的一個小節（0.10.72 起），HTML 已在伺服器端轉好。</summary>
+public class HelpSubsectionDto
+{
+    public string Heading { get; set; } = string.Empty;
+
+    public string Html { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// <c>GET /api/v1/shell/help/search?q=…</c> 的一筆結果（0.10.72 起）：只含目前使用者看得到的頁面。
+/// <see cref="Section"/> 空字串表示開頭摘要（「一分鐘看懂這一頁」那一段）；<see cref="Subsection"/> 是 null 表示章節開頭、不在任何小節裡。
+/// </summary>
+public class HelpSearchHitDto
+{
+    public string Route { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Section { get; set; } = string.Empty;
+
+    public string? Subsection { get; set; }
+
+    /// <summary>命中處前後的純文字片段（已去掉 Markdown 符號；前後被截掉時加「…」）。</summary>
+    public string Snippet { get; set; } = string.Empty;
 }
 
 public class HelpRelatedPageDto
