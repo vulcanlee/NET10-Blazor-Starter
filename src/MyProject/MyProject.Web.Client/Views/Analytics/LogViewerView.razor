@@ -71,8 +71,8 @@ else
         </div>
 
         <div class="log-view-text-filters">
-            <div><Input @bind-Value="keyword" Placeholder="關鍵字（比對整筆原始內容）" /></div>
-            <div><Input @bind-Value="traceCode" Placeholder="錯誤追蹤碼" /></div>
+            <div><Input @bind-Value="keyword" Placeholder="關鍵字（比對整筆原始內容）" OnPressEnter="@(async _ => await OnQueryAsync())" /></div>
+            <div><Input @bind-Value="traceCode" Placeholder="錯誤追蹤碼" OnPressEnter="@(async _ => await OnQueryAsync())" /></div>
         </div>
 
         @if (string.IsNullOrWhiteSpace(statusMessage) == false)

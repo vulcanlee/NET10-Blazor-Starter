@@ -79,6 +79,20 @@ namespace MyProject.Web.Client.Views.Analytics
         [Inject]
         public ILogger<LogViewerView> Logger { get; set; } = default!;
 
+        /// <summary>查詢條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到這頁時區間、等級、筆數、關鍵字與追蹤碼還在。</summary>
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
+        private ListQueryPage? listQuery;
+
+        /// <summary>
+        /// 這次查詢用的快速區間代碼（<see cref="LogQuickRanges"/>）；自訂起訖時是 null。記住的是代碼而不是算好的起訖：
+        /// 回到這頁時「最近 1 小時」要以現在重算，否則看到的是舊的時間窗。
+        /// </summary>
+        private string? activeQuickRange;
+
+        private static readonly string[] QuickRangeCodes = [LogQuickRanges.Last5Minutes, LogQuickRanges.Last15Minutes, LogQuickRanges.LastHour, LogQuickRanges.Today];
+
         private Table<LogEntryDto>? logTable;
 
         /// <summary>
@@ -186,6 +200,10 @@ namespace MyProject.Web.Client.Views.Analytics
                 return;
             }
 
+            // 回到這頁時條件還在（0.10.71 起）：網址或這次登入記住的條件；沒有時伺服器查最近 1 小時。
+            listQuery = ListQueryNavigator.Open();
+            var restoredRange = ApplyQuery(listQuery.Initial);
+
             var options = await Api.OptionsAsync();
             if (options.Success && options.Data is { } loaded)
             {
@@ -200,7 +218,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
             // 打開頁面的自動查詢不是使用者按的，不寫查詢稽核（開頁本身已有 Page.View）。
             // 起訖不帶：伺服器以它的「現在」查最近 1 小時，並把實際起訖寫回選擇器。
-            await OnQueryAsync(audit: false);
+            await OnQueryAsync(audit: false, quickRange: restoredRange);
         }
 
         /// <summary>快速區間：只改時間並立即查詢，等級、筆數、關鍵字、追蹤碼維持原值。起訖由伺服器以它的「現在」計算後寫回。</summary>
@@ -220,6 +238,27 @@ namespace MyProject.Web.Client.Views.Analytics
             await OnQueryAsync();
         }
 
+        /// <summary>目前的條件 → 網址（0.10.71 起）：快速區間記代碼，自訂起訖記時間；筆數是預設值時不寫。</summary>
+        private ListQueryState CurrentQuery() => new ListQueryState()
+            .Set("range", activeQuickRange)
+            .SetDateTime("from", activeQuickRange is null ? startTime : null).SetDateTime("to", activeQuickRange is null ? endTime : null)
+            .Set("level", minimumLevel)
+            .Set("take", takeCount == LogSearchRequestDto.DefaultTake ? null : takeCount.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Set(ListQueryState.KeywordKey, keyword).Set("trace", traceCode);
+
+        /// <summary>網址 → 工具列（0.10.71 起）；回傳記住的快速區間代碼（不認得的不用）。</summary>
+        private string? ApplyQuery(ListQueryState query)
+        {
+            startTime = query.GetDateTime("from");
+            endTime = query.GetDateTime("to");
+            minimumLevel = query.GetString("level");
+            takeCount = int.TryParse(query.GetString("take"), out var take) && take is >= 1 and <= LogSearchRequestDto.MaxTake ? take : LogSearchRequestDto.DefaultTake;
+            keyword = query.Keyword;
+            traceCode = query.GetString("trace");
+            var range = query.GetString("range");
+            return QuickRangeCodes.Contains(range) ? range : null;
+        }
+
         private async Task OnQueryAsync(bool audit = true, string? quickRange = null)
         {
             // 自訂起訖顛倒就不查（0.10.67 起，DateRangeRules）；快速區間由伺服器算，不會顛倒。
@@ -227,6 +266,9 @@ namespace MyProject.Web.Client.Views.Analytics
             {
                 return;
             }
+
+            activeQuickRange = quickRange;
+            listQuery?.Save(CurrentQuery());
 
             isLoading = true;
 

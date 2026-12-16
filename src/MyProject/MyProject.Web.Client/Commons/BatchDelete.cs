@@ -113,13 +113,26 @@ public static class BatchDelete
     /// <paramref name="progress"/>（0.10.70 起，頁面一律要傳，<c>RecoveryConventionTests</c> 守門）：每刪完一筆前進一格；
     /// 按了「停止」就不再刪下一筆，沒做的筆數放在 <see cref="BatchDeleteOutcome.Remaining"/>。
     /// </summary>
-    public static async Task<BatchDeleteOutcome> RunAsync<T>(
+    public static Task<BatchDeleteOutcome> RunAsync<T>(
         IReadOnlyList<T> items,
         Func<T, string> keyOf,
         Func<T, string> labelOf,
         Func<T, Task<VerifyRecordResult>> deleteOne,
         ILogger logger,
         BatchDeleteProgress? progress = null)
+        => RunCoreAsync(items, keyOf, labelOf, deleteOne, logger, progress, restore: false);
+
+    /// <summary>
+    /// 逐筆執行（刪除或還原，0.10.71 起共用）。日誌樣板依動作分開寫成常數（結構化日誌的樣板不可組字串）。
+    /// </summary>
+    internal static async Task<BatchDeleteOutcome> RunCoreAsync<T>(
+        IReadOnlyList<T> items,
+        Func<T, string> keyOf,
+        Func<T, string> labelOf,
+        Func<T, Task<VerifyRecordResult>> runOne,
+        ILogger logger,
+        BatchDeleteProgress? progress,
+        bool restore)
     {
         var succeeded = 0;
         var failures = new List<BatchDeleteFailure>();
@@ -139,7 +152,7 @@ public static class BatchDelete
             processed++;
             try
             {
-                var result = await deleteOne(item);
+                var result = await runOne(item);
                 if (result.Success)
                 {
                     succeeded++;
@@ -147,12 +160,28 @@ public static class BatchDelete
                     continue;
                 }
 
-                logger.LogInformation("Batch delete item rejected. ItemKey={ItemKey}, Message={Message}", keyOf(item), result.Message);
+                if (restore)
+                {
+                    logger.LogInformation("Batch restore item rejected. ItemKey={ItemKey}, Message={Message}", keyOf(item), result.Message);
+                }
+                else
+                {
+                    logger.LogInformation("Batch delete item rejected. ItemKey={ItemKey}, Message={Message}", keyOf(item), result.Message);
+                }
+
                 failures.Add(new BatchDeleteFailure(labelOf(item), result.Message));
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Batch delete item failed. ItemKey={ItemKey}", keyOf(item));
+                if (restore)
+                {
+                    logger.LogError(ex, "Batch restore item failed. ItemKey={ItemKey}", keyOf(item));
+                }
+                else
+                {
+                    logger.LogError(ex, "Batch delete item failed. ItemKey={ItemKey}", keyOf(item));
+                }
+
                 firstException ??= ex;
                 failures.Add(new BatchDeleteFailure(labelOf(item), UnexpectedReason));
             }
@@ -163,8 +192,17 @@ public static class BatchDelete
         }
 
         var remaining = items.Count - processed;
-        logger.LogInformation("Batch delete completed. Requested={Requested}, Succeeded={Succeeded}, Failed={Failed}, Remaining={Remaining}",
-            items.Count, succeeded, failures.Count, remaining);
+        if (restore)
+        {
+            logger.LogInformation("Batch restore completed. Requested={Requested}, Succeeded={Succeeded}, Failed={Failed}, Remaining={Remaining}",
+                items.Count, succeeded, failures.Count, remaining);
+        }
+        else
+        {
+            logger.LogInformation("Batch delete completed. Requested={Requested}, Succeeded={Succeeded}, Failed={Failed}, Remaining={Remaining}",
+                items.Count, succeeded, failures.Count, remaining);
+        }
+
         return new BatchDeleteOutcome(succeeded, failures, firstException) { Remaining = remaining, DeletedPositions = deletedPositions };
     }
 
@@ -223,16 +261,17 @@ public static class BatchDelete
         return sb.ToString();
     }
 
-    internal static string BuildResultText(BatchDeleteOutcome outcome)
+    /// <summary>結果文字；<paramref name="verb"/> 是「刪除」或「還原」（<see cref="BatchRestore"/>）。</summary>
+    internal static string BuildResultText(BatchDeleteOutcome outcome, string verb = "刪除")
     {
-        var stopped = outcome.Remaining > 0 ? $"其餘 {outcome.Remaining} 筆未刪除（已停止）" : null;
+        var stopped = outcome.Remaining > 0 ? $"其餘 {outcome.Remaining} 筆未{verb}（已停止）" : null;
         if (outcome.Failures.Count == 0)
         {
-            return stopped is null ? $"已刪除 {outcome.Succeeded} 筆" : $"已刪除 {outcome.Succeeded} 筆，{stopped}";
+            return stopped is null ? $"已{verb} {outcome.Succeeded} 筆" : $"已{verb} {outcome.Succeeded} 筆，{stopped}";
         }
 
         var sb = new StringBuilder();
-        sb.Append("已刪除 ").Append(outcome.Succeeded).Append(" 筆，").Append(outcome.Failures.Count).Append(" 筆未刪除：");
+        sb.Append('已').Append(verb).Append(' ').Append(outcome.Succeeded).Append(" 筆，").Append(outcome.Failures.Count).Append(" 筆未").Append(verb).Append('：');
         foreach (var failure in outcome.Failures.Take(MaxListed))
         {
             sb.Append('\n').Append("・").Append(failure.Label).Append("：").Append(failure.Reason);
@@ -246,6 +285,63 @@ public static class BatchDelete
         if (stopped is not null)
         {
             sb.Append('\n').Append(stopped);
+        }
+
+        return sb.ToString();
+    }
+}
+
+/// <summary>
+/// 已刪除清單的「還原選取」（0.10.71 起，可用性報告 S2，使用者 2026/12/16 決定）：流程與 <see cref="BatchDelete"/> 相同 ——
+/// 確認 → 逐筆呼叫該頁既有的單筆還原 API（規則與每筆一列的稽核留在原處）→ 「還原中 n／N」可停止 → 彙整通知。
+/// 進度與按鈕共用 <see cref="BatchDeleteProgress"/> 與 <see cref="BatchDeleteButton"/>（<c>Restore="true"</c>）。
+/// </summary>
+public static class BatchRestore
+{
+    /// <summary>確認窗：列出筆數與名稱（還原不是破壞性動作，用一般確認窗）。</summary>
+    public static Task<bool> AskAsync(ModalService modalService, IReadOnlyList<string> labels)
+        => ConfirmDialog.AskAsync(modalService, "確認還原", BuildConfirmContent(labels), "還原");
+
+    /// <summary>依序還原每一筆；參數同 <see cref="BatchDelete.RunAsync"/>（頁面一律要傳 <paramref name="progress"/>，<c>ListQueryStateConventionTests</c> 守門）。</summary>
+    public static Task<BatchDeleteOutcome> RunAsync<T>(
+        IReadOnlyList<T> items,
+        Func<T, string> keyOf,
+        Func<T, string> labelOf,
+        Func<T, Task<VerifyRecordResult>> restoreOne,
+        ILogger logger,
+        BatchDeleteProgress? progress = null)
+        => BatchDelete.RunCoreAsync(items, keyOf, labelOf, restoreOne, logger, progress, restore: true);
+
+    /// <summary>全部成功：成功通知「已還原 N 筆」；有失敗：錯誤通知列出原因；途中有例外：<see cref="ViewNotification.UnexpectedError"/>。</summary>
+    public static void Notify(NotificationService notificationService, BatchDeleteOutcome outcome)
+    {
+        var text = BatchDelete.BuildResultText(outcome, "還原");
+        if (outcome.Failures.Count == 0)
+        {
+            ViewNotification.Success(notificationService, text);
+        }
+        else if (outcome.FirstException is { } ex)
+        {
+            ViewNotification.UnexpectedError(notificationService, text, ex);
+        }
+        else
+        {
+            ViewNotification.Error(notificationService, text);
+        }
+    }
+
+    internal static string BuildConfirmContent(IReadOnlyList<string> labels)
+    {
+        var sb = new StringBuilder();
+        sb.Append("確定要還原以下 ").Append(labels.Count).Append(" 筆紀錄嗎？");
+        foreach (var label in labels.Take(BatchDelete.MaxListed))
+        {
+            sb.Append('\n').Append("・").Append(label);
+        }
+
+        if (labels.Count > BatchDelete.MaxListed)
+        {
+            sb.Append('\n').Append("…等共 ").Append(labels.Count).Append(" 筆");
         }
 
         return sb.ToString();

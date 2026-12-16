@@ -42,6 +42,10 @@ namespace MyProject.Web.Client.Views.Admins
         [Inject]
         public ILogger<RoleViewView> logger { get; set; } = default!;
 
+        /// <summary>清單條件的網址與記憶（0.10.71 起，可用性報告 S2）：回到清單時關鍵字、頁碼、排序與「顯示已刪除」還在。</summary>
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
         /// <summary>空白的權限矩陣（伺服器的 options；新增時用）。</summary>
         RolePermissionDto emptyPermission = new();
         List<string> availableTeams = new();
@@ -96,9 +100,12 @@ namespace MyProject.Web.Client.Views.Admins
         readonly FormLoadGate formLoad = new();
 
 
-        /// <summary>「資料保留與清理」頁的「前往」帶 <c>?deleted=1</c> 進來時為 true：一進頁面就顯示已刪除的資料（0.9.133 起）。</summary>
-        [Parameter]
-        public bool InitialShowDeleted { get; set; }
+        /// <summary>開頁時的清單條件（網址 → 這次登入記住的 → 預設）；欄位的 DefaultSortOrder 也用它。</summary>
+        ListQueryState initialQuery = new();
+        ListQueryPage? listQuery;
+
+        /// <summary>原本的預設排序：名稱由小到大（與預設相同的排序不寫進網址）。</summary>
+        static readonly ListSort DefaultSort = new(nameof(RoleViewAdapterModel.Name), SortDirection.Ascending);
 
         protected override async Task OnInitializedAsync()
         {
@@ -114,7 +121,13 @@ namespace MyProject.Web.Client.Views.Admins
             }
 
             // 0.10.60 起權限判定完就畫出框架，選項與清單平行讀（之前要等選項讀完才畫，內容區整片空白）。
-            showDeleted = InitialShowDeleted;
+            // 回到清單時條件還在（0.10.71 起）：網址或這次登入記住的關鍵字、頁碼、排序與「顯示已刪除」（含「資料保留與清理」頁帶的 ?deleted=1）。
+            listQuery = ListQueryNavigator.Open();
+            initialQuery = listQuery.Initial;
+            searchText = initialQuery.Keyword;
+            _pageIndex = initialQuery.Page;
+            (sortField, sortDirection) = initialQuery.Sort;
+            showDeleted = initialQuery.Deleted;
             isAccessChecked = true;
             await Task.WhenAll(LoadFormOptionsAsync(), ReloadAsync());
         }
@@ -142,6 +155,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             // 換頁、排序、搜尋、切換與刪除後都會走到這裡：勾選只在目前這一頁有效（0.9.132 起）。
             selectedRows = [];
+            listQuery?.Save(ListQueryState.ForList(searchText, _pageIndex, sortField, sortDirection, showDeleted, DefaultSort));
             logger.LogDebug(
                 "Reloading role views. HasSearch={HasSearch}, SearchLength={SearchLength}, SortField={SortField}, SortDirection={SortDirection}, PageIndex={PageIndex}, PageSize={PageSize}",
                 string.IsNullOrWhiteSpace(searchText) == false,
@@ -308,6 +322,35 @@ namespace MyProject.Web.Client.Views.Admins
             {
                 logger.LogError(ex, "Unhandled exception while batch deleting roles.");
                 ViewNotification.UnexpectedError(notificationService, "刪除角色時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
+            }
+            finally
+            {
+                batchDelete.Finish();
+            }
+        }
+
+        /// <summary>
+        /// 「還原選取」（0.10.71 起，可用性報告 S2）：已刪除清單逐筆呼叫還原 API，規則與稽核同單筆還原。
+        /// </summary>
+        async Task OnBatchRestoreAsync()
+        {
+            try
+            {
+                var items = selectedRows.ToList();
+                if (items.Count == 0 || !await BatchRestore.AskAsync(modalService, items.Select(x => x.Name).ToList()))
+                {
+                    return;
+                }
+
+                var outcome = await BatchRestore.RunAsync(items, x => x.Id.ToString(), x => x.Name,
+                    x => Api.RestoreAsync(x.Id), logger, batchDelete);
+                BatchRestore.Notify(notificationService, outcome);
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Unhandled exception while batch restoring roles.");
+                ViewNotification.UnexpectedError(notificationService, "還原角色時發生未預期的錯誤，請稍後再試或聯絡系統管理員。", ex);
             }
             finally
             {

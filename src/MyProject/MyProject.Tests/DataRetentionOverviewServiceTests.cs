@@ -183,9 +183,14 @@ public sealed class DataRetentionOverviewServiceTests : IClassFixture<ApiTestApp
             .Where(text => text.Contains($"@page \"{route}\"", StringComparison.Ordinal))
             .ToList();
 
+        // 0.10.71 起由頁面裡的檢視經 ListQueryNavigator 讀（與其他清單條件同一份網址，鍵仍是 deleted）。
         var page = Assert.Single(pages);
-        Assert.Contains("[SupplyParameterFromQuery(Name = \"deleted\")]", page, StringComparison.Ordinal);
-        Assert.Contains("InitialShowDeleted=", page, StringComparison.Ordinal);
+        var view = System.Text.RegularExpressions.Regex.Match(page, @"<(\w+View)\s*/>").Groups[1].Value;
+        Assert.False(string.IsNullOrEmpty(view), $"{route} 的頁面沒有放清單檢視。");
+        var viewCode = File.ReadAllText(Assert.Single(SourceTree.UiFiles($"{view}.razor.cs")));
+        Assert.Contains("ListQueryNavigator.Open()", viewCode, StringComparison.Ordinal);
+        Assert.Contains("showDeleted = initialQuery.Deleted", viewCode, StringComparison.Ordinal);
+        Assert.Equal("deleted", MyProject.Web.Components.Commons.ListQueryState.DeletedKey);
     }
 
     [Fact]

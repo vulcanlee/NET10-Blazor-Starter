@@ -37,7 +37,7 @@ else
                     }
                 </Select>
 
-                <Input class="email-log-search-input" @bind-Value="keyword" Placeholder="關鍵字（收件者／主旨）" />
+                <Input class="email-log-search-input" @bind-Value="keyword" Placeholder="關鍵字（收件者／主旨）" OnPressEnter="@(async _ => await OnSearchAsync())" />
             </div>
             <div class="email-log-toolbar-right">
                 <ToolbarIconButton Title="查詢" Icon="search"

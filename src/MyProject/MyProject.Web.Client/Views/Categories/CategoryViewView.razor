@@ -30,6 +30,13 @@ else
                                            OnClick="@(async () => await OnBatchDeleteAsync())" />
                     </RequirePermission>
                 }
+                else
+                {
+                    <RequirePermission Page="@MagicObjectHelper.角色_分類清單" Action="@PermissionActions.Delete">
+                        <BatchDeleteButton Restore="true" Count="@selectedRows.Count()" Progress="@batchDelete"
+                                           OnClick="@(async () => await OnBatchRestoreAsync())" />
+                    </RequirePermission>
+                }
                 <RequirePermission Page="@MagicObjectHelper.角色_分類清單" Action="@PermissionActions.Delete">
                     @* 0.9.94 起刪除為軟刪除：切換到已刪除的資料，可還原或永久刪除。 *@
                     <ToolbarIconButton Title="@(showDeleted ? "返回清單" : "顯示已刪除")"
@@ -62,20 +69,21 @@ else
                    @bind-PageSize="_pageSize"
                    @bind-Total="_total"
                    @bind-SelectedRows="selectedRows">
-                @* 0.9.132 起：勾選後可「刪除選取」；已刪除的資料不可勾選。 *@
+                @* 0.9.132 起：勾選後可「刪除選取」；0.10.71 起已刪除的資料勾選後可「還原選取」（勾選欄一直都在，切換時不增減欄位）。 *@
                 @*
                     ⚠️ 勾選欄不可包在 <RequirePermission> 裡（0.9.150）：AntDesign 會讓第 3 列起的欄位序號錯位，
                     右側固定的操作欄讀到沒寬度的欄而丟 ArgumentNullException，整頁空白。權限改在 canDelete 判斷
                     （與 RequirePermission 同一份規則 PermissionRules.CanAccessAction），見 BatchDeleteConventionTests。
                 *@
-                @if (!showDeleted && canDelete)
+                @if (canDelete)
                 {
                     <Selection Width="50" />
                 }
-                <Column TData="string" DataIndex="@nameof(CategoryAdapterModel.Name)" Title="名稱" Width="150" Ellipsis Sortable />
+                @* 排序回到上次的（0.10.71 起）：沒有記住的排序時維持原本的預設（更新時間由新到舊）。 *@
+                <Column TData="string" DataIndex="@nameof(CategoryAdapterModel.Name)" Title="名稱" Width="150" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(CategoryAdapterModel.Name), DefaultSort)" />
                 <Column TData="string" DataIndex="@nameof(CategoryAdapterModel.Description)" Title="描述" Width="140" Ellipsis />
                 <Column TData="string" DataIndex="@nameof(CategoryAdapterModel.TeamsText)" Title="適用團隊" Width="140" Ellipsis />
-                <Column TData="bool" DataIndex="@nameof(CategoryAdapterModel.IsEnabled)" Title="啟用狀態" Width="110" Sortable>
+                <Column TData="bool" DataIndex="@nameof(CategoryAdapterModel.IsEnabled)" Title="啟用狀態" Width="110" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(CategoryAdapterModel.IsEnabled), DefaultSort)">
                     @* 0.9.120 起：有修改權限時點標籤直接切換（停用先確認）；已刪除的資料不可點。 *@
                     @if (showDeleted)
                     {
@@ -99,7 +107,7 @@ else
                     }
                 </Column>
                 @* 時間格式一律用 DisplayFormats（全站橫線 ISO、24 小時制），不依賴瀏覽器的語系。 *@
-                <Column TData="DateTime" DataIndex="@nameof(CategoryAdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable DefaultSortOrder="SortDirection.Descending" Format="@DisplayFormats.DateTime" />
+                <Column TData="DateTime" DataIndex="@nameof(CategoryAdapterModel.UpdatedAt)" Title="更新時間" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(CategoryAdapterModel.UpdatedAt), DefaultSort)" Format="@DisplayFormats.DateTime" />
                 @if (showDeleted)
                 {
                     <Column TData="DateTime?" DataIndex="@nameof(CategoryAdapterModel.DeletedAt)" Title="刪除時間" Width="150" Format="@DisplayFormats.DateTime" />

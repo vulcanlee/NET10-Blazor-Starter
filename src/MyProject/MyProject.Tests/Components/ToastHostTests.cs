@@ -143,6 +143,24 @@ public sealed class ToastHostTests : ComponentTestBase
         Assert.Empty(host.FindAll(".app-toast-action"));
     }
 
+    /// <summary>清單條件寫進網址（0.10.71 起，ListQueryNavigator）只改查詢字串：刪除後換頁碼、排序，「復原」卡要還在。</summary>
+    [Fact]
+    public void QueryStringOnlyChange_ShouldKeepTheUndoCard()
+    {
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/categories");
+        var notificationService = Services.GetRequiredService<NotificationService>();
+        var host = Render<ToastHost>();
+        ViewNotification.Deleted(notificationService, "已刪除「研發」", () => Task.CompletedTask);
+        host.WaitForAssertion(() => Assert.Single(host.FindAll(".app-toast-action")));
+
+        navigation.NavigateTo("/categories?page=2&sort=Name&dir=asc", replace: true);
+        Assert.Single(host.FindAll(".app-toast-action"));
+
+        navigation.NavigateTo("/teams");
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".app-toast-action")));
+    }
+
     [Fact]
     public async Task WithoutTheHost_DeletedShouldFallBackToAPlainSuccessNotification()
     {

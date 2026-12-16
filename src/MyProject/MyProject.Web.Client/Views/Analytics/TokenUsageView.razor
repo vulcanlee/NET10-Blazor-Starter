@@ -55,13 +55,14 @@ else
 
         <div class="token-usage-toolbar">
             <div class="token-usage-toolbar-left">
-                <Input class="token-usage-account-input" @bind-Value="accountFilter" Placeholder="帳號" />
+                <Input class="token-usage-account-input" @bind-Value="accountFilter" Placeholder="帳號" OnPressEnter="@(async _ => await OnSearchAsync())" />
                 <DatePicker TValue="DateTime?" @bind-Value="startDate" DisabledDate="@DateRangeRules.NotAfter(endDate)" Picker="@DatePickerType.Date"
                             Format="@DisplayFormats.Date" Placeholder="@("起始日")" Style="width: 140px;" />
                 <DatePicker TValue="DateTime?" @bind-Value="endDate" DisabledDate="@DateRangeRules.NotBefore(startDate)" Picker="@DatePickerType.Date"
                             Format="@DisplayFormats.Date" Placeholder="@("結束日")" Style="width: 140px;" />
 
-                <Select TItem="string" TItemValue="string" @bind-Value="selectedOperation" Style="width: 150px;">
+                @* 選項是非同步讀的：@key 讓選項讀到後重建這個下拉，網址帶回的條件才會顯示出來（0.10.71 起；先有值、後有選項時 AntDesign 不會補顯示）。 *@
+                <Select TItem="string" TItemValue="string" @key="(filterOptions, nameof(selectedOperation))" @bind-Value="selectedOperation" Style="width: 150px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部作業" />
                     @foreach (var item in filterOptions.Operations)
                     {
@@ -69,7 +70,7 @@ else
                     }
                 </Select>
 
-                <Select TItem="string" TItemValue="string" @bind-Value="selectedCallKind" Style="width: 130px;">
+                <Select TItem="string" TItemValue="string" @key="(filterOptions, nameof(selectedCallKind))" @bind-Value="selectedCallKind" Style="width: 130px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部型別" />
                     @foreach (var item in filterOptions.CallKinds)
                     {
@@ -77,7 +78,7 @@ else
                     }
                 </Select>
 
-                <Select TItem="string" TItemValue="string" @bind-Value="selectedModel" Style="width: 170px;">
+                <Select TItem="string" TItemValue="string" @key="(filterOptions, nameof(selectedModel))" @bind-Value="selectedModel" Style="width: 170px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="全部模型" />
                     @foreach (var item in filterOptions.Models)
                     {
@@ -340,7 +341,7 @@ else
                         @* 0.9.132 起：勾選後可「刪除選取」。 *@
                         <Selection Width="50" />
                         <Column TData="DateTime" DataIndex="@nameof(TokenUsageLogAdapterModel.OccurredAt)"
-                                Title="時間" Width="160" Sortable DefaultSortOrder="SortDirection.Descending">
+                                Title="時間" Width="160" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(TokenUsageLogAdapterModel.OccurredAt), DefaultSort)">
                             @context.OccurredAt.ToString(DisplayFormats.DateTimeSeconds)
                         </Column>
                         <Column TData="string" Title="使用者" Width="110" Ellipsis>@(context.Account ?? "（系統自動）")</Column>
@@ -382,7 +383,7 @@ else
                             不捲動也看得到的金額在上方合計橫幅與四張分組統計表。
                         *@
                         <Column TData="double?" DataIndex="@nameof(TokenUsageLogAdapterModel.CostTwd)"
-                                Title="費用" Width="110" Align="ColumnAlign.Right" Sortable>
+                                Title="費用" Width="110" Align="ColumnAlign.Right" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(TokenUsageLogAdapterModel.CostTwd), DefaultSort)">
                             @if (context.IsUnpriced)
                             {
                                 <SafeTooltip Title="@("找不到此模型的費率設定（appsettings.json 的 AiPricingSettings），因此不估算費用。")">

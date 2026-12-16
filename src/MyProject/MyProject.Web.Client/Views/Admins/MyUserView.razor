@@ -27,6 +27,11 @@ else
                     <BatchDeleteButton Count="@selectedRows.Count()" Progress="@batchDelete"
                                        OnClick="@(async () => await OnBatchDeleteAsync())" />
                 }
+                else
+                {
+                    <BatchDeleteButton Restore="true" Count="@selectedRows.Count()" Progress="@batchDelete"
+                                       OnClick="@(async () => await OnBatchRestoreAsync())" />
+                }
                 @* 0.9.95 起刪除為軟刪除：切換到已刪除的資料，可還原或永久刪除（本頁只有管理員能進）。 *@
                 <ToolbarIconButton Title="@(showDeleted ? "返回清單" : "顯示已刪除")"
                                    Icon="@(showDeleted ? "arrow_back" : "auto_delete")"
@@ -66,15 +71,12 @@ else
                     加總 1,000，1440 寬、側邊欄展開時一個畫面看得完。這三個值在「修改」視窗與匯出 Excel 仍看得到，搜尋仍比對 Email。
                     要加回欄位前先想清楚，加了就要左右捲（介面視覺設計規範 §4.2）。
                 *@
-                @* 0.9.132 起：勾選後可「刪除選取」；自己與 support 不可勾（同刪除按鈕），已刪除的資料不可勾選。 *@
-                @if (!showDeleted)
-                {
-                    <Selection Width="50" Disabled="@(!Row(context).CanDelete)" />
-                }
-                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.Account)" Title="帳號" Width="150" Ellipsis Sortable DefaultSortOrder="SortDirection.Ascending" />
-                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.Name)" Title="名稱" Width="140" Ellipsis Sortable />
-                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.RoleViewName)" Title="角色" Width="130" Ellipsis Sortable />
-                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.StatusText)" Title="狀態" Width="150" Sortable>
+                @* 0.9.132 起：勾選後可「刪除選取」；自己與 support 不可勾（同刪除按鈕）。0.10.71 起已刪除的資料勾選後可「還原選取」（勾選欄一直都在，切換時不增減欄位）。 *@
+                <Selection Width="50" Disabled="@(!showDeleted && !Row(context).CanDelete)" />
+                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.Account)" Title="帳號" Width="150" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(MyUserAdapterModel.Account), DefaultSort)" />
+                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.Name)" Title="名稱" Width="140" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(MyUserAdapterModel.Name), DefaultSort)" />
+                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.RoleViewName)" Title="角色" Width="130" Ellipsis Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(MyUserAdapterModel.RoleViewName), DefaultSort)" />
+                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.StatusText)" Title="狀態" Width="150" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(MyUserAdapterModel.StatusText), DefaultSort)">
                     @* 0.9.120 起：點標籤直接切換（停用先確認）；自己與 support 不可停用，已刪除的資料不可點。 *@
                     @if (!showDeleted && Row(context).CanToggleStatus)
                     {
@@ -99,7 +101,7 @@ else
                     }
                 </Column>
                 @* 只有「是」值得一個徽章；每一列都掛一顆「否」只會讓這一欄變成雜訊。 *@
-                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.IsAdminText)" Title="管理員" Width="100" Sortable>
+                <Column TData="string" DataIndex="@nameof(MyUserAdapterModel.IsAdminText)" Title="管理員" Width="100" Sortable DefaultSortOrder="@initialQuery.SortOrderOf(nameof(MyUserAdapterModel.IsAdminText), DefaultSort)">
                     @if (context.IsAdmin)
                     {
                         <StatusPill Text="@context.IsAdminText" Tone="StatusTone.Accent" />

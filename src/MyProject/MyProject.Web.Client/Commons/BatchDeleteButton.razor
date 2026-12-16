@@ -9,14 +9,15 @@
     用文字按鈕而非 ToolbarIconButton：筆數要一直看得到，圖示按鈕只能把它藏在提示裡。
     刪除中（0.10.70 起，可用性報告 S6）：顯示「刪除中 n／N」（轉圈、不能再按）與「停止」；按「停止」做完當下那一筆就不再繼續，
     按鈕變成「停止中…」。進度來自頁面傳進來的 BatchDeleteProgress（同一個實例也傳給 BatchDelete.RunAsync），這裡訂閱它重畫自己。
+    Restore="true"（0.10.71 起，可用性報告 S2）：已刪除清單的「還原選取（N）」與「還原中 n／N」（不是紅色），配 BatchRestore.RunAsync。
 *@
 
 @if (Progress.IsRunning)
 {
     <Space Size="@("small")">
         <SpaceItem>
-            <Button Danger Loading="true" Class="batch-delete-progress">
-                刪除中 @Progress.Done／@Progress.Total
+            <Button Danger="@(!Restore)" Loading="true" Class="batch-delete-progress">
+                @(Verb)中 @Progress.Done／@Progress.Total
             </Button>
         </SpaceItem>
         <SpaceItem>
@@ -28,8 +29,8 @@
 }
 else if (Count > 0)
 {
-    <Button Danger OnClick="HandleClickAsync">
-        刪除選取（@Count）
+    <Button Danger="@(!Restore)" OnClick="HandleClickAsync">
+        @(Verb)選取（@Count）
     </Button>
 }
 
@@ -41,8 +42,14 @@ else if (Count > 0)
     [Parameter, EditorRequired]
     public BatchDeleteProgress Progress { get; set; } = default!;
 
+    /// <summary>已刪除清單的「還原選取」（0.10.71 起）。</summary>
+    [Parameter]
+    public bool Restore { get; set; }
+
     [Parameter]
     public EventCallback OnClick { get; set; }
+
+    private string Verb => Restore ? "還原" : "刪除";
 
     private BatchDeleteProgress? subscribed;
 
