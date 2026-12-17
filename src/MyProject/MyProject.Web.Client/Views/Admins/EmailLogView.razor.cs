@@ -39,6 +39,12 @@ namespace MyProject.Web.Client.Views.Admins
             new("SystemReport", "系統巡檢報告"),
         ];
 
+        /// <summary>
+        /// 種類篩選的選項（0.10.77 起不含「測試信」）：系統健康監控的寄送測試信刻意不寫寄信紀錄（同步寄出、結果當場顯示並寫稽核），
+        /// 選了永遠查不到。<see cref="Kinds"/> 仍保留它，舊資料的種類照樣顯示中文。
+        /// </summary>
+        internal static readonly IReadOnlyList<Option> KindFilters = Kinds.Where(x => x.Value != "Test").ToList();
+
         [Inject]
         public EmailLogApi Api { get; set; } = default!;
 

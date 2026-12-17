@@ -39,7 +39,7 @@
        分層：
          .ant-modal .ant-modal-content   果凍基底 —— **所有**對話窗（含未來新增的）自動吃到
          .form-modal / .ant-modal-confirm / .about-modal / …   只負責尺寸與版型差異
-         .ant-notification-notice / .ant-message-notice-content   通知與消息條
+         .ant-notification-notice   錯誤與警告通知（成功、資訊、提醒是自製的 ToastHost）
 
        ⚠️ 不要退回「逐一為每個 *-modal 各寫一份果凍」的加法寫法。
           0.9.25／0.9.26 就是那樣做的，結果關於、變更密碼與三個明細窗整組被漏掉，
@@ -648,7 +648,7 @@
     }
 
     /* ══════════════════════════════════════════════════════════════════
-       右下角通知（NotificationService）與頂部消息條（MessageService）
+       右下角通知（NotificationService：錯誤與警告；頂部消息條 MessageService 已沒有畫面使用，0.10.77 起移除它的樣式）
 
        ⚠️ 圖示的語意色（成功綠／錯誤紅／警告橘／資訊藍）刻意**不動**：
           為了視覺統一把錯誤訊息染成粉紅，等於拿掉使用者最先讀到的那個訊號。
@@ -678,19 +678,8 @@
         white-space: pre-line;
     }
 
-    .ant-message-notice-content {
-        border: 2px solid rgba(255, 255, 255, 0.92) !important;
-        border-radius: 999px !important;
-        background: rgba(var(--app-tint-rgb), 0.96) !important;
-        color: var(--app-text) !important;
-        box-shadow: inset 0 2px 3px #fff, inset 0 -3px 7px rgba(var(--app-inner-rgb), 0.3),
-                    0 10px 26px rgba(var(--app-shadow-rgb), 0.2) !important;
-        padding: 9px 20px !important;
-    }
-
     @@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-        .ant-notification-notice,
-        .ant-message-notice-content {
+        .ant-notification-notice {
             background: rgba(var(--app-tint-glass-rgb), 0.80) !important;
             backdrop-filter: blur(14px) saturate(1.12);
             -webkit-backdrop-filter: blur(14px) saturate(1.12);
@@ -712,25 +701,10 @@
         100% { opacity: 1; transform: translateX(0) scale(1); }
     }
 
-    .ant-message-notice {
-        animation: msg-arrive 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    @@keyframes msg-arrive {
-        0% { opacity: 0; transform: translateY(-18px) scale(0.94, 1.04); }
-        58% { opacity: 1; transform: translateY(3px) scale(1.02, 0.98); }
-        100% { opacity: 1; transform: translateY(0) scale(1, 1); }
-    }
-
-    /* 離場時不要讓進場動畫再跑一次（AntD 的 MessageMoveOut 掛在同一個元素上） */
-    .ant-message-notice.ant-move-up-leave {
-        animation-name: MessageMoveOut;
-    }
 
     /* ── 小浮層的無障礙降級 ── */
     @@media (prefers-reduced-motion: reduce) {
         .ant-modal-confirm .ant-modal-content,
-        .ant-message-notice,
         .ant-notification-fade-enter.ant-notification-fade-enter-active,
         .ant-notification-fade-appear.ant-notification-fade-appear-active {
             animation: none !important;

@@ -333,7 +333,7 @@ namespace MyProject.Web.Client.Views.Admins
                 if (result.IsTruncatedByLength)
                 {
                     ViewNotification.Caution(notificationService,
-                        "回應已達長度上限，結尾可能不完整。請調高 AiSettings:MaxOutputTokens 或將它設為 null。");
+                        "回應已達長度上限，結尾可能不完整。需要更長的回應時，請聯絡系統維護人員調高回應長度上限（AiSettings:MaxOutputTokens）。");
                 }
 
                 // 追問不發完成通知：回覆已直接出現在對話裡，而右下角的通知卡片正好蓋住「送出」鍵，

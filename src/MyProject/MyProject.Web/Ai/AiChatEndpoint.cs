@@ -85,21 +85,21 @@ public static class AiChatEndpoint
 
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
-            return "AI 分析尚未設定 API 金鑰，請於 User Secrets 或環境變數設定 AiSettings:ApiKey。";
+            return "AI 分析尚未設定 API 金鑰，請聯絡系統維護人員在 User Secrets 或環境變數設定（AiSettings:ApiKey）。";
         }
 
         var isAzure = provider == AiProvider.AzureOpenAI;
 
         if (isAzure && string.IsNullOrWhiteSpace(settings.Endpoint))
         {
-            return "AI 分析尚未設定 AiSettings:Endpoint（Azure 入口網站的「Azure OpenAI 端點」）。";
+            return "AI 分析尚未設定 Azure OpenAI 端點（Azure 入口網站的「Azure OpenAI 端點」，AiSettings:Endpoint），請聯絡系統維護人員。";
         }
 
         if (string.IsNullOrWhiteSpace(settings.Model))
         {
             return isAzure
-                ? "AI 分析尚未設定 AiSettings:Model（Azure OpenAI 的部署名稱）。"
-                : "AI 分析尚未設定 AiSettings:Model（OpenAI 模型名稱）。";
+                ? "AI 分析尚未設定 Azure OpenAI 的部署名稱（AiSettings:Model），請聯絡系統維護人員。"
+                : "AI 分析尚未設定要使用的模型（OpenAI 模型名稱，AiSettings:Model），請聯絡系統維護人員。";
         }
 
         return null;

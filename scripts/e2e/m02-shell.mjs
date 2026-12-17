@@ -1,5 +1,5 @@
 // WASM 遷移 M2（0.10.1）的實機情境：個人資料頁以 WebAssembly 執行、WASM 外框（選單、頂欄、通知、公告、操作說明）、
-// Server 與 WASM 頁面互相切換、強制改密碼導向、從 WASM 頁登出、換人登入不沿用上一個人的 Token、斷線不卡死，
+// 從側邊欄換頁（0.10.8 起全部頁面都在 WASM，不再有 Server 頁面）、強制改密碼導向、從 WASM 頁登出、換人登入不沿用上一個人的 Token、斷線不卡死，
 // 最後跑全部路由的煙霧測試。用法見同資料夾的 README.md。結果寫到 E2E_OUT_DIR/m02-results.json 與 smoke-results.json。
 import { callApi, createRecorder, createUser, execute, launchBrowser, login, newContext, query, screenshot } from './common.mjs';
 import { ERROR_NOTICE, NOTICE, NOTICE_CLOSE } from './crud-ui.mjs';

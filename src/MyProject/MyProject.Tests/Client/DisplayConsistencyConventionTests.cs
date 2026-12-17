@@ -114,7 +114,9 @@ public sealed class DisplayConsistencyConventionTests
     [Fact]
     public void FormButtons_ShouldPutCancelBeforeTheMainAction()
     {
-        // 對話窗的預設頁尾是「取消｜確定」；頁面上自己排的按鈕列也一樣，主要動作（送出）在右。
+        // 頁面上自己排的按鈕列：「取消」在前、主要動作（送出）在右。
+        // 對話窗的預設頁尾在原始碼也是先「取消」，但 OverlayStyles.razor 以 row-reverse 讓畫面上顯示成「儲存　取消」
+        //（ModalFooterOrderTests 守門），所以畫面上兩者的左右順序不同。
         var problems = UiSources()
             .Where(x => x.Name.EndsWith(".razor", StringComparison.Ordinal) || x.Name.EndsWith(".razor.tmpl", StringComparison.Ordinal))
             .SelectMany(x => Regex.Matches(x.Text, @"HtmlType=""submit""").Cast<Match>()

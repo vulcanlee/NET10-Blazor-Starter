@@ -1,7 +1,7 @@
 // WASM 遷移 M3（0.10.2）的實機情境：分類、團隊頁在 WebAssembly 執行，資料走 Web API（與畫面共用同一個服務）。
 // 完整新增修改刪除、重名、兩個分頁同時修改、團隊範圍、唯讀角色（看不到按鈕、API 回 403）、匯出 Excel、
 // 切換啟用、還原與永久刪除、批次刪除（先下屬後上層）、團隊改名同步分類、資料保留頁的「前往」、異動歷程、
-// 沒有權限開頁的稽核、Server／WASM 頁面互相切換，最後跑全部路由的煙霧測試。
+// 沒有權限開頁的稽核、側邊選單換頁（0.10.8 起全部頁面都在 WASM），最後跑全部路由的煙霧測試。
 // 用法見同資料夾的 README.md。結果寫到 E2E_OUT_DIR/m03-results.json 與 smoke-results.json。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

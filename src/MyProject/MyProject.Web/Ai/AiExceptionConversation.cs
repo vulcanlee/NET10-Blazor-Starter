@@ -64,7 +64,7 @@ public static class AiExceptionConversation
         var followUps = messages.Count(message => message.Role == AiChatRoles.User);
         if (followUps > maxFollowUpRounds)
         {
-            return $"已達追問上限（{maxFollowUpRounds} 輪）。請關閉視窗後重新分析，或調整 AiSettings:MaxFollowUpRounds。";
+            return $"已達追問上限（{maxFollowUpRounds} 輪）。請關閉視窗後重新分析；需要更多輪時，請聯絡系統維護人員調整（AiSettings:MaxFollowUpRounds）。";
         }
 
         return null;

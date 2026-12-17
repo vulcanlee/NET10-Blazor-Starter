@@ -114,7 +114,7 @@ public sealed class AiExceptionAnalysisService : IAiExceptionAnalysisService
         {
             return (null, AiAnalysisResult.Failure(
                 AiAnalysisFailureReason.FollowUpLimitReached,
-                $"已達追問上限（{MaxFollowUpRounds} 輪）。請關閉視窗後重新分析，或調整 AiSettings:MaxFollowUpRounds。"));
+                $"已達追問上限（{MaxFollowUpRounds} 輪）。請關閉視窗後重新分析；需要更多輪時，請聯絡系統維護人員調整（AiSettings:MaxFollowUpRounds）。"));
         }
 
         // 每一輪都重新取：管理員在對話途中切換版本，下一輪就用新版（0.9.108 起）。

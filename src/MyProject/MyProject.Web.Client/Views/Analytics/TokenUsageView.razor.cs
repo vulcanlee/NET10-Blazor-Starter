@@ -424,7 +424,7 @@ namespace MyProject.Web.Client.Views.Analytics
 
             if (string.IsNullOrEmpty(selectedCallKind) == false)
             {
-                parts.Add($"型別：{selectedCallKind}");
+                parts.Add($"呼叫類型：{PlainTerms.AiCallKind(selectedCallKind)}");
             }
 
             if (string.IsNullOrEmpty(selectedModel) == false)

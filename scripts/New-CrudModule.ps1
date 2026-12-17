@@ -469,9 +469,9 @@ Update-Source 'MyProject.Business/Services/DataAccess/SoftDeletePurgeService.cs'
 
 Update-Source 'MyProject.Web/DataRetention/DataRetentionOverviewService.cs' '資料保留與清理（已刪除資料）' "`"deleted-$routeKey`"" {
     param($t)
-    # 產生的頁面不接 ?deleted=1，「前往」連到一般清單。
+    # 「前往」帶 ?deleted=1：產生的頁面經 ListQueryNavigator.Open() 讀得懂，直接打開「顯示已刪除」（同內建五頁）。
     $label = '資料保留與清理（已刪除資料）'
-    $t = Insert-AfterRequired $t "            (nameof(Category), `"deleted-category`", `"已刪除的分類`", `"/categories?deleted=1`"),`n" "            (nameof($Name), `"deleted-$routeKey`", `"已刪除的$item`", `"$Route`"),`n" $label
+    $t = Insert-AfterRequired $t "            (nameof(Category), `"deleted-category`", `"已刪除的分類`", `"/categories?deleted=1`"),`n" "            (nameof($Name), `"deleted-$routeKey`", `"已刪除的$item`", `"$Route`?deleted=1`"),`n" $label
     $t = Insert-AfterRequired $t "        `"deleted-category`" => nameof(Category),`n" "        `"deleted-$routeKey`" => nameof($Name),`n" $label
     Insert-AfterRequired $t "        nameof(Category) => AuditActions.Category.Purge,`n" "        nameof($Name) => AuditActions.$Name.Purge,`n" $label
 }

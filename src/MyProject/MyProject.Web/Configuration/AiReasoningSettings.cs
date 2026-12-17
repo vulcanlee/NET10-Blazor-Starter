@@ -19,7 +19,7 @@ public class AiReasoningSettings
 {
     public const string SectionName = "AiReasoningSettings";
 
-    /// <summary>系統管理助理的對話與定時巡檢。</summary>
+    /// <summary>系統管理助理的對話（含對話中的巡檢）。</summary>
     public string AdminAssistant { get; set; } = string.Empty;
 
     /// <summary>

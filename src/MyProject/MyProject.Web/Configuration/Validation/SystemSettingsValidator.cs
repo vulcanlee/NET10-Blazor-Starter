@@ -89,7 +89,7 @@ public sealed class SystemSettingsValidator : IValidateOptions<SystemSettings>
 
     /// <summary>
     /// 稽核金鑰目錄（0.9.175 起）不可與其他資料目錄重疊：那些目錄會被系統備份整個打包（金鑰進了備份，拿到備份的人就能重算簽章），
-    /// 或以靜態檔案對外提供（DownloadPath）。也不可在網站目錄底下。和 BackupPath 的重疊由 <see cref="RequireBackupPathIsolated"/> 檢查。
+    /// 或是下載暫存（DownloadPath）。也不可在網站目錄底下。和 BackupPath 的重疊由 <see cref="RequireBackupPathIsolated"/> 檢查。
     /// </summary>
     private static void RequireAuditKeyPathIsolated(OptionsErrors errors, ExternalFileSystem paths)
     {

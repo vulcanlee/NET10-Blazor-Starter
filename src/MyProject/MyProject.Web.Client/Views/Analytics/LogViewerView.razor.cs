@@ -595,7 +595,7 @@ namespace MyProject.Web.Client.Views.Analytics
             if (result.IsTruncatedByLength)
             {
                 ViewNotification.Caution(NotificationService,
-                    "回應已達長度上限，結尾可能不完整。請調高 AiSettings:MaxOutputTokens 或將它設為 null。");
+                    "回應已達長度上限，結尾可能不完整。需要更長的回應時，請聯絡系統維護人員調高回應長度上限（AiSettings:MaxOutputTokens）。");
             }
 
             ViewNotification.Info(NotificationService, $"AI 分析完成（分析了 {result.IncludedEntryCount} 筆）。");
@@ -840,7 +840,7 @@ namespace MyProject.Web.Client.Views.Analytics
             {
                 new("查詢區間",
                     $"{query.StartTime:yyyy-MM-dd HH:mm:ss} ～ {query.EndTime:yyyy-MM-dd HH:mm:ss}"),
-                new("最低等級", string.IsNullOrWhiteSpace(query.MinimumLevel) ? "不限" : query.MinimumLevel),
+                new("最低等級", string.IsNullOrWhiteSpace(query.MinimumLevel) ? "不限" : LogLevelRankHelper.ToDisplayText(query.MinimumLevel)),
             };
 
             if (string.IsNullOrWhiteSpace(query.Keyword) == false)

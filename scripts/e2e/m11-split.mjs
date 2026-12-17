@@ -6,7 +6,7 @@
 //   S4 API 主機不提供前端：非 /api 路徑 404。
 //   S5 Google 登入（參數 google；主機要以假的 GoogleOAuthSettings__Enabled／ClientId／ClientSecret 啟動，按鈕才會出現）：按鈕導到 API 主機的 /Auths/Google/Login，再轉到 Google，回呼網址是 API 主機。
 //   S6 冷啟動：全新瀏覽器（無快取）開登入頁到表單出現的時間與 _framework 傳輸量；第二次（有快取）。
-//   S7 全部路由沒有 CSP 違規與頁面錯誤（＋36 路由煙霧）。
+//   S7 全部路由沒有 CSP 違規與頁面錯誤（＋35 路由煙霧）。
 // 參數 `hosted`：同站台（API 主機直接提供前端），只跑 S1、S3 的同站台版、S6、S7。
 // 結果寫到 E2E_OUT_DIR/m11-results.json 與 smoke-results.json。
 import { apiUrl, baseUrl, createRecorder, execute, launchBrowser, login, newContext, screenshot } from './common.mjs';
@@ -212,7 +212,7 @@ try {
         }));
       },
     });
-    recorder.add('S7', '36 個路由沒有 CSP 違規', violations.length === 0,
+    recorder.add('S7', '35 個路由沒有 CSP 違規', violations.length === 0,
       `${violations.length ? `${violations.length} 則：${[...new Set(violations)].slice(0, 5).join('；')}` : '沒有'}（已知排除：AntDesign 頁籤的 ondragover ${knownTabs} 則）`);
   }
 } finally {

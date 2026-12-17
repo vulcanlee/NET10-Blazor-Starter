@@ -66,12 +66,13 @@ $AllScripts = @(
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
-$names = if ($All) {
-    $AllScripts
-}
-else {
-    @($Scripts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() -replace '\.mjs$', '' } | Where-Object { $_ })
-}
+# 外層的 @() 不可省：if 的結果只有一個元素時會被拆成單一字串（StrictMode 下沒有 .Count，只跑一支就會失敗）。
+$names = @(if ($All) {
+        $AllScripts
+    }
+    else {
+        $Scripts | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() -replace '\.mjs$', '' } | Where-Object { $_ }
+    })
 if ($names.Count -eq 0) { throw '沒有指定要跑的腳本。' }
 $missing = @($names | Where-Object { -not (Test-Path (Join-Path $repo "scripts/e2e/$_.mjs")) })
 if ($missing.Count -gt 0) { throw "找不到這些腳本（scripts/e2e/<名稱>.mjs）：$($missing -join '、')" }

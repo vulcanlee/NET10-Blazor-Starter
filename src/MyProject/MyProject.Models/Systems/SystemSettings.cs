@@ -88,14 +88,14 @@ public class ExternalFileSystem
     /// AI 對話紀錄的內容檔存放目錄（0.9.72 起）：每次 AI 呼叫一個檔，內含完整請求與回應。
     /// 結構為 <c>{root}/{yyyyMM}/{CallId}.json</c>；檔案生命週期一律經由 AiCallLogFileStore 處理。
     /// ⚠️ 內容含日誌、例外堆疊與使用者帳號，只供管理員查閱；
-    /// <b>絕不可放在 DownloadPath 底下</b>（那裡以靜態檔案對外提供）。
+    /// 不要放在 DownloadPath 底下（下載暫存；設定驗證不允許各資料目錄互相重疊）。
     /// </summary>
     public string AiCallLogPath { get; set; } = string.Empty;
 
     /// <summary>
     /// Agent 對話的內容檔存放目錄（0.9.143 起）：每段對話一個檔，內含 MAF session、畫面上的對話紀錄與待核准的工具。
     /// 結構為 <c>{root}/{yyyyMM}/{ConversationId}.json</c>；檔案生命週期一律經由 AiAgentConversationFileStore 處理。
-    /// ⚠️ 內容含使用者與 AI 的對話、工具查到的業務資料；<b>絕不可放在 DownloadPath 底下</b>（那裡以靜態檔案對外提供）。
+    /// ⚠️ 內容含使用者與 AI 的對話、工具查到的業務資料；不要放在 DownloadPath 底下（下載暫存；設定驗證不允許各資料目錄互相重疊）。
     /// </summary>
     public string AiAgentConversationPath { get; set; } = string.Empty;
 
@@ -103,7 +103,7 @@ public class ExternalFileSystem
     /// 稽核紀錄的詳細內容檔存放目錄（0.9.131 起）：修改前後差異、完整查詢條件這類長內容，
     /// 結構為 <c>{root}/{yyyyMM}/{Guid}.txt</c>；檔案生命週期一律經由 AuditContentFileStore 處理。
     /// ⚠️ 內容含舊值→新值（可能有 Email、姓名）與搜尋原文，只供管理員查閱；
-    /// <b>絕不可放在 DownloadPath 底下</b>（那裡以靜態檔案對外提供）。
+    /// 不要放在 DownloadPath 底下（下載暫存；設定驗證不允許各資料目錄互相重疊）。
     /// </summary>
     public string AuditContentPath { get; set; } = string.Empty;
 
@@ -128,10 +128,11 @@ public class ExternalFileSystem
     public string DataProtectionKeyPath { get; set; } = string.Empty;
 
     /// <summary>
-    /// 系統備份 zip 的存放目錄（0.9.99 起）：資料庫快照、專案附件、例外堆疊檔、Token 原始檔、稽核內容檔與 Data Protection 金鑰環。
+    /// 系統備份 zip 的存放目錄（0.9.99 起）：資料庫快照加上整個資料根目錄（DataRootPath）與不在根目錄底下的資料目錄
+    /// （專案附件、例外堆疊檔、Token 原始檔、AI 內容檔、稽核內容檔與 Data Protection 金鑰環）；不含備份本身與稽核金鑰。
     ///
     /// ⚠️ 備份含全部資料與金鑰環，拿到的人可以解開使用者的兩步驟驗證密鑰：目錄權限只給應用程式集區身分與管理員。
-    /// 啟動驗證不允許它與其他任何資料目錄重疊（尤其不可放在 <see cref="DownloadPath"/> 底下 —— 那裡以靜態檔案對外提供），
+    /// 啟動驗證不允許它與其他任何資料目錄重疊（包括 <see cref="DownloadPath"/>；0.10.8 起它不再以靜態檔案對外提供，下載一律走一次性票證），
     /// 也不可放在網站目錄底下。
     /// </summary>
     public string BackupPath { get; set; } = string.Empty;

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
-using Microsoft.JSInterop;
 using MyProject.Web.Components.Commons;
 
 namespace MyProject.Web.Export;
@@ -83,9 +82,6 @@ public static class TabularExport
         return stream.ToArray();
     }
 
-    /// <summary>交給瀏覽器下載（與 PDF 匯出同一條路：<c>appFileDownload.downloadFromStream</c>）。</summary>
-    public static Task DownloadAsync(this IJSRuntime js, string fileName, byte[] content, string contentType)
-        => MyProject.Web.Components.Commons.FileDownload.DownloadFileAsync(js, fileName, content, contentType);
 
     internal static string Quote(string? value) => $"\"{(value ?? string.Empty).Replace("\"", "\"\"")}\"";
 

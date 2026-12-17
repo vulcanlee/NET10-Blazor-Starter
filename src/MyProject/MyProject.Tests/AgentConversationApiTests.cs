@@ -448,7 +448,6 @@ public sealed class AgentConversationApiTests : IClassFixture<ApiTestApplication
         Assert.True(info.RetentionDays > 0);
     }
 
-    /// <summary>巡檢報告與通知連結（/admin-assistant?patrolReport={id}）：清單、單份（Markdown 由畫面消毒）、找不到 404；時間不帶時差、不寫稽核。</summary>
     // ───────────────────────────── 工具 ─────────────────────────────
 
     /// <summary>請模型發一則測試通知（可復原的異動工具，分派到監控），停在核准。</summary>

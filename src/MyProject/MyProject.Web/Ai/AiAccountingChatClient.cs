@@ -311,7 +311,7 @@ internal sealed class AiAccountingChatClient : DelegatingChatClient
             await RecordUsageAsync(capture, null, null, null, elapsed, false, AiAnalysisFailureReason.UpstreamError);
             return new AiCallException(
                 AiAnalysisFailureReason.UpstreamError,
-                "無法連線到 AI 服務，請確認網路連線與 AiSettings:Endpoint 設定。",
+                "無法連線到 AI 服務，請確認網路連線；仍連不上時請聯絡系統維護人員檢查 AI 服務的位址（AiSettings:Endpoint）。",
                 elapsed,
                 detail: transport.ToString(),
                 exceptionType: transport.GetType().Name,
@@ -526,8 +526,8 @@ internal sealed class AiAccountingChatClient : DelegatingChatClient
 
         if (string.Equals(parsed.FinishReason, "length", StringComparison.OrdinalIgnoreCase))
         {
-            return "回應在產出任何內容之前就達到長度上限。請調高 AiSettings:MaxOutputTokens "
-                + "或將它設為 null（推論模型的思考 token 也算進這個額度）。";
+            return "回應在產出任何內容之前就達到長度上限（推論模型的思考也算進這個額度）。"
+                + "請聯絡系統維護人員調高回應長度上限（AiSettings:MaxOutputTokens，或設為 null 不限制）。";
         }
 
         return "AI 沒有回傳任何內容，請稍後再試。";
@@ -553,7 +553,7 @@ internal sealed class AiAccountingChatClient : DelegatingChatClient
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => (
                 AiAnalysisFailureReason.Unauthorized,
-                "AI 服務拒絕存取，請確認 AiSettings:ApiKey 是否正確或已過期。"),
+                "AI 服務拒絕存取，API 金鑰可能不正確或已過期，請聯絡系統維護人員檢查（AiSettings:ApiKey）。"),
             HttpStatusCode.NotFound => (
                 AiAnalysisFailureReason.NotConfigured,
                 "找不到指定的 AI 部署或模型，請確認 AiSettings 的 Endpoint 與 Model 設定。"),
@@ -628,7 +628,7 @@ internal sealed class AiAccountingChatClient : DelegatingChatClient
         // 這是切換模型時最常撞到的一個，直接告訴使用者怎麼改。
         if (string.Equals(upstream.Param, "temperature", StringComparison.OrdinalIgnoreCase))
         {
-            return "此模型不接受 AiSettings:Temperature 的設定值，請將它設為 null（部分推論模型只接受預設值）。";
+            return "此模型不接受目前的溫度設定（部分推論模型只接受預設值），請聯絡系統維護人員把它設為 null（AiSettings:Temperature）。";
         }
 
         // 推論等級只有 Agent 功能（Responses API）會送（0.9.149 起），所以被拒就是推論等級填了模型不接受的值

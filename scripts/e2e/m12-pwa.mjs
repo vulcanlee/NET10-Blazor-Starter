@@ -7,7 +7,7 @@
 //   W5 部署新版：改發佈輸出的 service-worker-assets.js 版本 → 出現新版本提示列 → 按「立即更新」後重新載入一次、換成新版快取；「稍後」可收起。
 //   W6 英文瀏覽器（en-US）的日期仍是全站格式 yyyy-MM-dd HH:mm（0.10.69 起 DisplayFormats；之前是 zh-TW 的上午／下午）。
 //   W7 瀏覽器有網路、只是伺服器暫時連不上：顯示連不上的訊息、不登出；伺服器回來後 15 秒內自動重新載入（不靠瀏覽器的恢復連線事件）。
-// ＋36 路由煙霧測試（Service Worker 接管下）。結果寫到 E2E_OUT_DIR/m12-results.json 與 smoke-results.json。
+// ＋35 路由煙霧測試（Service Worker 接管下）。結果寫到 E2E_OUT_DIR/m12-results.json 與 smoke-results.json。
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -207,7 +207,7 @@ try {
     await en.close();
   }
 
-  // 36 路由煙霧（Service Worker 接管下）。
+  // 35 路由煙霧（Service Worker 接管下）。
   await runSmoke(browser, smoke);
 } finally {
   await browser.close();

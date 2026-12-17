@@ -57,6 +57,11 @@ namespace MyProject.Web.Client.Views.Admins
         [Inject]
         public ILogger<SystemReportView> Logger { get; set; } = default!;
 
+        [Inject]
+        public ListQueryNavigator ListQueryNavigator { get; set; } = default!;
+
+        private ListQueryPage? listQuery;
+
         /// <summary>網址帶的報告（通知與 Email 的連結）；畫面渲染完自動打開。</summary>
         [Parameter]
         public Guid? InitialReportId { get; set; }
@@ -85,6 +90,13 @@ namespace MyProject.Web.Client.Views.Admins
         private SystemReportDetailModal? detailModal;
         private AdminPatrolReportsModal? legacyModal;
 
+        /// <summary>
+        /// 待開啟的深連結（0.10.77 起）：讀清單時 <c>listQuery?.Save(…)</c> 會改寫網址（不含 <c>report</c>），
+        /// 參數隨即變回 null，所以要在第一個 await 之前記下來（同 AI 對話紀錄頁的 pendingCallId）。
+        /// </summary>
+        private Guid? pendingReportId;
+        private Guid? pendingLegacyReportId;
+
         private bool generateVisible;
         private bool isGenerating;
         private DateTime? generateDate;
@@ -92,6 +104,20 @@ namespace MyProject.Web.Client.Views.Admins
         private bool generateSendToAdmins;
 
         public string RoleMessage { get; set; } = string.Empty;
+
+        /// <summary>頁面已開著時又點了通知連結（參數再帶值）：記下來，渲染完打開。</summary>
+        protected override void OnParametersSet()
+        {
+            if (InitialReportId is { } reportId)
+            {
+                pendingReportId = reportId;
+            }
+
+            if (InitialLegacyReportId is { } legacyId)
+            {
+                pendingLegacyReportId = legacyId;
+            }
+        }
 
         protected override async Task OnInitializedAsync()
         {
@@ -105,21 +131,28 @@ namespace MyProject.Web.Client.Views.Admins
                 return;
             }
 
+            pendingReportId = InitialReportId;
+            pendingLegacyReportId = InitialLegacyReportId;
+
+            // 回到這頁時條件還在（0.10.77 起）：網址或這次登入記住的種類、燈號、日期區間與頁碼。
+            listQuery = ListQueryNavigator.Open();
+            ApplyQuery(listQuery.Initial);
+
             await ReloadAsync();
         }
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             // 深連結：等畫面渲染完才開，視窗的 @ref 才有值；只開一次。
-            if (InitialReportId is { } reportId && detailModal is not null)
+            if (pendingReportId is { } reportId && detailModal is not null)
             {
-                InitialReportId = null;
+                pendingReportId = null;
                 await detailModal.OpenAsync(reportId);
             }
 
-            if (InitialLegacyReportId is { } legacyId && legacyModal is not null)
+            if (pendingLegacyReportId is { } legacyId && legacyModal is not null)
             {
-                InitialLegacyReportId = null;
+                pendingLegacyReportId = null;
                 if (await legacyModal.OpenAsync(legacyId) == false)
                 {
                     ViewNotification.Caution(NotificationService, "找不到這份巡檢報告，可能已超過保存期限被清除。");
@@ -130,6 +163,7 @@ namespace MyProject.Web.Client.Views.Admins
         /// <summary>重新讀取；回傳是否成功（失敗時已顯示通知）。</summary>
         private async Task<bool> ReloadAsync()
         {
+            listQuery?.Save(CurrentQuery());
             isLoading = true;
             StateHasChanged();
             try
@@ -165,6 +199,22 @@ namespace MyProject.Web.Client.Views.Admins
             }
         }
 
+        /// <summary>目前的條件 → 網址（0.10.77 起）。</summary>
+        private ListQueryState CurrentQuery() => new ListQueryState()
+            .Set("frequency", selectedFrequency).Set("level", selectedLevel)
+            .SetDateTime("from", fromDate).SetDateTime("to", toDate)
+            .SetPage(_pageIndex);
+
+        /// <summary>網址 → 工具列與清單狀態（0.10.77 起）。</summary>
+        private void ApplyQuery(ListQueryState query)
+        {
+            selectedFrequency = query.GetString("frequency");
+            selectedLevel = query.GetString("level");
+            fromDate = query.GetDateTime("from");
+            toDate = query.GetDateTime("to");
+            _pageIndex = query.Page;
+        }
+
         private async Task OnTableChange(QueryModel<SystemReportSummaryDto> args)
         {
             _pageIndex = args.PageIndex;
@@ -190,7 +240,7 @@ namespace MyProject.Web.Client.Views.Admins
         {
             if (await ReloadAsync())
             {
-                ViewNotification.Success(NotificationService, "已更新最新資料");
+                ViewNotification.Info(NotificationService, "已更新最新資料");
             }
         }
 

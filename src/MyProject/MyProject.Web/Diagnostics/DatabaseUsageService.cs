@@ -109,7 +109,8 @@ public sealed class DatabaseUsageService : IDatabaseUsageService
         {
             // 註：連線字串未指定 Mode，預設為 ReadWriteCreate，開啟連線時會自動建出空檔。
             // 實務上應用程式啟動就會存取資料庫，所以走到這裡幾乎只可能是權限問題。
-            report.Warnings.Add($"找不到資料庫檔案：{mainPath}");
+            // 畫面訊息只放檔名，不放完整路徑（0.10.77 起）。
+            report.Warnings.Add($"找不到資料庫檔案：{Path.GetFileName(mainPath)}（通常是網站的執行帳號沒有讀取權限，請聯絡系統維護人員）。");
         }
 
         report.WalBytes = TryGetFileLength(mainPath + "-wal", report, "預寫日誌", out var walExists);
@@ -118,6 +119,10 @@ public sealed class DatabaseUsageService : IDatabaseUsageService
         report.ShmBytes = TryGetFileLength(mainPath + "-shm", report, "共享記憶體索引", out var shmExists);
         report.ShmFileExists = shmExists;
     }
+
+    /// <summary>讀檔失敗的白話原因（0.10.77 起，畫面訊息不放例外類型）。</summary>
+    internal static string ReadFailureReason(Exception ex)
+        => ex is UnauthorizedAccessException ? "沒有讀取權限" : "檔案被占用或無法讀取";
 
     private static long TryGetFileLength(string path, DatabaseUsageReport report, string label, out bool exists)
     {
@@ -136,7 +141,7 @@ public sealed class DatabaseUsageService : IDatabaseUsageService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            report.Warnings.Add($"無法讀取{label}的檔案大小：{Path.GetFileName(path)}（{ex.GetType().Name}）。");
+            report.Warnings.Add($"無法讀取{label}的檔案大小：{Path.GetFileName(path)}（{ReadFailureReason(ex)}）。");
             return 0;
         }
     }
@@ -184,8 +189,8 @@ public sealed class DatabaseUsageService : IDatabaseUsageService
             {
                 logger.LogWarning(ex, "Failed to measure table {TableName}.", tableName);
                 usage.EstimatedBytes = null;
-                usage.Note = $"估算失敗：{ex.GetType().Name}";
-                report.Warnings.Add($"資料量估算失敗，已略過：{tableName}（{ex.GetType().Name}）。");
+                usage.Note = "估算失敗";
+                report.Warnings.Add($"資料量估算失敗，已略過：{tableName}（詳細原因已寫入日誌）。");
 
                 // 估算失敗時仍試著把筆數拿回來，讓該列不至於整列空白。
                 try

@@ -363,7 +363,7 @@ public static class ServiceCollectionExtensions
             "刪除建立超過保留天數的寄信紀錄（預設 90 天，「系統參數」頁設定，0 = 不清除）；還在等待寄出或重試的信不會被刪。", "0 3 * * *");
         services.AddScheduledJob<RefreshSessionRetentionJob>(
             RefreshSessionRetentionJob.JobName, "登入 Token 清理",
-            "刪除已到期的登入 Token（刷新 Token）紀錄；已撤銷但還沒到期的會保留，用來偵測舊 Token 被重複使用。有效期由 JwtSettings.RefreshTokenDays 決定（預設 7 天）。", "0 3 * * *");
+            "刪除已到期的登入 Token（刷新 Token）紀錄；已撤銷但還沒到期的會保留，用來偵測舊 Token 被重複使用。有效期：網頁登入勾「記住我」為 30 天、沒勾是約 8 小時沒使用就到期（登入效期設定 SessionSettings），其他用戶端預設 7 天（JwtSettings:RefreshTokenDays）。", "0 3 * * *");
         services.AddScheduledJob<AdminPatrolReportRetentionJob>(
             AdminPatrolReportRetentionJob.JobName, "巡檢報告與容量快照清理",
             "刪除產出超過保留天數的系統巡檢報告（含舊版巡檢報告）與內容檔，以及過期的容量快照（天數在「系統參數」頁設定，預設 90 天與 730 天）。", "0 3 * * *");

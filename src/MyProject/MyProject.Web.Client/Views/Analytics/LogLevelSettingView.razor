@@ -13,6 +13,13 @@ else if (!hasLoaded)
     @* 第一次讀取中：骨架（0.10.60 起）。 *@
     <DelayedContent><FormSkeleton Fields="4" /></DelayedContent>
 }
+else if (loadError is not null)
+{
+    @* 讀取失敗（0.10.77 起）：說出原因，不要顯示成沒有權限。 *@
+    <div class="alert alert-danger" role="alert">
+        讀取日誌設定失敗：@loadError 請稍後重新整理頁面。
+    </div>
+}
 else if (isAvailable == false)
 {
     <div class="alert alert-danger" role="alert">

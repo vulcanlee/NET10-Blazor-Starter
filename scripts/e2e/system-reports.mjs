@@ -16,6 +16,7 @@
 // R13 系統管理助理「幫我巡一下系統」（0.10.42 起，需要真的 AI 設定）：產生一份 Custom／Assistant 報告（昨天～今天），沒有核准窗、不寄信、不通知，回覆下方有「查看報告」「下載 PDF」
 // R14 指定區間「幫我巡一下 M/D～M/D」：年份由程式推、區間正確；回覆下方「下載 PDF」得到 system-report-custom-*.pdf 並寫稽核，「查看報告」打開報告視窗
 // R15 超過 31 天的區間：不產生報告，助理轉述限制
+// R16 條件保留（0.10.77 起，ListQueryNavigator）：網址帶的種類、燈號套到工具列；換到別頁再從選單點回來（網址沒有條件），條件還在
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { apiJsonAsPageUser, createRecorder, databaseFile, launchBrowser, login, newContext, outDir, query, screenshot, waitForPredicate, waitForValue } from './common.mjs';
@@ -106,6 +107,26 @@ try {
   await page.goto(`/admin-assistant?patrolReport=${legacyId}`);
   const redirected = await page.waitForURL(/\/system-reports\?legacyReport=/, { timeout: 60000 }).then(() => true).catch(() => false);
   recorder.add('R5', '舊連結轉到系統巡檢報告的舊版巡檢報告', redirected, page.url());
+
+  // R16：網址帶條件開頁，站內換到排程作業再換回來（等同從左側選單點；page.goto 是整頁重新載入，這次登入記住的條件會跟著清掉）。
+  await page.goto('/system-reports?frequency=Daily&level=Green');
+  await page.locator('.system-report-table').waitFor({ timeout: 60000 }).catch(() => null);
+  await page.waitForTimeout(1500);
+  const filterTexts = async () => (await page.locator('.ant-select-selection-item').allTextContents()).map((x) => x.trim());
+  const appliedFilters = await filterTexts();
+  await page.evaluate(() => window.Blazor.navigateTo('/scheduled-jobs'));
+  await page.waitForURL(/\/scheduled-jobs/, { timeout: 30000 }).catch(() => null);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.Blazor.navigateTo('/system-reports'));
+  await page.locator('.system-report-table').waitFor({ timeout: 60000 }).catch(() => null);
+  const restoredUrl = await page.waitForURL(/frequency=Daily/, { timeout: 30000 }).then(() => true).catch(() => false);
+  await page.waitForTimeout(1500);
+  const restoredFilters = await filterTexts();
+  recorder.add('R16', '條件保留：網址帶的條件套到工具列，換頁再回來條件還在',
+    appliedFilters.includes('日報') && appliedFilters.some((x) => x.startsWith('綠燈'))
+      && restoredUrl && page.url().includes('level=Green')
+      && restoredFilters.includes('日報') && restoredFilters.some((x) => x.startsWith('綠燈')),
+    `開頁：${appliedFilters.join('／')}；回來：${restoredFilters.join('／')}；${page.url()}`);
 
   // R6
   await page.goto('/scheduled-jobs');
@@ -263,8 +284,9 @@ try {
     await download.saveAs(join(outDir, r14File));
     r14Downloads = query("SELECT COUNT(*) AS N FROM AuditLog WHERE Action = 'SystemReport.Download' AND TargetId = ?", r14.ReportId.replaceAll('-', '').toLowerCase())[0].N;
     await cards.last().locator('button', { hasText: '查看報告' }).click();
-    await page.locator('.system-report-modal .system-report-verdict').waitFor({ timeout: 60000 });
-    r14Opened = page.url().includes('/system-reports?report=');
+    // 0.10.77 起清單讀取會把網址換成目前的條件（拿掉 ?report=，同 AI 對話紀錄的 callId），所以只看有沒有到這一頁、視窗有沒有開。
+    r14Opened = await page.locator('.system-report-modal .system-report-verdict').waitFor({ timeout: 60000 }).then(() => true).catch(() => false)
+      && new URL(page.url()).pathname === '/system-reports';
     await screenshot(page, 'system-reports-assistant-open');
   }
 
