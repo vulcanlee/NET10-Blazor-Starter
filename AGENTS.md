@@ -68,7 +68,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 * 所有文件都要採用 UTF-8 繁體中文編碼，並且不能夠有亂碼存在（`docs/` 下與根目錄的 `.md` 須**含 BOM**；專案沒有 CI，提交前在本機跑 `pwsh ./scripts/Invoke-QualityGate.ps1`，它依序執行建置、格式、測試（同時蒐集覆蓋率）、覆蓋率門檻、文件編碼、CRUD 產生器錨點與弱點掃描）
 
-* 實機回歸（`scripts/e2e/`）只跑跟這次異動相關的腳本：對照 `scripts/e2e/README.md` 的「回歸要跑哪幾支」挑選（`smoke-routes.mjs` 每次都跑），每支各用一台全新主機；修正後重跑只跑失敗的與受修正影響的腳本。只有共用元件、外框與版面、登入與權限、API 連線、資料存取層、套件或 SDK 升級這類大範圍或高風險的異動才全部跑。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段
+* 實機回歸（`scripts/e2e/`）只跑跟這次異動相關的腳本：對照 `scripts/e2e/README.md` 的「回歸要跑哪幾支」挑選（`smoke-routes.mjs` 每次都跑），每支各用一台全新主機（用 `pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts …`，預設同時跑 3 支；全部跑用 `-All`）；修正後重跑只跑失敗的與受修正影響的腳本。只有共用元件、外框與版面、登入與權限、API 連線、資料存取層、套件或 SDK 升級這類大範圍或高風險的異動才全部跑。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段
 
 * 需要 commit 的時候，不能自動去做 commit
 

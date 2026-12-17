@@ -36,8 +36,8 @@ try {
       created = now.find((x) => !before.includes(x)) ?? null;
     }
     await page.goto('/backups');
-    await page.waitForTimeout(2500);
-    const shown = created ? (await page.getByText(created).count()) > 0 : false;
+    // 等到檔名出現（最多 30 秒）；固定等 2.5 秒在同時跑 4 支時會偶發失敗（清單還沒畫出來）。
+    const shown = created ? await page.getByText(created).first().waitFor({ timeout: 30000 }).then(() => true, () => false) : false;
     await screenshot(page, 'explore-ops-O1-備份');
     const removed = created ? await api(`/api/v1/backups/${encodeURIComponent(created)}`, { method: 'DELETE' }) : { status: 0 };
     const after = (await api('/api/v1/backups')).json?.data?.items?.map((x) => x.fileName) ?? [];
