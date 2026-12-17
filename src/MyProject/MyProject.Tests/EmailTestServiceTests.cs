@@ -69,7 +69,9 @@ public sealed class EmailTestServiceTests
         var result = await service.SendAsync("alice@example.com", 7, "admin");
 
         Assert.False(result.Success);
-        Assert.Contains(nameof(TimeoutException), result.Message);
+        // 畫面訊息不放例外類型（0.10.77 起），類型只記在稽核與日誌。
+        Assert.Contains("寄送失敗", result.Message);
+        Assert.DoesNotContain(nameof(TimeoutException), result.Message);
         var entry = Assert.Single(audit.Entries);
         Assert.False(entry.Success);
         Assert.Contains(nameof(TimeoutException), entry.Detail);

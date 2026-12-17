@@ -1,9 +1,9 @@
 // WASM 遷移 M10（0.10.9）：移除 Server 模式後的實機驗證。
-// N1：36 個路由全部開過一次，整段過程沒有 WebSocket，也沒有任何 /_blazor 請求（SignalR 電路）。
+// N1：35 個路由全部開過一次，整段過程沒有 WebSocket，也沒有任何 /_blazor 請求（SignalR 電路）。
 // N2：整頁請求回的 HTML 只有 WASM 的外殼（有 blazor.web.js 與 WebAssembly 根元件標記，沒有重連畫面與 Server 根元件標記）。
 // N3：/_blazor/negotiate 不存在（Server 互動模式的 SignalR 端點已拿掉）。
 // N4：登入後的頁面、匿名頁都以 WebAssembly 執行。
-// 另附 36 路由煙霧測試（R01～R36）。結果寫到 E2E_OUT_DIR/m10-results.json 與 smoke-results.json。
+// 另附 35 路由煙霧測試（R01～R35）。結果寫到 E2E_OUT_DIR/m10-results.json 與 smoke-results.json。
 import { baseUrl, createRecorder, isWasmPage, launchBrowser, login, newContext } from './common.mjs';
 import { runSmoke } from './smoke-routes.mjs';
 
@@ -53,7 +53,7 @@ try {
     `登入頁 WebAssembly=${anonymousWasm}；/projects WebAssembly=${signedInWasm}`);
   await context.close();
 
-  // N1：36 個路由，整段過程監聽 WebSocket 與 /_blazor 請求。
+  // N1：35 個路由，整段過程監聽 WebSocket 與 /_blazor 請求。
   const sockets = [];
   const blazorRequests = [];
   let requestCount = 0;
@@ -68,7 +68,7 @@ try {
       ctx.on('page', (p) => p.on('websocket', (socket) => sockets.push(socket.url())));
     },
   });
-  recorder.add('N1', '36 個路由沒有 WebSocket 也沒有 /_blazor 請求', sockets.length === 0 && blazorRequests.length === 0 && requestCount > 0,
+  recorder.add('N1', '35 個路由沒有 WebSocket 也沒有 /_blazor 請求', sockets.length === 0 && blazorRequests.length === 0 && requestCount > 0,
     `監聽到請求 ${requestCount} 個；WebSocket ${sockets.length} 條${sockets.length ? `（${[...new Set(sockets)].join('、')}）` : ''}；/_blazor 請求 ${blazorRequests.length} 個${blazorRequests.length ? `（${[...new Set(blazorRequests)].slice(0, 3).join('、')}）` : ''}`);
 } finally {
   await browser.close();

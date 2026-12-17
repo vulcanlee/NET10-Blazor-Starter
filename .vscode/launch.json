@@ -8,11 +8,12 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build",
-      "program": "${workspaceFolder}/src/MyProject/MyProject.Web/bin/Debug/net10.0/MyProject.Web.dll",
+      "program": "${workspaceFolder}/src/MyProject/MyProject.Web/bin/Debug/net11.0/MyProject.Web.dll",
       "args": [],
       "cwd": "${workspaceFolder}/src/MyProject/MyProject.Web",
-      // https profile 必用：Program.cs 無條件呼叫 UseHttpsRedirection()，
-      // 只跑 http profile 會被導向沒有監聽的 HTTPS 埠。
+      // 建議用 https profile：比較接近正式環境，Google 登入的 redirect URI 也通常以 https 註冊。
+      // 只跑 http profile 也能用：UseHttpsRedirection() 找不到 HTTPS 埠時不會重導，只在日誌記一筆警告
+      // （見 docs/guides/VS Code 開發環境與新專案上手指南.md §4.4）。
       "launchSettingsProfile": "https",
       "stopAtEntry": false,
       "serverReadyAction": {

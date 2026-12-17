@@ -42,7 +42,7 @@ public sealed class EmailTestService
         var provider = emailOptions.CurrentValue.GetProvider();
         if (provider == EmailProvider.None)
         {
-            return VerifyRecordResultFactory.Build(false, "寄信功能未啟用（EmailSettings:Provider 為 None）。");
+            return VerifyRecordResultFactory.Build(false, "寄信功能未啟用（EmailSettings:Provider 為 None），請聯絡系統維護人員在設定檔開啟寄信。");
         }
 
         var recipient = to?.Trim() ?? string.Empty;
@@ -75,7 +75,8 @@ public sealed class EmailTestService
                 AuditActions.Email.Test, success: false, actorUserId: actorUserId, actorAccount: actorAccount,
                 detail: $"provider={provider}; error={ex.GetType().Name}");
 
-            return VerifyRecordResultFactory.Build(false, $"寄送失敗：{ex.GetType().Name}。詳細原因請查看日誌。");
+            // 畫面訊息不放例外類型（0.10.77 起）；類型只記在稽核與日誌。
+            return VerifyRecordResultFactory.Build(false, "寄送失敗，請檢查寄信設定（EmailSettings）是否正確；詳細原因已寫入日誌，可請系統維護人員查看。");
         }
     }
 }

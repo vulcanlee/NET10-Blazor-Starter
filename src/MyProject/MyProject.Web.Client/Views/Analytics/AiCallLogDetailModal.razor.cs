@@ -227,9 +227,9 @@ namespace MyProject.Web.Client.Views.Analytics
                 return cached;
             }
 
-            // 渲染結果異常龐大（超過顯示上限）就不注入，退回說明文字（仍經同一條安全管線）。
+            // 渲染結果異常龐大（超過顯示上限）就不注入，只顯示這句說明（仍經同一條安全管線）。
             var html = AiMarkdownRenderer.ToSafeHtmlWithinLimit(DisplayText(block))
-                ?? AiMarkdownRenderer.ToSafeHtml("（內容過大，已改以純文字顯示；請切回「純文字」或用「複製」取得原文。）");
+                ?? AiMarkdownRenderer.ToSafeHtml("（內容過大，無法以 Markdown 顯示；請把「Markdown／純文字」開關切到「純文字」，或用「複製」取得原文。）");
 
             htmlCache[block.Key] = html;
             return html;

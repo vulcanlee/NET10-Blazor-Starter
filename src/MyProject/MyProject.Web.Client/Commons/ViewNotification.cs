@@ -13,7 +13,9 @@ namespace MyProject.Web.Components.Commons;
 /// 也不會出現「某個檢視忘了設 Placement」這種只在該頁看得出來的漂移。
 ///
 /// 錯誤與警告（<see cref="Error"/>、<see cref="UnexpectedError"/>、<see cref="ValidationError"/>、<see cref="Caution"/>）
-/// 0.9.129 起：附「複製」按鈕、不自動關閉（使用者按 X 關閉），並在顯示當下寫一筆日誌（帶追蹤碼，/logs 查得到）。
+/// 0.9.129 起：附「複製」按鈕、不自動關閉（使用者按 X 關閉），並在顯示當下寫一筆日誌（帶追蹤碼）。
+/// 這筆是前端日誌：平常只在瀏覽器主控台；管理員在 /log-level-setting 對這位使用者開了前端診斷記錄時，才寫到伺服器、/logs 查得到。
+/// 伺服器回失敗時，伺服器那一邊的日誌用同一個追蹤碼查得到。
 /// 呼叫端原本自己寫的 log 照留：那筆有例外與上下文，這筆記錄的是「使用者實際看到什麼」。
 ///
 /// 0.10.2 起放在 MyProject.Web.Client（WASM 遷移 M3）；命名空間維持不變。

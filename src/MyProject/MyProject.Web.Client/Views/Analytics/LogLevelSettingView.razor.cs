@@ -53,6 +53,9 @@ namespace MyProject.Web.Client.Views.Analytics
         /// <summary>第一次讀取結束了沒（成功或失敗都算）：還沒時內容區顯示骨架（0.10.60 起，之前資料到了才畫、整片空白）。</summary>
         private bool hasLoaded;
 
+        /// <summary>讀取失敗的原因（0.10.77 起）：顯示在頁面上，不可再放進 <see cref="RoleMessage"/>（那會讓管理員看到「你沒有權限」）。</summary>
+        private string? loadError;
+
         /// <summary>前端診斷記錄可以選的時間（分鐘），與伺服器 <c>ClientDiagnosticsRegistry.DurationMinutes</c> 相同。</summary>
         private static readonly int[] DiagnosticsDurations = [15, 30, 60, 120, 240, 480];
 
@@ -80,8 +83,9 @@ namespace MyProject.Web.Client.Views.Analytics
             hasLoaded = true;
             if (!result.Success || result.Data is not { } state)
             {
-                RoleMessage = result.UserMessage();
-                Logger.LogWarning("Failed to load the log level state. Message={Message}", result.UserMessage());
+                loadError = result.UserMessage();
+                ViewNotification.Error(NotificationService, $"讀取日誌設定失敗：{loadError}");
+                Logger.LogWarning("Failed to load the log level state. Message={Message}", loadError);
                 return;
             }
 

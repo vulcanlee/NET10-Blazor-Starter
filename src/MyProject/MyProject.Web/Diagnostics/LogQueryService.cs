@@ -108,7 +108,7 @@ public sealed class LogQueryService : ILogQueryService
             {
                 // 單一檔案失敗不應毀掉整次查詢。
                 logger.LogWarning(ex, "Failed to read log file {LogFile}.", file);
-                result.Warnings.Add($"日誌檔讀取失敗，已略過：{Path.GetFileName(file)}（{ex.GetType().Name}）");
+                result.Warnings.Add($"日誌檔讀取失敗，已略過：{Path.GetFileName(file)}（{DatabaseUsageService.ReadFailureReason(ex)}）");
             }
         }
 

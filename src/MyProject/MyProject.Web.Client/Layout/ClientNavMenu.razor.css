@@ -156,7 +156,7 @@
    `.ant-menu-item-selected a { color: #1890ff }`。color 在子元素被直接指定時不會繼承，
    所以上面三個區塊打在 <li> 上的顏色**到不了葉節點的文字** ——
    深梅底上會變成黑字，選中的變藍字，幾乎看不見。
-   「登出」之所以一直正常，是因為它走 OnClick 沒有 <a>；群組標題是 <div> 也沒有 <a>。
+   群組標題是 <div>，沒有 <a>，所以不受影響（選單裡已沒有「登出」，登出只在右上角的使用者選單）。
    圖示正常則是因為下面那兩組用的是後代選擇器，本來就穿得過 <a>。
    ⚠️ 必須 !important：scoped CSS 束在 App.razor 裡排在 AntDesign **之前**。
    由 SidebarLinkColorConventionTests 守門。 */

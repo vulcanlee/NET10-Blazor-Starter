@@ -31,7 +31,7 @@ else
 
                 <Select TItem="string" TItemValue="string" @bind-Value="selectedKind" Style="width: 150px;">
                     <SelectOption TItemValue="string" TItem="string" Value="@("")" Label="種類：不限" />
-                    @foreach (var kind in Kinds)
+                    @foreach (var kind in KindFilters)
                     {
                         <SelectOption TItemValue="string" TItem="string" Value="@kind.Value" Label="@kind.Label" />
                     }

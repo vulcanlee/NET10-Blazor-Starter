@@ -69,7 +69,7 @@ pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts m09-auth -Parallel 1 -NoBuild  
    node ./scripts/e2e/smoke-routes.mjs      # 只跑全部路由煙霧測試
    node ./scripts/e2e/browser-reports.mjs   # 前端錯誤與事件回報 B1～B8（0.10.36 起；讀隔離資料夾的資料庫與日誌檔）
    node ./scripts/e2e/client-diagnostics.mjs # 前端診斷記錄 D1～D6（0.10.37 起；會建一個一般帳號，讀隔離資料夾的資料庫與日誌檔）
-   node ./scripts/e2e/system-reports.mjs    # 系統巡檢報告 R1～R15（0.10.39 起；0.10.40 起含下載 PDF 與信件附件；0.10.41 起 R10～R12 先備份一次再產生週報與季末月報、檢查立即產生的區間限制；0.10.42 起 R13～R15 在系統管理助理說「幫我巡一下系統」「幫我巡一下 M/D～M/D」與超過 31 天的區間，檢查 Custom／Assistant 報告、沒有核准窗、不寄信不通知、回覆下方的「查看報告」「下載 PDF」，**需要真的 AI 設定**；會產生昨天的日報，讀隔離資料夾的資料庫與 `Mails`）
+   node ./scripts/e2e/system-reports.mjs    # 系統巡檢報告 R1～R16（0.10.39 起；0.10.77 起 R16 條件保留；0.10.40 起含下載 PDF 與信件附件；0.10.41 起 R10～R12 先備份一次再產生週報與季末月報、檢查立即產生的區間限制；0.10.42 起 R13～R15 在系統管理助理說「幫我巡一下系統」「幫我巡一下 M/D～M/D」與超過 31 天的區間，檢查 Custom／Assistant 報告、沒有核准窗、不寄信不通知、回覆下方的「查看報告」「下載 PDF」，**需要真的 AI 設定**；會產生昨天的日報，讀隔離資料夾的資料庫與 `Mails`）
    ```
 
 | 環境變數 | 說明 |
@@ -166,7 +166,7 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 | 日誌檢視與等級、提示詞、系統例外、AI 對話紀錄、Token 用量 | `m06-ops.mjs`（AI 分析本身另跑 `m06-ai.mjs`，需要真實模型） |
 | 排程作業、系統備份、資料保留、系統參數、公告、系統健康、資料庫用量 | `m07-ops.mjs`、`explore-ops.mjs` |
 | 系統管理助理、通知推播 | `m08-agents.mjs`（需要真實模型） |
-| 系統巡檢報告（日報、週報、月報、下載 PDF、信件附件） | `system-reports.mjs`（R13～R15 在系統管理助理裡巡檢，需要真實模型） |
+| 系統巡檢報告（日報、週報、月報、下載 PDF、信件附件、條件保留） | `system-reports.mjs`（R13～R15 在系統管理助理裡巡檢，需要真實模型） |
 | 前端錯誤與事件回報（`client-error-reporter.js`、`client-reports`） | `browser-reports.mjs` |
 | 前端診斷記錄（日誌等級設定頁對指定使用者開啟） | `client-diagnostics.mjs` |
 | 登入、Token、登出、忘記與重設密碼、兩步驟驗證、變更密碼 | `m01-tokens.mjs`、`m09-auth.mjs`、`explore-auth.mjs` |
@@ -227,5 +227,5 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 | `m12-pwa.mjs` | M12 情境（0.10.11 起）：W1～W7（Service Worker 接管與快取內容、可安裝、離線提示與訊息與離線重新整理、恢復連線、部署新版提示、英文瀏覽器日期（全站格式）、伺服器暫時連不上自動恢復）＋全部路由的煙霧測試；須以發佈版前端、雙站台執行，`E2E_STATIC_ROOT` 必填，見上方說明 |
 | `browser-reports.mjs` | 前端錯誤與事件回報（0.10.36 起）：B1 登入前的錯誤先存在瀏覽器、登入後送出、B2 主動回報的追蹤碼與例外紀錄一致、B3 每個 API 回應帶 `X-Trace-Code`、B4 有網路卻連不上伺服器記一筆 Warning、B5 瀏覽器離線記一筆 Information、B6 資源載入失敗 Warning、B7 CSP 擋下 Warning、B8 WASM 啟動失敗先存著、成功登入後送出；讀隔離資料夾的資料庫、日誌檔與 `Exception` |
 | `client-diagnostics.mjs` | 前端診斷記錄（0.10.37 起）：D1 管理員在 `/log-level-setting` 對一般帳號開啟（TRACE、15 分鐘）、D2 那位使用者畫面底部出現提示、D3 他換頁後日誌檔出現 `MyProject.Browser.*`、D4 其他人的前端日誌不會送來、D5 按「停止」後不再送來、D6 開啟與關閉各有一筆稽核；會建一個一般帳號 |
-| `system-reports.mjs` | 系統巡檢報告（0.10.39 起）：R1 頁面與工具列、R2 立即產生昨天的日報與站內通知、R3 報告內容、R4 `?report=` 直接打開、R5 舊連結 `/admin-assistant?patrolReport=` 轉到 `/system-reports?legacyReport=`、R6 排程作業有「系統巡檢日報」與「容量快照」、R7 稽核、R8 下載 PDF、R9 寄給管理員的信附 PDF、R10 週報（先備份一次）、R11 季末月報、R12 還沒過完的週與月回 400、R13～R15 系統管理助理裡的巡檢（**需要真的 AI 設定**）；讀隔離資料夾的資料庫與 `Mails` |
+| `system-reports.mjs` | 系統巡檢報告（0.10.39 起）：R1 頁面與工具列、R2 立即產生昨天的日報與站內通知、R3 報告內容、R4 `?report=` 直接打開、R5 舊連結 `/admin-assistant?patrolReport=` 轉到 `/system-reports?legacyReport=`、R6 排程作業有「系統巡檢日報」與「容量快照」、R7 稽核、R8 下載 PDF、R9 寄給管理員的信附 PDF、R10 週報（先備份一次）、R11 季末月報、R12 還沒過完的週與月回 400、R13～R15 系統管理助理裡的巡檢（**需要真的 AI 設定**）、R16 條件保留（0.10.77 起：網址帶的種類與燈號套到工具列，換頁再從選單點回來條件還在）；讀隔離資料夾的資料庫與 `Mails` |
 | `m02-shell.mjs` | M2 情境：WASM 版個人資料頁與外框（選單、通知、公告、操作說明）、側邊選單換頁（全部在 WASM；0.10.8 以前是 Server／WASM 切換）、斷線不卡死、從 WASM 頁登出、換人登入、強制改密碼導向、換頁的開頁稽核各只記一筆（`Start-E2EHost.ps1` 會開啟瀏覽類稽核） |

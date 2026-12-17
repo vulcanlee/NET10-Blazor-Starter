@@ -10,6 +10,7 @@ using MyProject.Business.Services.Other;
 using MyProject.Web.Ai;
 using MyProject.Web.Auth;
 using MyProject.Web.Caching;
+using MyProject.Web.Components.Commons;
 using System.Threading.Channels;
 using MyProject.Web.Configuration;
 using MyProject.Web.Diagnostics;
@@ -214,7 +215,7 @@ public sealed class SystemHealthService : ISystemHealthService
             string.IsNullOrWhiteSpace(systemInfo.SystemVersion)
                 ? SystemHealthStatus.Degraded
                 : SystemHealthStatus.Healthy,
-            $"環境：{environment.EnvironmentName}；版本：{systemInfo.SystemVersion}；啟動時間：{startupState.StartedAt:yyyy/MM/dd HH:mm:ss}；已運作：{uptime:g}。",
+            $"執行環境：{PlainTerms.Environment(environment.EnvironmentName)}；版本：{systemInfo.SystemVersion}；啟動時間：{startupState.StartedAt.ToString(DisplayFormats.DateTimeSeconds)}；已運作：{PlainTerms.Duration(uptime)}。",
             string.IsNullOrWhiteSpace(systemInfo.SystemVersion) ? "SystemVersion 未設定。" : null);
     }
 
@@ -539,7 +540,7 @@ public sealed class SystemHealthService : ISystemHealthService
         var overdue = overview.Items.Where(x => x.OverdueSlotUtc is not null).Select(x => x.DisplayName).ToList();
         if (!overview.SchedulingEnabled)
         {
-            Degrade("排程總開關已關閉（ScheduledJobSettings:Enabled），作業不會自動執行。");
+            Degrade("排程總開關已關閉（ScheduledJobSettings:Enabled），作業不會自動執行；要恢復請聯絡系統維護人員。");
         }
         else if (overdue.Count > 0)
         {
@@ -828,7 +829,7 @@ public sealed class SystemHealthService : ISystemHealthService
         if (checks.Count == 0)
         {
             return CreateItem("HTTPS 憑證", "Certificate", 10, SystemHealthStatus.Healthy,
-                "沒有可檢查的 https 網址（不扣分）：請設定 EmailSettings:PublicBaseUrl，或以 https 開啟這一頁。", null);
+                "沒有可檢查的 https 網址（不扣分）：請以 https 開啟這一頁，或請系統維護人員設定對外網址（EmailSettings:PublicBaseUrl）。", null);
         }
 
         var results = checks.Select(x => (Check: x, Status: HostSystemRules.EvaluateCertificate(x, now))).ToList();

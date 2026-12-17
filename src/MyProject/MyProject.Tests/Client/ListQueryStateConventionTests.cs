@@ -30,6 +30,7 @@ public sealed class ListQueryStateConventionTests
         "Views/Admins/AuditLogView",
         "Views/Admins/EmailLogView",
         "Views/Admins/ExceptionLogView",
+        "Views/Admins/SystemReportView",
         "Views/Analytics/AiCallLogView",
         "Views/Analytics/LogViewerView",
         "Views/Analytics/TokenUsageView",
@@ -38,7 +39,7 @@ public sealed class ListQueryStateConventionTests
     private static string TemplateFile(string extension)
         => Path.Combine(SourceTree.Scripts, "crud-templates", "Web.Client", "Views", "__Plural__", "__Name__ViewView" + extension);
 
-    /// <summary>（名稱, 程式碼, 標記）：11 頁加上 CRUD 樣板。</summary>
+    /// <summary>（名稱, 程式碼, 標記）：12 頁加上 CRUD 樣板。</summary>
     private static IEnumerable<(string Name, string Code, string Markup)> Pages(IEnumerable<string> views, bool withTemplate)
     {
         foreach (var view in views)
@@ -151,22 +152,34 @@ public sealed class ListQueryStateConventionTests
             .SelectMany(text => Regex.Matches(text, @"SupplyParameterFromQuery\(Name = ""(\w+)""\)").Select(match => match.Groups[1].Value))
             .ToList();
 
-        Assert.True(shells.Count >= 11, $"只找到 {shells.Count} 個頁面，比對規則可能失效。");
-        Assert.Equal(["callId"], queryParameters);
+        Assert.True(shells.Count >= 12, $"只找到 {shells.Count} 個頁面，比對規則可能失效。");
+        Assert.Equal(["callId", "legacyReport", "report"], queryParameters.Order(StringComparer.Ordinal));
 
-        var code = File.ReadAllText(SourceTree.UiFile("Views/Analytics/AiCallLogView.razor.cs"));
-        var afterRender = Regex.Match(code, @"OnAfterRenderAsync\(bool firstRender\)\s*\{.*?\n        \}", RegexOptions.Singleline).Value;
-        // 去掉註解行再找（註解裡可能寫著「await」）。
-        var initialized = Regex.Replace(
-            Regex.Match(code, @"OnInitializedAsync\(\)\s*\{.*?\n        \}", RegexOptions.Singleline).Value,
-            @"^\s*//.*$", string.Empty, RegexOptions.Multiline);
-        var captured = initialized.IndexOf("pendingCallId = InitialCallId;", StringComparison.Ordinal);
-        var firstAwait = initialized.IndexOf("await ", StringComparison.Ordinal);
-        Assert.True(captured >= 0 && (firstAwait < 0 || captured < firstAwait),
-            "AiCallLogView 要在 OnInitializedAsync 的第一個 await 之前 pendingCallId = InitialCallId;（清單讀取會把網址換掉、參數變成 null）。");
-        Assert.Matches(@"OnParametersSet\(\)\s*\{\s*if \(InitialCallId is \{ \} callId\)\s*\{\s*pendingCallId = callId;", code);
-        Assert.Contains("pendingCallId", afterRender, StringComparison.Ordinal);
-        Assert.DoesNotContain("InitialCallId", afterRender, StringComparison.Ordinal);
+        // （檢視, 參數屬性, 自己的欄位）：系統巡檢報告頁的通知連結 0.10.77 起加入。
+        (string View, string Parameter, string Pending)[] deepLinks =
+        [
+            ("Views/Analytics/AiCallLogView.razor.cs", "InitialCallId", "pendingCallId"),
+            ("Views/Admins/SystemReportView.razor.cs", "InitialReportId", "pendingReportId"),
+            ("Views/Admins/SystemReportView.razor.cs", "InitialLegacyReportId", "pendingLegacyReportId"),
+        ];
+
+        foreach (var (view, parameter, pending) in deepLinks)
+        {
+            var code = File.ReadAllText(SourceTree.UiFile(view));
+            var afterRender = Regex.Match(code, @"OnAfterRenderAsync\(bool firstRender\)\s*\{.*?\n        \}", RegexOptions.Singleline).Value;
+            // 去掉註解行再找（註解裡可能寫著「await」）。
+            var initialized = Regex.Replace(
+                Regex.Match(code, @"OnInitializedAsync\(\)\s*\{.*?\n        \}", RegexOptions.Singleline).Value,
+                @"^\s*//.*$", string.Empty, RegexOptions.Multiline);
+            var captured = initialized.IndexOf($"{pending} = {parameter};", StringComparison.Ordinal);
+            var firstAwait = initialized.IndexOf("await ", StringComparison.Ordinal);
+            Assert.True(captured >= 0 && (firstAwait < 0 || captured < firstAwait),
+                $"{view} 要在 OnInitializedAsync 的第一個 await 之前 {pending} = {parameter};（清單讀取會把網址換掉、參數變成 null）。");
+            // 同一個 OnParametersSet 裡（不跨出方法的結尾大括號）。
+            Assert.Matches(new Regex($@"OnParametersSet\(\)\s*\{{(?:(?!\n        \}}).)*?if \({parameter} is \{{ \}} \w+\)\s*\{{\s*{pending} = \w+;", RegexOptions.Singleline), code);
+            Assert.Contains(pending, afterRender, StringComparison.Ordinal);
+            Assert.DoesNotContain(parameter, afterRender, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

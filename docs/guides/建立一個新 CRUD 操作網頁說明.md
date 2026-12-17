@@ -1,8 +1,8 @@
 ﻿# 建立一個新 CRUD 操作網頁
 
-- 文件版本：3.7
+- 文件版本：3.8
 - 文件狀態：已實作
-- 現行系統版本：0.10.76
+- 現行系統版本：0.10.77
 - 首次實作版本：—（未追溯，約 0.1.x 初始腳手架）
 - 最後核對日期：2026/12/17
 
@@ -108,7 +108,7 @@ pwsh ./scripts/New-CrudModule.ps1 -Name Equipment -DisplayName 設備清單
 | `MyProject.Web.Client/Program.cs` | WASM 的 API 用戶端 `EquipmentApi`（0.10.2 起；取代原本 `_Imports.razor` 的檢視命名空間登記，頁面自己 `@using` 檢視） |
 | `docs/guides/新手完整操作指南.md` | 使用手冊第六章最後加一節「6.N 顯示名稱 `/路由`」（樣板 `scripts/crud-manual-section.md.tmpl`，0.9.165 起），`UserManualCoverageTests` 要求每個有操作說明的路由都有手冊章節 |
 | `SoftDeletePurgeService`、`SoftDeletePurgeJob` | 排程作業「已刪除資料清理」與它的稽核；服務裡有三處：清除順序 `EntityTypes`、只清一種的 switch、資料保留頁的統計（0.9.152 起產生器三處都登記） |
-| `DataRetentionOverviewService`、`DataRetentionOverviewServiceTests`、`MaintenanceApiTests` | 「資料保留與清理」頁的「已刪除的…」一列、自訂清除與它的稽核（`<Name>.Purge`）；「前往」連到一般清單，不帶 `?deleted=1`（0.9.152 起；0.10.71 起產生的頁面經 `ListQueryNavigator` 已讀得懂 `?deleted=1`，但產生器登記的連結沒有跟著改）。`MaintenanceApiTests` 的資料保留種類清單 0.10.10 起才登記（0.10.6～0.10.9 產生新模組後這個測試會失敗） |
+| `DataRetentionOverviewService`、`DataRetentionOverviewServiceTests`、`MaintenanceApiTests` | 「資料保留與清理」頁的「已刪除的…」一列、自訂清除與它的稽核（`<Name>.Purge`）；「前往」連到 `/<路由>?deleted=1`，打開清單就是「顯示已刪除」（0.10.77 起，同內建五頁；產生的頁面經 `ListQueryNavigator.Open()` 讀得懂這個參數）。`MaintenanceApiTests` 的資料保留種類清單 0.10.10 起才登記（0.10.6～0.10.9 產生新模組後這個測試會失敗） |
 | `OptimisticConcurrencyTests`、`SoftDeleteUserRoleTests`、`SoftDeletePurgeTests` | 並行與軟刪除的實體清單、清理測試 |
 | `DataAccessServiceLifetimeTests`、`AdapterModelCloneTests`、`ApiIntegrationTests`、`MenuIconTests` | 服務生命週期、Clone、API DI 解析、選單圖示 |
 

@@ -375,11 +375,10 @@ else
                             }
                         </Column>
                         @*
-                            ⚠️ 不要在這一欄加 Fixed="ColumnFixPlacement.Right"。
-                            AntDesign 的 ColumnBase.CalcFixedStyle() 會去讀相鄰釘住欄的寬度，
-                            而隔壁的 ActionColumn 沒有設 Width，會丟 ArgumentNullException 讓整頁掛掉。
-                            要釘就得連 ActionColumn 的寬度一起定，不值得為此改動既有欄位 ——
-                            這張表在加費用欄之前就已經橫向捲動（見 token-usage-table-wrap 的註解）。
+                            ⚠️ 這一欄沒有釘住，右側只釘操作欄（ActionColumn，Width="100"）。
+                            要再釘這一欄，每個釘住的欄都要設 Width：AntDesign 的 ColumnBase.CalcFixedStyle() 會去讀相鄰釘住欄的寬度，
+                            少設一個就丟 ArgumentNullException 讓整頁掛掉。
+                            這張表本來就會橫向捲動（見 token-usage-table-wrap 的註解）。
                             不捲動也看得到的金額在上方合計橫幅與四張分組統計表。
                         *@
                         <Column TData="double?" DataIndex="@nameof(TokenUsageLogAdapterModel.CostTwd)"

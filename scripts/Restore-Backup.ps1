@@ -12,7 +12,7 @@
       3. 備份的系統版本比目前部署的新時中止（-Force 可略過）；比較舊沒關係，網站啟動時會自動 migrate。
       4. 現有的資料庫檔與 -wal、-shm 改名保留（*.before-restore-時間）；殘留的 -wal 會弄壞還原的資料庫，絕不可留著。
       5. 刪除鎖檔（*.migration.lock、*.job-*.lock），放入備份的資料庫。
-      6. 各資料夾：現有的改名保留，換成備份的內容；金鑰資料夾則是「合併」（只補上沒有的金鑰），備份之後才發的登入 Cookie 仍有效。
+      6. 各資料夾：現有的改名保留，換成備份的內容；金鑰資料夾則是「合併」（只補上沒有的金鑰），備份之後才設定的兩步驟驗證與記住的裝置仍有效。
     備份格式 2（0.10.58 起，整個資料根目錄）：步驟 6 改成「現有的資料根目錄整個改名保留 → 放入備份的根目錄 →
     從舊根目錄搬回 BackupPath 與 AuditKeyPath（備份裡刻意沒有）→ 金鑰資料夾補回舊的有、備份沒有的金鑰 → 根目錄外的資料目錄逐一替換」。
     格式 1（0.10.57 以前）的備份照舊逐一資料夾還原。
@@ -134,7 +134,7 @@ function Get-PathInside([string]$path, [string]$root) {
     return $null
 }
 
-# 金鑰合併：只補上 $target 沒有的檔案，不覆蓋、不刪除（備份之後才發的登入 Cookie 仍有效）。
+# 金鑰合併：只補上 $target 沒有的檔案，不覆蓋、不刪除（備份之後才設定的兩步驟驗證與記住的裝置仍有效）。
 function Merge-KeyFiles([string]$source, [string]$target) {
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     if (-not (Test-Path -LiteralPath $source)) { return }

@@ -7,6 +7,7 @@ using MyProject.Dtos.Admins;
 using MyProject.Dtos.Commons;
 using MyProject.Models.Systems;
 using MyProject.Web.Configuration;
+using MyProject.Web.Components.Commons;
 using MyProject.Web.Diagnostics;
 using MyProject.Web.Email;
 using MyProject.Web.Filters;
@@ -113,7 +114,7 @@ public sealed class SystemHealthController : ControllerBase
 
             dto.Entries = Enumerable.Reverse(result.Entries).Select(ToDto).ToList();
             dto.Warnings = result.Warnings.ToList();
-            dto.Message = $"{result.AppliedStartTime:MM/dd HH:mm} ～ {result.AppliedEndTime:MM/dd HH:mm}，共 {dto.Entries.Count} 筆 WARN、ERROR、FATAL（新到舊）。";
+            dto.Message = $"{result.AppliedStartTime.ToString(DisplayFormats.MonthDayTime)} ～ {result.AppliedEndTime.ToString(DisplayFormats.MonthDayTime)}，共 {dto.Entries.Count} 筆警告以上的日誌（WARN、ERROR、FATAL，新到舊）。";
 
             // 服務的訊息（目錄不存在、區間內沒有日誌檔等）比通用文字更能說明為什麼是空的。
             dto.EmptyText = string.IsNullOrWhiteSpace(result.Message)
@@ -230,7 +231,7 @@ public sealed class SystemHealthController : ControllerBase
             Row("ASP.NET Core", system.AspNetCoreVersion),
             Row("執行帳號", system.ProcessAccount),
             Row("IIS 應用程式集區", system.AppPoolName ?? "不是 IIS（直接執行）"),
-            Row("網站程序啟動時間", $"{timeProvider.ToLocalUnzoned(system.ProcessStartedAt):yyyy/MM/dd HH:mm:ss}（已執行 {FormatDuration(timeProvider.GetUtcNow() - system.ProcessStartedAt)}）"),
+            Row("網站程序啟動時間", $"{timeProvider.ToLocalUnzoned(system.ProcessStartedAt).ToString(DisplayFormats.DateTimeSeconds)}（已執行 {FormatDuration(timeProvider.GetUtcNow() - system.ProcessStartedAt)}）"),
             Row("網站程序記憶體", $"{SizeFormatHelper.FormatBytes(details.ProcessWorkingSetBytes)}（其中受控記憶體 {SizeFormatHelper.FormatBytes(system.GcHeapBytes)}）"),
             Row("執行緒／Handle", $"{system.ThreadCount:N0} 個／{system.HandleCount:N0} 個"),
         };

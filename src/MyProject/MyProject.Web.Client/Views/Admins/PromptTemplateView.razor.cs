@@ -76,7 +76,7 @@ namespace MyProject.Web.Client.Views.Admins
         private string TitleOf(string key) => TemplateOf(key)?.Title ?? key;
 
         /// <summary>
-        /// 左側清單的分組（0.10.21 起取代頁籤，16 個種類一次全部看得到）：標題「狀態報告／蒐集」→ 組「狀態報告」、項目「蒐集」；
+        /// 左側清單的分組（0.10.21 起取代頁籤，9 個種類一次全部看得到）：標題「狀態報告／蒐集」→ 組「狀態報告」、項目「蒐集」；
         /// 沒有「／」的歸「一般」。組依第一次出現的位置排序，組內照伺服器給的順序。
         /// </summary>
         internal static List<PromptTemplateGroup> GroupsOf(IEnumerable<PromptTemplateDto> source)

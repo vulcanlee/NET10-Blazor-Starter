@@ -284,7 +284,7 @@ public class AuditLogsController : ControllerBase
         SortDescending = string.IsNullOrWhiteSpace(request.SortBy) ? null : request.SortDescending,
     };
 
-    /// <summary>目前沒有記錄的範圍（兩個開關預設都關）；都有記錄時為 null。</summary>
+    /// <summary>目前沒有記錄的範圍（出廠時修改前後差異關閉、瀏覽類 0.10.49 起開啟）；都有記錄時為 null。</summary>
     private string? ScopeNotice()
     {
         var scope = scopeOptions.CurrentValue;
