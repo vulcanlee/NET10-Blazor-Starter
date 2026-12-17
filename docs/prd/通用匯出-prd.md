@@ -1,10 +1,10 @@
 ﻿# 通用匯出 PRD
 
-- 文件版本：1.5
+- 文件版本：1.6
 - 文件狀態：已實作
-- 現行系統版本：0.10.18
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.107
-- 最後核對日期：2026/11/14
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -29,7 +29,7 @@
 | `/categories` | 匯出 Excel | 目前的搜尋、排序、「顯示已刪除」 | 同上 |
 | `/teams` | 匯出 Excel | 樹狀模式匯出全部；搜尋或「顯示已刪除」時依目前清單 | 同上 |
 | `/myusers` | 匯出 Excel | 目前的搜尋、排序、「顯示已刪除」 | 管理員 |
-| 稽核紀錄、系統例外紀錄、Token 用量、AI 對話紀錄 | 匯出 CSV（不變） | 各頁既有規則 | 管理員 |
+| 稽核紀錄、系統例外紀錄、Token 用量、AI 對話紀錄 | 匯出目前查詢結果（CSV；AI 對話紀錄是「CSV，不含內文」） | 各頁既有規則 | 管理員 |
 
 ## 三、畫面與欄位
 
@@ -40,11 +40,11 @@
   - 分類：名稱、描述、適用團隊、啟用、建立時間、更新時間、刪除時間、刪除者。
   - 團隊：名稱、上層團隊（已刪除的上層顯示「（已刪除的團隊）」）、代號、描述、啟用、建立時間、更新時間、刪除時間、刪除者。
   - 使用者：帳號、名稱、Email、角色（主要角色）、狀態、管理員、兩步驟驗證、鎖定至、建立時間、更新時間、刪除時間、刪除者。⚠️ 不含密碼、鹽、兩步驟驗證密鑰、Google 識別碼；額外角色與直接綁定的團隊不在清單查詢裡，也不匯出。
-- 超過上限：「符合條件的資料有 N 筆，超過一次匯出的上限 10000 筆；請縮小搜尋或篩選條件後再匯出。」，不產生檔案。
+- 超過上限：以提醒（橘色圖示、不自動關閉）顯示「符合條件的資料有 N 筆，超過一次匯出的上限 10000 筆；請縮小搜尋或篩選條件後再匯出。」，不產生檔案。
 
 ## 四、內部系統運作
 
-- `Web/Export/TabularExport.cs`：`ExportColumn<T>(Header, Value, ExcelFormat, Width)`；`ToXlsx`（ClosedXML，固定欄寬 —— 自動欄寬要量字型，伺服器上不可靠）、`ToCsvText`／`ToCsv`（標題列不加引號、每一格以雙引號包住並把雙引號加倍、`AppendLine` 換行，經 `TextDownloadPayload.Utf8WithBom`；0.10.10 起 `TextDownloadPayload` 也在 `Web/Export/`，之前在 `Components/Commons/`）、`DownloadAsync`（`appFileDownload.downloadFromStream`，與 PDF 同一條路）。
+- `Web/Export/TabularExport.cs`：`ExportColumn<T>(Header, Value, ExcelFormat, Width)`；`ToXlsx`（ClosedXML，固定欄寬 —— 自動欄寬要量字型，伺服器上不可靠）、`ToCsvText`／`ToCsv`（標題列不加引號、每一格以雙引號包住並把雙引號加倍、`AppendLine` 換行，經 `TextDownloadPayload.Utf8WithBom`；0.10.10 起 `TextDownloadPayload` 也在 `Web/Export/`，之前在 `Components/Commons/`）。檔案由 API 回給前端，WASM 經 `FileDownload.SaveDownloadAsync` 交給瀏覽器（`appFileDownload.downloadFromStream`，與 PDF 同一條路）。
   字串一律寫成文字值，以「=」開頭的內容不會變成公式。
 - `Web/Export/BusinessExports.cs`：`BuildAsync(query, 目前條件, …)` 以第一頁、`PageSize = 10000`、`Take = 1` 呼叫畫面同一個服務方法（`GetAsync`／`GetDeletedAsync`），服務回的總筆數超過上限就不產生檔案；團隊範圍由服務內的 `RecordTeamScope` 套用，與畫面一致。四頁的欄位定義與 `WriteAuditAsync` 也在這裡。
 - 稽核：`Project.Export`／`Category.Export`／`Team.Export`／`User.Export`，目標 `*`，detail `format=xlsx; rows=N`（顯示已刪除時加 `; deleted=true`），不記內容。
@@ -53,15 +53,17 @@
 
 ## 五、權限與安全
 
-- 匯出不另外授權：能看到清單就能匯出，內容與畫面完全相同（同一個查詢、同一套團隊範圍）。
+- 匯出不另外授權：能看到清單就能匯出，內容與畫面完全相同（同一個查詢、同一套團隊範圍）；「顯示已刪除」時與清單相同，要有該頁的刪除權限，否則 403。
 - 使用者匯出含 Email（個資），只有管理員進得去使用者管理；不含任何密碼或金鑰欄位（測試守門）。
 - 每次匯出寫稽核。
+- 匯出檔是 `/api/` 底下的回應，一律帶 `Cache-Control: no-store`（0.10.74 起），瀏覽器不會把檔案留在快取。
 
 ## 六、錯誤與邊界
 
 - 超過 10000 筆：不匯出並提示縮小條件。
 - 0 筆：產生只有標題列的檔案。
-- 匯出失敗（例如瀏覽器斷線）：「匯出失敗：例外類型。」，寫錯誤日誌。
+- 伺服器回失敗：「匯出失敗：伺服器說明的原因」。
+- 交給瀏覽器時失敗：「匯出失敗，請稍後再試或聯絡系統管理員。」（`ViewNotification.UnexpectedError`，附追蹤碼並回報），寫錯誤日誌；畫面不顯示例外類型。
 
 ## 七、驗收與測試
 
@@ -72,6 +74,7 @@
 
 - `src/MyProject/MyProject.Web/Export/TabularExport.cs`、`BusinessExports.cs`
 - 四個業務頁 `ProjectViewView`、`CategoryViewView`、`TeamViewView`、`MyUserView`；四個診斷頁 `AuditLogView`、`ExceptionLogView`、`TokenUsageView`、`AiCallLogView`
+- 業務頁的匯出經 Web API：`POST api/v1/Project/export`、`api/v1/Category/export`、`api/v1/Team/export`（需該頁的檢視權限）
 - 0.10.4 起使用者的匯出也經 Web API（`POST api/v1/users/export`，`UsersController`，同樣呼叫 `BusinessExports.BuildAsync` 與 `WriteAuditAsync`），稽核紀錄的 CSV 欄位在 `Web/Export/AuditLogExport.cs`
 - 0.10.5 起系統例外紀錄、AI 對話紀錄、Token 用量三個診斷頁的匯出也由伺服器產生（`ExceptionLogsController`、`AiCallLogsController`、`TokenUsageController` 的 `export`），CSV 欄位在 `Web/Export/ExceptionLogExport.cs`、`AiCallLogExport.cs`、`TokenUsageExport.cs`；排序與畫面相同（0.10.5 起排序依點選方向生效）
 - 交叉連結：[專案項目](專案項目-prd.md)、[分類清單](分類清單-prd.md)、[團隊清單](團隊清單-prd.md)、[使用者管理](使用者管理-prd.md)、[紀錄分類與團隊權控](紀錄分類與團隊權控-prd.md)

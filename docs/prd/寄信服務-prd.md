@@ -1,10 +1,10 @@
 ﻿# 寄信服務 PRD
 
-- 文件版本：1.15
+- 文件版本：1.16
 - 文件狀態：已實作
-- 現行系統版本：0.10.71
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.59
-- 最後核對日期：2026/11/20
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -15,7 +15,7 @@
   背景佇列 `IEmailQueue`、系統健康監控的「寄信服務」檢查項與「寄信測試」區塊、Production 啟動安全檢查。
 - **使用者**：忘記密碼／重設密碼（0.9.60 起）是第一個使用 `IEmailQueue` 的功能，流程見 [登入與帳號流程](登入與帳號流程-prd.md)。
 - **非範圍**：
-  信件範本管理介面、寄送紀錄查詢、退信處理、重試與持久化佇列（附件 0.10.40 起支援，見 §4.3）。
+  信件範本管理介面、退信處理（寄信紀錄頁與暫時性失敗重試、存進資料庫的佇列 0.9.167 起已有，見 §七；附件 0.10.40 起支援，見 §4.3）。
 
 ## 二、使用者與入口
 
@@ -149,7 +149,7 @@
 - `NotificationTests`（0.10.40 起）：`NotificationEmailOptions` 傳到 `INotificationMailer`；寄信器套用種類、附件與只加在信件的附註。
 - `SystemReportPdfBuilderTests`（0.10.40 起）：有附件的 MIME 帶上 PDF（multipart/mixed），沒有附件的信維持 multipart/alternative。
 - `ApiIntegrationTests`：Production 下 Pickup 拒絕、Smtp 設定不完整拒絕、`PublicBaseUrl` 不是 http(s) 網址拒絕（`ProductionSafetyValidation_WithSmtpAndInvalidPublicBaseUrl_ShouldFailFast`）、完整設定通過。
-- `SystemHealthTests.CheckWeights_ShouldSumTo150`：寄信服務權重 10（0.9.79 加入「日誌管線」後總權重為 145，0.9.96 加入「排程作業」後為 150）。
+- `SystemHealthTests.CheckWeights_ShouldSumTo195`：寄信服務權重 10（0.9.79 加入「日誌管線」後總權重為 145，0.9.96 加入「排程作業」後為 150；現行 20 項總權重 195）。
 
 ## 九、相關程式與文件
 

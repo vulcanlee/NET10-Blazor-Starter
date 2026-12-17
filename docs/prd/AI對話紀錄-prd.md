@@ -1,10 +1,10 @@
 ﻿# AI 對話紀錄 PRD
 
-- 文件版本：1.19
+- 文件版本：1.20
 - 文件狀態：已實作
-- 現行系統版本：0.10.73
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.72
-- 最後核對日期：2026/12/16
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -101,7 +101,7 @@ Responses API 的請求（0.9.149 起）：`instructions` 為 system；`input` �
 
 - 資料表 `AiCallLog`（索引：`OccurredAt`、`CallId` 唯一、`ConversationId`）；`TokenUsageLog` 新增可空欄位 `CallId`（索引），
   migration `AddAiCallLog`。0.9.142 起兩表各加可空欄位 `RunId`（索引），migration `AddAiRunId`。
-- 內容檔：`ExternalFileSystem:AiCallLogPath/{yyyyMM}/{CallId:N}.json`，一律經 `AiCallLogFileStore`。
+- 內容檔：`ExternalFileSystem:AiCallLogPath/{yyyyMM}/{CallId:N}.json`（預設 `AiCallLog`，0.10.59 起相對於資料根目錄 `DataRootPath`），一律經 `AiCallLogFileStore`；0.10.44 起底層用共用的 `RootedFiles`，資料庫裡的路徑跳出這個目錄（`../x` 或絕對路徑）一律拒絕，不讀也不刪。
 - 寫入順序：先寫檔再建資料列；資料列建不起來就刪檔。寫檔失敗時仍建資料列（`ContentFile` 為 null，明細顯示檔案不存在）。
 - 設定 `AiCallLogSettings { Enabled = true, RetentionDays = 90 }`（`RetentionDays` 範圍 1～3650，`ValidateOnStart`）：
   - `Enabled=false` 不記。
@@ -122,6 +122,7 @@ UI 依本專案的設計規範：說明框沿用 Token 用量頁的淡色框、�
 > **回到這頁時條件還在**（0.10.71 起，可用性報告 S2）：按「查詢」、換頁或排序後，日期區間、作業、結果、模型、帳號、關聯說明關鍵字、頁碼與排序（內文關鍵字不記：要逐檔重新掃描）寫進網址並在這次登入記住（`ListQueryNavigator`），從選單回來是同一份查詢，網址可加書籤或分享；登出或重新登入後清空。文字篩選框按 Enter 就查詢。各頁的鍵見[畫面與欄位字典 0.13](../guides/畫面與欄位字典.md)。
 
 - 篩選：起始日、結束日、作業、結果（成功／失敗或取消）、模型、帳號（部分比對）、關聯說明關鍵字（部分比對）。
+  0.10.67 起日期區間事先擋下（`DateRangeRules`）：起始日不能選結束日之後、結束日不能選起始日之前；顛倒時按「查詢」提醒「結束時間早於開始時間，請調整查詢條件。」，不送出。
 - **內文搜尋**（0.9.169 起，`AiCallLogService.FindContentMatchesAsync`）：
   - 「內文關鍵字」有填時，按「查詢」或「重新整理」先套用上面的篩選，依送出時間由新到舊取最多 `ContentScanLimit`（1,000）筆，逐一讀內容檔比對，不分大小寫。
   - 比對畫面看得到的文字：每則送出的訊息（`AiCallLogMessages.Parse`）與回應文字。原始 JSON 的欄位名稱不算；內容檔不存在的略過。
@@ -141,7 +142,8 @@ UI 依本專案的設計規範：說明框沿用 Token 用量頁的淡色框、�
   - 關聯說明
   - 操作：查看對話、刪除
 - 工具列：查詢、重新整理、匯出 CSV（上限 10,000 筆，**只含中繼資料**）、匯出目前查詢結果（PDF，0.9.169 起）、清空全部；另有「清除此日之前＋批次清除」，勾選後出現「刪除選取」與「合併匯出 PDF（N）」（0.9.169 起）。
-- 破壞性動作一律 `ConfirmDialog.AskDestructiveAsync` 二次確認。
+- 確認窗（0.10.67 起分級）：「清空全部紀錄」與「批次清除」做了就無法復原，要在確認窗輸入「確認」才能按（`DestructiveAction.RunAsync` → `ConfirmDialog.AskIrreversibleAsync`）；單筆「刪除」與「刪除選取」是紅色確認窗（`AskDestructiveAsync`）。
+- 「刪除選取」逐筆呼叫刪除 API；0.10.70 起按鈕顯示「刪除中 n／N」，可按「停止」，做完當下那一筆就不再繼續（`BatchDeleteProgress`）。
 - 刪除、清除、清空與匯出都寫自我稽核（`AiCallLog.Delete`／`Purge`／`ClearAll`／`Export`），只記動作、Id 與筆數；合併匯出記 `format=pdf-merged; source=selected|conversation|query; rows=N`，匯出了哪幾筆（`ids=…`）放在稽核的詳細內容檔。
 
 ### 4.2 明細視窗（`.ai-call-log-modal`，96vw／96vh，0.9.75 起）
@@ -163,7 +165,7 @@ UI 依本專案的設計規範：說明框沿用 Token 用量頁的淡色框、�
   - 以 `StatusPill` 標示方向：送出／取得。追問時的歷史回答標示「送出（對話歷史）」。
   - 附字元數與複製鈕（複製完整內容）。
   - 原始送出資料與原始回覆資料用深色原文區塊（`--app-code-*`，與日誌檢視、健康監控、例外堆疊同一組）。
-- **純文字／Markdown 切換**：預設純文字。Markdown 一律經 `AiMarkdownRenderer.ToSafeHtml`，渲染結果超過 512 KB 時退回純文字。
+- **純文字／Markdown 切換**：預設純文字。Markdown 一律經 `AiMarkdownRenderer` 的安全管線（`ToSafeHtmlWithinLimit`）；渲染結果超過 512 KB 時不顯示渲染結果，改顯示一句提示，請切回「純文字」或用「複製」取得原文。
 - **顯示上限**：每段畫面最多顯示 20 萬字元，超過時提示改用複製或下載 JSON。
 - **下載完整紀錄（JSON）**：內容檔原文（不加 BOM）。
 - **匯出 PDF**：`AiCallLogPdfBuilder`（沿用 `AiMarkdownPdfRenderer`），中繼資料加完整對話，**不含原始 JSON**。每段上限 20 萬字元，超過時註明截斷。
@@ -206,7 +208,7 @@ Token 用量明細窗新增「AI 對話紀錄」列：
 - 合併匯出一次最多 50 筆，每段內容最多 5 萬字元、整份最多 100 萬字元。
 - AI 日誌分析的關聯說明是「實際送出的日誌」時間區間，不含日誌檢視頁當時的查詢條件。
 - 日誌分析的單一內容檔可能數 MB；畫面與 PDF 以上限保護，完整內容請下載 JSON。
-- 每次開啟系統健康監控都會新增一筆「系統健康檢測」紀錄（內容很小，可用作業篩掉，也會自動過期）。
+- 每次開啟系統健康監控（系統管理助理用工具查系統健康時也是）都會新增一筆「系統健康檢測」紀錄（內容很小，可用作業篩掉，也會自動過期）。
 - 內容檔寫在 AI 呼叫回到畫面之前；日誌分析送出大量日誌時，會多出一次寫檔的時間。
 
 ## 七、規劃中需求

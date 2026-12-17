@@ -1,10 +1,10 @@
 ﻿# DTO 與模型邊界規範
 
-- 文件版本：2.1
+- 文件版本：2.2
 - 文件狀態：已實作
-- 現行系統版本：0.10.41
+- 現行系統版本：0.10.76
 - 首次實作版本：0.1.61
-- 最後核對日期：2026/11/20
+- 最後核對日期：2026/12/17
 
 ## 目標
 - [x] 明確定義 API、UI、Business、Entity 的資料邊界，避免腳手架日後擴充時直接暴露資料庫 Entity。
@@ -27,7 +27,7 @@
 > `XxxSearchRequestDto` 與 DTO 對應（0.10.2 起是 `Web.Client/Api/XxxApi.cs` 裡的 `XxxDtoMapper`）；0.10.2 起另產生 API 整合測試 `XxxApiTests`（完整生命週期與稽核、409、匯出、403），與服務層測試 `XxxServiceTests` 並存。
 
 ## 驗收標準
-- [x] `ProjectController`、`CategoryController`、`TeamController` 目前均使用 DTO 作為 API 邊界（0.10.2 起分類、團隊另有 `CategoryFormOptionsDto`、`TeamNodeDto`、`SetEnabledRequestDto`，`CategoryDto`／`TeamDto` 多了 `IsDeleted`、`DeletedAt`、`DeletedBy`；0.10.3 起專案另有 `ProjectFormOptionsDto`、附件 `ProjectFileDto`（不含伺服器上的存放路徑）、下載票證 `DownloadTicketDto`，`ProjectDto` 多了 `Files`（只有單筆 `GET {id}` 帶）與 `IsDeleted`、`DeletedAt`、`DeletedBy`，`ProjectCreateUpdateDto` 的 `StartDate`／`EndDate` 改成可為 null）；`AuthController` 用 `MyProject.Dtos/Auths/` 的 `LoginRequestDto`、`RefreshTokenRequestDto`、`TokenResponseDto`、`CurrentUserDto`。
+- [x] `ProjectController`、`CategoryController`、`TeamController` 目前均使用 DTO 作為 API 邊界（0.10.2 起分類、團隊另有 `CategoryFormOptionsDto`、`TeamNodeDto`、`SetEnabledRequestDto`，`CategoryDto`／`TeamDto` 多了 `IsDeleted`、`DeletedAt`、`DeletedBy`；0.10.3 起專案另有 `ProjectFormOptionsDto`、附件 `ProjectFileDto`（不含伺服器上的存放路徑）、下載票證 `DownloadTicketDto`，`ProjectDto` 多了 `Files`（只有單筆 `GET {id}` 帶）與 `IsDeleted`、`DeletedAt`、`DeletedBy`，`ProjectCreateUpdateDto` 的 `StartDate`／`EndDate` 改成可為 null）；`AuthController` 用 `MyProject.Dtos/Auths/` 的 `LoginRequestDto`、`RefreshTokenRequestDto`、`TokenResponseDto`、`CurrentUserDto`，`GET Auth/me` 回 `SessionInfoDto`（0.10.0 起）。
   `DownloadsController`（0.10.3 起以票證下載附件，0.10.6 起也下載系統備份）與各控制器的匯出成功時回原生檔案，錯誤回 `ApiResult`，不經 DTO（舊的 `BackupController` 0.10.6 起已刪除）。
 - [x] 0.10.4 起（WASM 遷移 M5）只限管理員的 `UsersController`、`RolesController`、`AuditLogsController`、`EmailLogsController` 用 `MyProject.Dtos/Admins/`：
   - `UserDtos.cs`：`UserSearchRequestDto`、`UserDto`（`Password` 只用於寫入、讀取一律是空的；清單每列帶 `CanDelete`／`CanCopy`／`CanToggleStatus`／`CanForceLogout`／`CanResetTwoFactor` 與伺服器算好的 `LockedText`；新增時 `CopiedFromAccount`）、`UserFormOptionsDto`／`UserRoleOptionDto`、`UserCopyDraftDto`、`UserSaveResultDto`（0.10.4～0.10.7 是 `SessionRefreshUrl`；0.10.8 起繼承 `SessionRenewalDto`，改到自己時回 `Tokens`）、`EmailLookupRequestDto`。
@@ -64,6 +64,11 @@
   - `MyProject.Dtos/Admins/SystemReportDtos.cs`：查詢 `SystemReportSearchRequestDto`、清單 `SystemReportListDto`／`SystemReportSummaryDto`、明細 `SystemReportDetailDto`、立即產生 `SystemReportGenerateRequestDto`；
     報告內容 `SystemReportContentDto`（發現 `SystemReportFindingDto`、磁碟 `SystemReportVolumeDto`、資料目錄 `SystemReportFolderDto` 等）同時是內容檔的 JSON 格式（`SchemaVersion`），只放固定用語、數字與站內路由，不放路徑與帳號；唯一的例外（0.10.41 起，使用者 2026/11/20 決定）是週報月報章節 `SystemReportSectionDto` 中「AI 費用」與「帳號與權限清查」兩節的表格列出帳號與姓名，這兩節的 `Highlights` 仍只放數量（通知、信件內文與 AI 說明只用 `Highlights`）。
   - 燈號、頻率等代碼常數（`SystemReportLevels`、`SystemReportFrequencies` 等）放在 `MyProject.Models/Systems/SystemReportModels.cs`，伺服器與畫面共用。
+- [x] 之後的增補（只加欄位或型別，既有欄位不改）：
+  - `MyProject.Dtos/Admins/SystemHealthDtos.cs`：`SystemHealthReportDto.HostResources`（`SystemHealthHostResourcesDto`：磁碟機 `SystemHealthDriveDto`、網路介面 `SystemHealthNetworkDto`，0.10.54 起；0.10.56 起另有作業系統與網站程序 `SystemInfo`〔`SystemHealthInfoRowDto`〕、最近 7 天的作業系統事件 `OsEvents`〔`SystemHealthOsEventDto`〕）。
+  - `ApiErrorCodes.StaleVersion`（`STALE_VERSION`，0.10.68 起）：版本衝突的 409 另帶這個代碼，與名稱重複等其他 409 區分。
+  - `MyProject.Dtos/Shell/ShellDtos.cs`（0.10.72 起）：`HelpSectionDto` 多了小節 `Subsections`（`HelpSubsectionDto`），說明搜尋結果 `HelpSearchHitDto`。
+  - `DashboardDto` 0.10.73 起拿掉執行環境 `EnvironmentName`（首頁不再顯示）。
 - [x] integration tests 已驗證 Project CRUD 成功 response 可用 DTO contract 反序列化。
 - [ ] 日後每新增一個 API Controller，都要在 PR checklist 檢查 DTO 邊界。
 

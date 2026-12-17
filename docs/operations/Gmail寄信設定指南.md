@@ -1,10 +1,10 @@
 ﻿# Gmail 寄信設定指南
 
-- 文件版本：1.1
+- 文件版本：1.2
 - 文件狀態：維護中
-- 現行系統版本：0.10.18
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.84
-- 最後核對日期：2026/11/14
+- 最後核對日期：2026/12/17
 
 本文件一步一步說明：如何讓系統透過**某一個 Gmail 帳號**寄信（忘記密碼、例外告警、測試信），
 `appsettings.json` 的 `EmailSettings` 每個值要填什麼、要到 Gmail／Google 帳戶網頁的哪裡取得。
@@ -87,7 +87,7 @@ Gmail 不允許用一般登入密碼走 SMTP，必須用「應用程式密碼」
   "Password": "",
   "FromAddress": "myproject.noreply@gmail.com",
   "FromName": "MyProject 系統通知",
-  "PickupDirectory": "C:\\temp\\MyProject\\Mails",
+  "PickupDirectory": "C:\\Data\\MyProject\\Mails",
   "PublicBaseUrl": "https://erp.example.com",
   "TimeoutSeconds": 30
 }
@@ -135,7 +135,7 @@ Windows 伺服器（以系統管理員身分執行 PowerShell）：
 
 ## 7. 疑難排解
 
-錯誤訊息會出現在「寄信服務」紅燈的說明、或「系統例外紀錄」（來源＝背景作業）。
+錯誤訊息會出現在「寄信服務」紅燈的說明、「寄信紀錄」（`/email-logs`）的「錯誤摘要」欄，或「系統例外紀錄」（來源＝背景作業）。
 
 | 症狀／錯誤 | 原因 | 處理 |
 |-----------|------|------|

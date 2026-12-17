@@ -1,10 +1,10 @@
 ﻿# 稽核紀錄 PRD
 
-- 文件版本：1.39
+- 文件版本：1.40
 - 文件狀態：已實作
-- 現行系統版本：0.10.71
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.42
-- 最後核對日期：2026/12/15
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -26,7 +26,7 @@
 | `/audit-logs` | 系統管理 → 帳號與權限 → id=35「稽核紀錄」 | **管理員專屬**（0.10.4 起 WASM 頁以 `PagePermissions.IsAdmin` 判斷、API 以 `[AdminOnly]` 擋；之前是 `CheckIsAdmin()`；權限鍵不上架角色矩陣）| 系統管理員、稽核人員 |
 
 0.10.4 起頁面在 WebAssembly 執行（`MyProject.Web.Client/Pages/AuditLogPage.razor`、`Views/Admins/AuditLogView.*`，版面 `ClientMainLayout`；Server 版已刪除），畫面、按鈕、對話窗與訊息和之前相同。
-非管理員開頁顯示「你沒有權限存取此頁面」，`Permission.Denied` 由伺服器在 `POST /api/v1/shell/page-view` 寫；直接呼叫 API 回 403，並寫一筆 `Permission.Denied`（detail「需要管理員」）。
+非管理員開頁顯示共用的 `AccessDeniedNotice`（「你沒有權限存取此頁面」＋「這一頁只開放給系統管理員。如果工作上需要，請聯絡系統管理員。」與「回首頁」），`Permission.Denied` 由伺服器在 `POST /api/v1/shell/page-view` 寫；直接呼叫 API 回 403，並寫一筆 `Permission.Denied`（detail「需要管理員」）。
 
 權限鍵常數為 `MagicObjectHelper.角色_稽核紀錄`，值 `"稽核紀錄"`。
 與同群組的「使用者管理」「角色管理」一致，**刻意不列入** `RolePermissionService.GetRoleListPermissionAllName()`
@@ -39,7 +39,7 @@
 
 > **回到這頁時條件還在**（0.10.71 起，可用性報告 S2）：按「查詢」、換頁或排序後，時間區間、動作、結果、目標類型、目標識別、帳號、IP、關鍵字、頁碼與排序寫進網址並在這次登入記住（`ListQueryNavigator`），從選單回來是同一份查詢，網址可加書籤或分享；登出或重新登入後清空。文字篩選框按 Enter 就查詢。各頁的鍵見[畫面與欄位字典 0.13](../guides/畫面與欄位字典.md)。
 
-- 篩選：發生時間範圍（兩個 `DatePicker`）、動作下拉、結果下拉（不限／成功／失敗）、
+- 篩選：發生時間範圍（兩個 `DatePicker`，到秒；0.10.67 起經 `DateRangeRules`：開始的選擇器停用結束日之後的日期、結束的停用開始日之前的日期，同一天時間顛倒時按「查詢」提醒「結束時間早於開始時間，請調整查詢條件。」、不送出）、動作下拉、結果下拉（不限／成功／失敗）、
   目標類型下拉、目標識別（精確）（0.9.173 起，見下）、
   操作者帳號、來源 IP（0.9.123 起，前綴比對，沒有 IP 的舊紀錄不符合；匯出 CSV 同條件）、關鍵字（比對動作／操作者／目標類型／目標識別／摘要／來源 IP，0.9.117 起含 IP；部分比對）。
 - **精確查詢（0.9.173 起）**：放在「結果」之後、「操作者帳號」之前。
@@ -50,17 +50,17 @@
 - **動作下拉的選項取自資料庫的 `SELECT DISTINCT Action`**，不寫死清單：0.9.42 立頁時動作代碼散落在
   15 個呼叫點的字串字面值裡，沒有集中的常數來源，任何手寫清單都會在下次新增稽核事件時默默過期
   （0.9.78 起已收斂到 `AuditActions`，下拉仍讀 DISTINCT，見 §七）。
-- 動作（`ToolbarIconButton`）：查詢 `search`、重新整理 `refresh`、匯出 CSV `file_download`、
-  清除超過保留天數 `history`（0.9.174 起提示文字「清除超過保留天數的紀錄（異動 N 天、瀏覽 M 天）」，見 §五）、清空全部 `delete_forever`、驗證完整性 `verified_user`（0.9.175 起，提示文字「驗證完整性（檢查有沒有被改、被刪）」，見 §九）。匯出 CSV 0.9.78 起寫一筆 `Audit.Export` 稽核。
+- 動作（`ToolbarIconButton`）：查詢 `search`、重新整理 `refresh`、匯出 CSV `file_download`（提示文字「匯出目前查詢結果（CSV）」，沒有資料時停用）、
+  清除超過保留天數 `delete_sweep`（0.10.69 起；之前是 `history`，現在 `history` 只給「異動歷程」。0.9.174 起提示文字「清除超過保留天數的紀錄（異動 N 天、瀏覽 M 天）」，見 §五）、清空全部 `delete_forever`、驗證完整性 `verified_user`（0.9.175 起，提示文字「驗證完整性（檢查有沒有被改、被刪）」，見 §九）。匯出 CSV 0.9.78 起寫一筆 `Audit.Export` 稽核。
 - 頁首藍色說明框（0.9.174 起）：`AuditLogSettings` 的開關有關閉時多一行「目前沒有記錄修改前後差異與瀏覽類事件（換頁、搜尋、查看），可在「系統參數」頁開啟。」，只關一個時只列那一個，都開時不顯示（§六）。
-- 兩個破壞性動作以 `ConfirmDialog.AskDestructiveAsync` 二次確認。
+- 兩個破壞性動作以 `ConfirmDialog.AskIrreversibleAsync` 確認（0.10.67 起；之前是 `AskDestructiveAsync`）：紅色確認窗，要在「請輸入「確認」以確認」欄打「確認」才能按；「清空全部紀錄」經共用的 `DestructiveAction`。
 - 匯出的 CSV 為 **UTF-8 含 BOM**（走 `TextDownloadPayload.Utf8WithBom`，`ExportEncodingConventionTests` 守門）。0.10.4 起由伺服器產生（`POST api/v1/audit-logs/export`），欄位定義從頁面搬到 `MyProject.Web/Export/AuditLogExport.cs`（欄位、順序與檔名不變）。
 
 ### 3.2 清單欄位
 
 | 欄位 | 說明 |
 | --- | --- |
-| 發生時間 | 可排序，預設遞減。**顯示為伺服器本地時間**（資料庫存 UTC）。0.10.4 起點標題依點選方向排序；之前 Server 版把 AntDesign 的方向字串（`Ascending`／`Descending`）拿去比對 `ascend`／`descend`，永遠對不上，點了順序不會變 |
+| 發生時間 | 可排序，預設遞減。**顯示為伺服器本地時間**（資料庫存 UTC），到秒（`DisplayFormats.DateTimeSeconds`，`yyyy-MM-dd HH:mm:ss`，0.10.69 起）。0.10.4 起點標題依點選方向排序；之前 Server 版把 AntDesign 的方向字串（`Ascending`／`Descending`）拿去比對 `ascend`／`descend`，永遠對不上，點了順序不會變 |
 | 結果 | 成功綠／失敗紅的 `Tag` |
 | 動作 | 動作代碼，依第一節（`Login`／`User`／`Role`／`Permission`／`Audit`，以及後來加入的 `Project`／`Category`／`Team`／`Password`／`Backup` 等各類；未列出的為預設色）上色 |
 | 操作者 | 帳號（Id=N）；系統或匿名事件顯示「（系統／匿名）」|
@@ -90,16 +90,16 @@ scoped CSS 連 `::deep` 都打不到。
 **問題**：「這一筆分類是誰改的、改了什麼」是最常被問的稽核問題，但要先記下編號、切到稽核紀錄頁、再用關鍵字查 —— 而關鍵字的部分比對會把 12 和 112 混在一起。
 **做法**：在資料所在的清單上直接看那一筆的異動。
 
-- **位置**：分類清單 `/categories`、專案項目 `/projects`、團隊清單 `/teams`、使用者管理 `/myusers`、角色管理 `/roleviews` 每列操作欄的最後一顆「異動歷程」（`CrudActionButton`，圖示 `history`），一般清單與「顯示已刪除」兩個分支都有（已刪除的資料更需要查是誰刪的）。`New-CrudModule.ps1` 產生的頁面也有，目標類型＝模組名稱。
+- **位置**：分類清單 `/categories`、專案項目 `/projects`、團隊清單 `/teams`、使用者管理 `/myusers`、角色管理 `/roleviews` 每列操作欄的「異動歷程」（`CrudActionButton`，圖示 `history`；放在「修改」「複製」之後，使用者管理後面還有收合低頻動作的「更多」），一般清單與「顯示已刪除」兩個分支都有（已刪除的資料更需要查是誰刪的）。`New-CrudModule.ps1` 產生的頁面也有，目標類型＝模組名稱。
 - **權限：只有管理員**。稽核紀錄含來源 IP 與別人的操作，與本頁同樣只給管理員、權限鍵不上架角色矩陣。`AuditHistoryButton` 以 `PagePermissions.IsAdmin`（0.10.2 起；之前是 `CurrentUser.IsAdmin`，規則相同）決定渲染（非管理員連 `SpaceItem` 都不留，分類／專案／團隊頁的一般使用者也看不到），`AuditHistoryDialog.ShowAsync` 再擋一次並記警告日誌。
 - **元件**：`MyProject.Web.Client/Commons/AuditHistoryButton.razor`、`AuditHistoryDialog.razor(.cs/.css)`（0.10.2 起放在 Client，命名空間仍是 `MyProject.Web.Components.Commons`；0.10.8 以前 Server 與 WASM 頁面共用）；一頁只放一個對話窗，由按鈕呼叫 `ShowAsync(targetType, targetId, label)`。`targetType` 必須與服務寫稽核的 `TargetType` 相同（`Category`、`Project`、`Team`、`MyUser`、`RoleView`），否則永遠是空的 —— 由 `AuditHistoryConventionTests` 守門。
 - **資料來源**（0.10.2 起，`IAuditHistorySource`）：0.10.9 起只有 WASM 頁面（0.10.8 以前 Server 頁面用 `ServerAuditHistorySource` 直接查 `AuditLogQueryService`，已刪除）；WASM 頁面（分類、團隊，0.10.3 起加上專案，0.10.4 起加上使用者、角色，五個資料頁都是）用 `ApiAuditHistorySource`（`MyProject.Web.Client/Api/`），呼叫管理員專用的 `AuditLogsController`：
   `GET /api/v1/audit-logs/history?targetType=&targetId=&page=&pageSize=&opened=`（每頁 1～50 筆；`opened=true` 是剛打開，寫一筆 `Audit.Search`，換頁不寫）與 `GET /api/v1/audit-logs/{id}/content`（詳細內容，寫一筆 `Audit.View`）；非管理員回 403。
   兩種來源寫的稽核與錯誤文字相同；API 不回傳伺服器上的內容檔路徑，只回 `HasContent`。API 回錯誤或連不上伺服器時，右下角顯示 API 的錯誤訊息（預設「載入異動歷程失敗。」）。
 - **標題**：「異動歷程：<名稱>」，使用者頁顯示帳號（不顯示姓名）、專案頁顯示 `Title`、其他顯示 `Name`。上方說明：「這一筆資料（<類型> #<編號>）在稽核紀錄裡的異動，新的在上面；時間為伺服器本地時間。稽核紀錄保留期限之前的異動已被清除。要看誰開過、查過這一筆，請到「稽核紀錄」頁查詢。」
-- **左側清單**：`AuditLogQueryService.GetTargetHistoryAsync(targetType, targetId, page, 10)` —— 目標類型＋目標識別精確比對，**排除瀏覽類**（`Page.View`、以 `.Search` 或 `.View` 結尾；SQL 版本是共用的 `NotBrowsing` 條件，與 `AuditActions.IsBrowsing` 同一規則，也給 `AuditLogQuery.ExcludeBrowsing` 用），依 `OccurredAt`、`Id` 遞減，時間轉本地。每筆顯示時間、動作代碼 `Tag`（顏色同本頁）、失敗多一個紅色「失敗」、操作者「帳號（Id=N）」；超過 10 筆出現小型分頁。目標是 `MyUser` 的密碼重設、兩步驟驗證、解鎖、強制登出、本人改姓名等也會列出；登入事件沒有目標，不列。
+- **左側清單**：`AuditLogQueryService.GetTargetHistoryAsync(targetType, targetId, page, pageSize)`（每頁 `MagicObjectHelper.PageSize`＝10 筆）—— 目標類型＋目標識別精確比對，**排除瀏覽類**（`Page.View`、以 `.Search` 或 `.View` 結尾；SQL 版本是共用的 `NotBrowsing` 條件，與 `AuditActions.IsBrowsing` 同一規則，也給 `AuditLogQuery.ExcludeBrowsing` 用），依 `OccurredAt`、`Id` 遞減，時間轉本地。每筆顯示時間、動作代碼 `Tag`（顏色同本頁）、失敗多一個紅色「失敗」、操作者「帳號（Id=N）」；超過 10 筆出現小型分頁。目標是 `MyUser` 的密碼重設、兩步驟驗證、解鎖、強制登出、本人改姓名等也會列出；登入事件沒有目標，不列。
 - **右側明細**：點一筆後顯示發生時間、動作代碼、結果、操作者、來源 IP、摘要（空的「（無）」）、詳細內容（點選才經 `GetContentAsync` 讀檔）。沒有內容檔：「（這一筆沒有詳細內容。修改前後差異只在「修改」、而且系統參數「稽核：記錄修改前後差異」開啟時才會記錄）」（0.9.174 起改字）；檔案不在：「內容檔不存在（可能已被清除，或當初寫檔失敗）。」；讀檔失敗：「讀取詳細內容失敗。」附追蹤碼。還沒選時：「請從左側選一筆，查看摘要與修改前後差異。」
-- **空狀態與錯誤**：沒有任何異動：「目前沒有異動紀錄（只查得到稽核紀錄保留期間內的異動）。」；載入失敗：右下角 `ViewNotification.UnexpectedError`「載入異動歷程失敗：<例外類型>。」
+- **空狀態與錯誤**：沒有任何異動：「目前沒有異動紀錄（只查得到稽核紀錄保留期間內的異動）。」；載入失敗：API 回錯誤時右下角顯示伺服器的原因（見上方「資料來源」）；未預期的例外由 `ViewNotification.UnexpectedError` 顯示「載入異動歷程失敗，請稍後再試或聯絡系統管理員。」並附追蹤碼（0.10.66 起不再顯示例外類型）。
 - **稽核**：打開寫 `Audit.Search`（`TargetType=AuditLog`，摘要 `targetType=…; targetId=…; via=history`）；點一筆寫 `Audit.View`（`TargetId` 是那一筆稽核的 Id，摘要 `action=…; via=history`）。這兩筆屬瀏覽類，不會出現在任何資料的異動歷程裡；0.9.174 起只在 `AuditLogSettings:RecordBrowsing` 開啟時才寫。
 - **尺寸**：`OverlayStyles.razor` 的 `.audit-history-modal`（86vw、max-width 1280px、高 88vh，body 不捲、清單與明細各自捲動）；窗內樣式在 `AuditHistoryDialog.razor.css`。純唯讀、不含 `EditForm`，× 或 Esc 關閉。
 - **為什麼排除瀏覽類**：0.9.131 起每次按「修改」開窗都會記 `*.View`，熱門資料一天幾十筆，會把真正的異動淹掉。要看「誰開過、查過」請到本頁用目標類型＋目標識別查（`*.View` 的目標就是那一筆）。
@@ -179,9 +179,45 @@ Controller 另套 `[ApiValidationFilter]`：每頁筆數 1～200、頁碼 ≥ 1�
 
 ## 六、資料來源
 
-0.9.78 起所有動作代碼集中在 `MyProject.Business/Helpers/AuditActions.cs`（0.9.78 時 59 個，現行 142 個，以 `AuditActions` 為準），呼叫點一律引用常數，
+0.9.78 起所有動作代碼集中在 `MyProject.Business/Helpers/AuditActions.cs`（0.9.78 時 59 個，現行 152 個，以 `AuditActions` 為準，一覽見下表），呼叫點一律引用常數，
 由 `AuditConventionTests` 守門；0.9.78 新增的事件（分類／團隊／專案增刪改、附件、登出、SSO、自行改密碼、JWT 刷新失敗、
 Blazor 頁面權限拒絕、各頁匯出與維護、自動清理）見 [日誌與例外處理 PRD](日誌與例外處理-prd.md) §6.3 LOG-14。
+
+**全部動作代碼（152 個，依 `AuditActions` 的類別；常數變動時同步更新本表）**：
+
+| 類別（個數） | 動作代碼 |
+| --- | --- |
+| Login（8） | `Login.Success`、`Login.Failed`、`Login.Disabled`、`Login.LockedOut`、`Login.Sso.Success`、`Login.Sso.Failed`、`Login.SessionExpired`、`Login.TwoFactorFailed` |
+| Logout（1） | `Logout` |
+| User（21） | `User.Create`、`User.Export`、`User.Update`、`User.Enable`、`User.Disable`、`User.Delete`、`User.Restore`、`User.Purge`、`User.AutoPurge`、`User.SsoCreate`、`User.DuplicateAccountRenamed`、`User.SsoLink`、`User.Unlock`、`User.ProfileUpdate`、`User.ForceLogout`、`User.TwoFactorEnable`、`User.TwoFactorDisable`、`User.TwoFactorBackupCodesRegenerate`、`User.TwoFactorReset`、`User.Search`、`User.View` |
+| Role（8） | `Role.Create`、`Role.Update`、`Role.Delete`、`Role.Restore`、`Role.Purge`、`Role.AutoPurge`、`Role.Search`、`Role.View` |
+| Page（1） | `Page.View` |
+| Permission（1） | `Permission.Denied` |
+| Password（4） | `Password.ResetRequested`、`Password.ResetCompleted`、`Password.ResetFailed`、`Password.Changed` |
+| Token（2） | `Token.RefreshFailed`、`Token.ReuseDetected` |
+| Project（12） | `Project.Create`、`Project.Export`、`Project.Update`、`Project.Delete`、`Project.Restore`、`Project.Purge`、`Project.AutoPurge`、`Project.FileUpload`、`Project.FileDelete`、`Project.FileDownload`、`Project.Search`、`Project.View` |
+| Category（11） | `Category.Create`、`Category.Export`、`Category.Update`、`Category.Enable`、`Category.Disable`、`Category.Delete`、`Category.Restore`、`Category.Purge`、`Category.AutoPurge`、`Category.Search`、`Category.View` |
+| Team（11） | `Team.Create`、`Team.Export`、`Team.Update`、`Team.Enable`、`Team.Disable`、`Team.Delete`、`Team.Restore`、`Team.Purge`、`Team.AutoPurge`、`Team.Search`、`Team.View` |
+| LogLevel（4） | `LogLevel.Apply`、`LogLevel.Restore`、`LogLevel.ClientDiagnosticsStart`、`LogLevel.ClientDiagnosticsStop` |
+| LogViewer（4） | `LogViewer.AiAnalyze`、`LogViewer.AiAnalyzeExportPdf`、`LogViewer.Export`、`LogViewer.Search` |
+| ExceptionLog（10） | `ExceptionLog.AiAnalyze`、`ExceptionLog.AiFollowUp`、`ExceptionLog.AiExportPdf`、`ExceptionLog.Delete`、`ExceptionLog.Purge`、`ExceptionLog.ClearAll`、`ExceptionLog.Export`、`ExceptionLog.AutoPurge`、`ExceptionLog.Search`、`ExceptionLog.View` |
+| AiCallLog（7） | `AiCallLog.Export`、`AiCallLog.Delete`、`AiCallLog.Purge`、`AiCallLog.ClearAll`、`AiCallLog.AutoPurge`、`AiCallLog.Search`、`AiCallLog.View` |
+| TokenUsage（7） | `TokenUsage.Delete`、`TokenUsage.Purge`、`TokenUsage.ClearAll`、`TokenUsage.Export`、`TokenUsage.AutoPurge`、`TokenUsage.Search`、`TokenUsage.View` |
+| Audit（7） | `Audit.Purge`、`Audit.ClearAll`、`Audit.Export`、`Audit.AutoPurge`、`Audit.Verify`、`Audit.Search`、`Audit.View` |
+| Email（1） | `Email.Test` |
+| Job（4） | `Job.Trigger`、`Job.Enable`、`Job.Disable`、`Job.PurgeRuns` |
+| Announcement（3） | `Announcement.Create`、`Announcement.Update`、`Announcement.Delete` |
+| Ai（4） | `Ai.QuotaBlocked`、`Ai.ToolInvoked`、`Ai.ToolDenied`、`Ai.ToolRejected` |
+| AiAgentConversation（3） | `AiAgentConversation.Delete`、`AiAgentConversation.Purge`、`AiAgentConversation.AutoPurge` |
+| AdminPatrol（1） | `AdminPatrol.AutoPurge` |
+| SystemReport（3） | `SystemReport.AutoPurge`、`SystemReport.Download`、`SystemReport.Generate` |
+| Prompt（2） | `Prompt.Update`、`Prompt.Activate` |
+| Notification（3） | `Notification.AutoPurge`、`Notification.Purge`、`Notification.Test` |
+| RefreshSession（1） | `RefreshSession.AutoPurge` |
+| EmailLog（2） | `EmailLog.AutoPurge`、`EmailLog.Purge` |
+| Backup（4） | `Backup.Create`、`Backup.AutoPurge`、`Backup.Download`、`Backup.Delete` |
+| SystemParameter（2） | `SystemParameter.Update`、`SystemParameter.Reset` |
+
 **來源 IP（0.9.117 起）** 不由呼叫端傳入：`AuditLogService` 寫入時向 `IClientIpProvider` 取，
 實作 `Web/Auth/ClientIpProvider` 依情境決定 —— Web API 讀 `HttpContext.Connection.RemoteIpAddress`（0.10.9 起所有頁面都是 WASM，含登入、登出、兩步驟驗證的操作都經 Web API，記該次請求的 IP）；
 0.10.8 以前 Blazor Server circuit 由 `ApplicationCircuitHandler.OnConnectionUpAsync` 在連線建立與重連時寫入，0.10.9～0.10.21 工作流程執行登錄表以 `SetCircuitClientIp` 寫入（0.10.22 起隨工作流程移除）；
@@ -218,7 +254,7 @@ Blazor 頁面權限拒絕、各頁匯出與維護、自動清理）見 [日誌�
 **同步到日誌**：`AuditLogService` 每寫一筆就記一行 Debug `Audit recorded. Action=…, Detail=…, ContentFile=…`（只有短摘要與檔名，不含內容檔）；因瀏覽開關關閉而沒寫進資料庫的事件不記（0.9.174）。
 Debug 預設不寫進檔案，要到「日誌等級設定」調到 Debug 才看得到。
 
-下表為 0.9.42 立頁時的寫入端：
+下表為主要動作的寫入點與摘要內容（從 0.9.42 立頁時的寫入端逐版補上；沒列的動作見上方一覽與 LOG-14）：
 
 | 動作代碼 | 來源 |
 | --- | --- |

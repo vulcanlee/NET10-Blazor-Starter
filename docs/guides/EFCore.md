@@ -1,10 +1,10 @@
 ﻿# EF Core 指令備忘
 
-- 文件版本：1.4
+- 文件版本：1.5
 - 文件狀態：已實作
-- 現行系統版本：0.10.48
+- 現行系統版本：0.10.76
 - 首次實作版本：—（未追溯，約 0.1.x 初始腳手架）
-- 最後核對日期：2026/11/27
+- 最後核對日期：2026/12/17
 
 > **前置說明**
 >
@@ -37,7 +37,7 @@ dotnet ef migrations add AddInvoiceNote
 dotnet ef database update
 ```
 
-更新的是設定裡 `SystemSettings:ExternalFileSystem:DatabasePath` 指向的 `BackendDB.db`。
+更新的是設定裡 `SystemSettings:ExternalFileSystem:DatabasePath` 指向的資料夾裡的 `BackendDB.db`（相對路徑以 `DataRootPath` 為準，預設是 `C:\Data\MyProject\DB`）。
 
 ## 3. 移除最後一個 migration
 

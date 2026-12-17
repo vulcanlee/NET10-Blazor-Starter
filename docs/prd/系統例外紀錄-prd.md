@@ -1,10 +1,10 @@
 ﻿# 系統例外紀錄 PRD
 
-- 文件版本：1.18
+- 文件版本：1.19
 - 文件狀態：已實作
-- 現行系統版本：0.10.71
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.11
-- 最後核對日期：2026/12/11
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -24,7 +24,7 @@
 
 ### 2.1 WebAssembly 與 Web API（0.10.5 起，WASM 遷移 M6）
 
-頁面在瀏覽器執行（`MyProject.Web.Client/Pages/ExceptionLogPage.razor`、`Views/Admins/ExceptionLogView.*`、`ExceptionAiAnalysisModal.*`；Server 版已刪除），畫面、按鈕、對話窗與訊息和之前相同。非管理員開頁顯示「你沒有權限存取此頁面」，直接呼叫 API 回 403 並寫 `Permission.Denied`（detail「需要管理員」）。與 Server 版不同、使用者看得到的地方：
+頁面在瀏覽器執行（`MyProject.Web.Client/Pages/ExceptionLogPage.razor`、`Views/Admins/ExceptionLogView.*`、`ExceptionAiAnalysisModal.*`；Server 版已刪除），畫面、按鈕、對話窗與訊息和之前相同。非管理員開頁顯示共用的 `AccessDeniedNotice`（「你沒有權限存取此頁面」＋只開放給系統管理員的說明與「回首頁」），直接呼叫 API 回 403 並寫 `Permission.Denied`（detail「需要管理員」）。與 Server 版不同、使用者看得到的地方：
 
 - **排序生效**：「最後發生」「次數」依點選方向排序（Server 版把 AntDesign 的方向字串 `Ascending`／`Descending` 拿去比對 `ascend`／`descend`，從未生效），複製、匯出與畫面同一個順序。
 - 「複製目前查詢結果」多一次查總筆數的請求（`POST copy-text`，最多 `MaxRows` 筆，含堆疊）；AI 是否可用改在開頁與重新整理時讀（`GET options`）。
@@ -39,11 +39,12 @@
 
 > **回到這頁時條件還在**（0.10.71 起，可用性報告 S2）：按「查詢」、換頁或排序後，時間區間、來源、帳號、關鍵字、頁碼與排序寫進網址並在這次登入記住（`ListQueryNavigator`），從選單回來是同一份查詢，網址可加書籤或分享；登出或重新登入後清空。文字篩選框按 Enter 就查詢。各頁的鍵見[畫面與欄位字典 0.13](../guides/畫面與欄位字典.md)。
 
-- 篩選：最後發生時間範圍（兩個 `DatePicker`）、來源下拉、使用者帳號、關鍵字（比對類型／訊息／頁面／操作）。
-- 動作（`ToolbarIconButton`）：查詢 `search`、重新整理 `refresh`、複製目前查詢結果 `content_copy`（0.9.73）、匯出 CSV `file_download`、清除 N 天未再發生 `history`（N 讀 `LogRetentionSettings:ExceptionLogDays`，0.9.78 起；設 0 時退回 90）、清空全部 `delete_forever`。
+- 篩選：最後發生時間範圍（兩個 `DatePicker`，到秒；0.10.67 起經 `DateRangeRules` 停用顛倒的日期，同一天時間顛倒時按「查詢」提醒、不送出）、來源下拉、使用者帳號、關鍵字（提示文字「關鍵字（類型／訊息／頁面／操作／追蹤碼）」）。
+- 動作（`ToolbarIconButton`）：查詢 `search`、重新整理 `refresh`、複製目前查詢結果 `content_copy`（0.9.73，提示文字「複製目前查詢結果（含完整堆疊）」）、匯出 CSV `file_download`（「匯出目前查詢結果（CSV）」）、刪除選取（`BatchDeleteButton`，0.9.132 起，見下）、清除 N 天未再發生 `delete_sweep`（0.10.69 起；之前是 `history`。N 讀 `LogRetentionSettings:ExceptionLogDays`，0.9.78 起；設 0 時退回 90）、清空全部 `delete_forever`。
 - 關鍵字比對類型、訊息、頁面、操作，0.9.78 起也可輸入**錯誤追蹤碼**（完全相同才命中）。
 - 刪除、清除、清空、匯出 0.9.78 起各寫一筆稽核（`ExceptionLog.Delete`／`Purge`／`ClearAll`／`Export`）。
-- 破壞性動作（單列刪除、清除、清空）以 `ConfirmDialog.AskDestructiveAsync` 二次確認。
+- **刪除選取**（0.9.132 起）：清單第一欄是勾選框（點勾選框不會觸發點列複製），勾了之後工具列的「刪除選取（N）」逐筆呼叫刪除 API，每筆一列稽核（與單筆刪除相同）。0.10.70 起執行中顯示「刪除中 n／N」與「停止」（`BatchDeleteProgress`），按停止做完當下那一筆就不再繼續。例外紀錄是永久刪除，所以沒有「復原」。
+- 確認窗（0.10.67 起分級）：單列刪除與刪除選取是紅色確認（`AskDestructiveAsync`，刪除選取另提醒「相同的例外若再次發生，會重新出現並從 1 次開始計算。」）；清除 N 天未再發生與清空全部是不可復原的確認（`AskIrreversibleAsync`，經 `DestructiveAction`），要打「確認」才能按。
 - 匯出的 CSV 為 **UTF-8 含 BOM**（0.9.16 起；先前少了 BOM，Excel 開啟繁中會亂碼），
   位元組由 `MyProject.Web/Export/TextDownloadPayload.Utf8WithBom` 產生（0.10.9 以前在 `Components/Commons/`）。
 - **複製目前查詢結果**（0.9.73）：與匯出同範圍（目前條件下的全部、依目前排序，最多 5,000 列，
@@ -61,13 +62,16 @@
 
 | 欄位 | 寬 | 說明 |
 | --- | --- | --- |
-| 最後發生 | 165 | 可排序，預設 desc（0.10.5 起依點選方向生效）|
+| （勾選） | 50 | 「刪除選取」用（0.9.132 起） |
+| 最後發生 | 165 | 可排序，預設 desc（0.10.5 起依點選方向生效）；到秒（`DisplayFormats.DateTimeSeconds`） |
 | 次數 | 80 | 可排序（0.10.5 起依點選方向生效）；≥10 橘色、≥100 紅色 |
 | 類型 | 150 | 顯示型別最後一節，滑過顯示全名 |
-| 訊息 | 彈性 | `ex.Message`（最多 1000 字元） |
+| 訊息 | 145 | `ex.Message`（最多 1000 字元），過長截斷 |
 | 頁面 | 150 | 發生當下的路徑 |
 | 使用者 | 110 | 首次遇到的帳號 |
-| 操作 | 自動 | **查看**（`visibility`）＋**刪除**（`delete`），以 `<Space><SpaceItem>` 並排 |
+| 操作 | 100，固定在右側 | **查看**（`visibility`）＋**刪除**（`delete`），以 `<Space><SpaceItem>` 並排 |
+
+表格 `ScrollX` 950：視窗較窄時表格內部橫向捲動，操作欄固定在右側。
 
 **點列複製**（0.9.73）：`Table.OnRowClick` → 讀該列堆疊 → 以 `ExceptionLogClipboardText.Build` 組出
 明細窗的 10 個欄位（**含帳號與 UserId**，與明細窗同一個 `FormatAccount`）＋以
@@ -82,11 +86,11 @@
 **操作（日誌訊息樣板）**、記錄器、使用者與 UserId、累計次數、**首次發生**、最後發生、
 **最後追蹤碼**（0.9.78 起，最後一次發生時的錯誤追蹤碼，可到「日誌檢視」以它篩出該次操作的所有日誌），
 最後接**完整堆疊**（開窗當下才讀檔；檔案不存在時顯示
-「堆疊檔案不存在（可能已被清除，或當初寫檔失敗）」）。
+「堆疊檔案不存在（可能已被清除，或當初寫檔失敗）。完整日誌請改由「日誌檢視」查詢。」）。時間都到秒。
 
 明細窗上方有「**AI 分析**」按鈕（0.9.68 起）：把明細窗內容（**不含帳號與 UserId**，只給「有／無登入使用者」）
 送給 AI 產生分析報告（管理者摘要、根本原因、修正建議、排查步驟、需要確認的問題），在疊在上面的
-`.exception-ai-modal` 對話窗內顯示，可多輪追問（上限 `AiSettings:MaxFollowUpRounds`，預設 10）、
+`.exception-ai-modal` 對話窗內顯示，可多輪追問（上限 `AiSettings:MaxFollowUpRounds`，預設 10；設 0 時視窗寫「目前設定不開放追問；需要時請聯絡系統維護人員調整（AiSettings:MaxFollowUpRounds）。」，0.10.73 起改成白話、鍵名放括號）、
 複製整段對話或下載 PDF；AI 視窗不保存報告，關窗即丟棄。堆疊讀取中或 AI 未設定時按鈕停用。
 0.9.72 起每一次送出的呼叫（例外明細、堆疊與 AI 回應）另記於管理員專屬的 [AI 對話紀錄](AI對話紀錄-prd.md)，
 同一窗的分析與追問共用一個 `ConversationId`，關聯說明為「例外紀錄 #id（類型）」／「例外紀錄 #id，追問第 n 輪」。

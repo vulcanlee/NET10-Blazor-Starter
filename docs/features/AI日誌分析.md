@@ -1,10 +1,10 @@
 ﻿# AI 日誌分析
 
-- 文件版本：1.26
+- 文件版本：1.27
 - 文件狀態：已實作
-- 現行系統版本：0.10.46
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.4
-- 最後核對日期：2026/11/27
+- 最後核對日期：2026/12/17
 
 ## 文件目的
 
@@ -308,9 +308,8 @@ AI 分析後模型照做，管理員一點就發出對外請求；圖片版本�
 
 ## 7. PDF 報告
 
-用 PDFsharp + MigraDoc（MIT 授權）產生，走既有的
-`appFileDownload.downloadFromStream` 下載機制（該函式新增了選用的 `contentType` 參數，
-既有呼叫端不受影響）。
+用 PDFsharp + MigraDoc（MIT 授權）產生。0.10.5 起由伺服器產生（`POST api/v1/logs/ai/pdf`，見 §10.5），
+畫面收到檔案後經 `FileDownload.DownloadFileAsync` 交給 `appFileDownload.downloadFromStream` 下載。
 
 報告包含：表頭（系統名稱、版本、產生時間、操作者）、分析條件（查詢區間、等級、關鍵字、
 送出筆數與截斷狀態）、模型與 token 用量、分析內文，以及另起一頁的附錄（實際送出的
@@ -469,8 +468,8 @@ inline style，`LogViewerView.razor.css` 裡每一條字級都是
 
 ### 10.5 串流與「停止產生」（0.9.141 起）
 
-改用 `IAiLogAnalysisService.AnalyzeStreamingAsync`：收到第一段文字就從等待畫面切到報告區，之後約每 150 ms
-把累積的 Markdown 重新經 `AiMarkdownRenderer.ToSafeHtml` 轉一次（不是每段都轉，長報告才不會一直整份重送）；
+改用 `IAiLogAnalysisService.AnalyzeStreamingAsync`：收到第一段文字就從等待畫面切到報告區，之後約每 150 ms（`AiStreaming.RenderInterval`）
+把累積的 Markdown 重新經 `AiMarkdownRenderer.ToSafeHtmlWithinLimit` 轉一次（不是每段都轉，長報告才不會一直整份重送）；
 轉出的 HTML 超過 512 KB 就先停止更新畫面，最後的完整結果仍照常檢查。產生中遮罩一樣點不關。
 
 ⚠️ **產生中複製與 PDF 停用**：半份報告被複製或下載後，看起來會像完整的。

@@ -1,10 +1,10 @@
 ﻿# 使用者管理 PRD
 
-- 文件版本：1.28
+- 文件版本：1.29
 - 文件狀態：已實作
-- 現行系統版本：0.10.75
+- 現行系統版本：0.10.76
 - 首次實作版本：既有腳手架核心功能
-- 最後核對日期：2026/12/16
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -30,9 +30,9 @@
 
 ## 三、畫面與欄位
 
-- **清單**：遠端分頁 `Table`，欄位 帳號、名稱、Email、角色（`RoleViewName`）、狀態、管理員、建立時間、更新時間，皆可排序；工具列含新增、重新整理、匯出 Excel（0.9.107 起，不含密碼與金鑰欄位，見[通用匯出](通用匯出-prd.md)）、搜尋（0.10.17 起在搜尋框按 Enter 就搜尋，`ListSearchEnterConventionTests`）、清空搜尋，以及「顯示已刪除」切換。0.9.120 起點「啟用／停用」徽章直接切換（停用先確認「要停用「帳號」嗎？他所有已登入的瀏覽器與 API 會被登出…」，啟用直接切換，結果以右下角提示「已停用／已啟用「帳號」」顯示；`MyUserService.SetStatusAsync` 以 `ExecuteUpdateAsync` 只改狀態與更新時間，換工作階段版本 `SecurityStamp` 與版本號 `ConcurrencyStamp`、不動角色與團隊，已經是目標值時回成功、不寫稽核，稽核 `User.Enable`／`User.Disable`（detail `account=…`）；support 與自己不可停用，`CanToggleStatus` 為假時那一列徽章不可點（啟用中的 support 與自己），「顯示已刪除」清單中也不可點）；「管理員」僅在為「是」時顯示徽章，為「否」時顯示「—」。搜尋比對帳號／名稱／Email／角色名稱。
-  0.9.101 起：被登入鎖定的帳號在「狀態」多一個黃色「鎖定至 HH:mm」徽章（不是今天時顯示 MM-dd HH:mm；0.10.4 起這段文字由伺服器依伺服器時區算好、放在 `UserDto.LockedText` 送來，瀏覽器時區不同也不會顯示錯），操作欄多一個「解鎖」（確認後解除，稽核 `User.Unlock`）。
-  0.9.104 起：已開啟兩步驟驗證的帳號在「狀態」多一個「兩步驟驗證」徽章，操作欄（自己那一列除外）多「重設兩步驟驗證」（確認後清除驗證器設定與備用碼，見[兩步驟驗證](兩步驟驗證-prd.md)）。
+- **清單**：遠端分頁 `Table`，欄位 帳號、名稱、角色（`RoleViewName`）、狀態、管理員，皆可排序（0.10.28 起不顯示 Email、建立時間、更新時間：1440 寬一個畫面看得完；這三個值在「修改」視窗與匯出 Excel 仍看得到，搜尋仍比對 Email）；工具列含新增、重新整理、匯出 Excel（0.9.107 起，不含密碼與金鑰欄位，見[通用匯出](通用匯出-prd.md)）、刪除選取（0.9.132 起，support 與自己那一列不能勾）、搜尋（0.10.17 起在搜尋框按 Enter 就搜尋，`ListSearchEnterConventionTests`）、清空搜尋，以及「顯示已刪除」切換。0.9.120 起點「啟用／停用」徽章直接切換（停用先確認「要停用「帳號」嗎？他所有已登入的瀏覽器與 API 會被登出…」，啟用直接切換，結果以右下角提示「已停用／已啟用「帳號」」顯示；`MyUserService.SetStatusAsync` 以 `ExecuteUpdateAsync` 只改狀態與更新時間，換工作階段版本 `SecurityStamp` 與版本號 `ConcurrencyStamp`、不動角色與團隊，已經是目標值時回成功、不寫稽核，稽核 `User.Enable`／`User.Disable`（detail `account=…`）；support 與自己不可停用，`CanToggleStatus` 為假時那一列徽章不可點（啟用中的 support 與自己），「顯示已刪除」清單中也不可點）；「管理員」僅在為「是」時顯示徽章，為「否」時顯示「—」。搜尋比對帳號／名稱／Email／角色名稱。
+  0.9.101 起：被登入鎖定的帳號在「狀態」多一個黃色「鎖定至 HH:mm」徽章（不是今天時顯示 MM-dd HH:mm；0.10.4 起這段文字由伺服器依伺服器時區算好、放在 `UserDto.LockedText` 送來，瀏覽器時區不同也不會顯示錯），「更多」選單多一個「解鎖」（確認後解除，稽核 `User.Unlock`）。
+  0.9.104 起：已開啟兩步驟驗證的帳號在「狀態」多一個「兩步驟驗證」徽章，「更多」選單（自己那一列除外）多「重設兩步驟驗證」（確認後清除驗證器設定與備用碼，見[兩步驟驗證](兩步驟驗證-prd.md)）。
 - **維護表單**（Modal）欄位：
   - 帳號（必填，唯一；0.9.171 起去頭尾空白、不分大小寫；0.10.17 起只能用英文字母、數字與 `- _ . @`（`AccountRules`），只在新增或改帳號時檢查，既有帳號（例如 Google 登入以 Email 建立、含 `+` 的）不改帳號時照樣能存，違反回 400「帳號只能使用英文字母、數字與 - _ . @。」；0.10.15 起新增與複製窗的帳號欄位即時檢查重複（`AsyncFieldCheck` 呼叫 `UserApi.AccountConflictAsync`，0.10.17 起也顯示格式訊息））、密碼（新增必填；編輯留白＝沿用既有密碼；下方顯示密碼規則）、名稱（必填）、Email。
   - 「下次登入須變更密碼」核取方塊（0.9.101 起，`MustChangePassword`）：新增時預設勾選；編輯時輸入新密碼會自動勾選（仍可取消）；也可以不改密碼只勾選，要求對方下次登入先換密碼。
@@ -43,8 +43,9 @@
   - 0.10.15 起每次開窗（新增、修改、複製）與存檔失敗後都重讀角色、團隊選項（`LoadFormOptionsAsync`，`FormOptionsConventionTests`）；存檔時伺服器擋下**新選的**已停用或已刪除團隊，回 400「所選的團隊「X」已不存在或已停用，請重新選擇（選項已更新）。」（`SelectedOptionGuard`；原本就掛著的不擋）。複製窗的團隊是唯讀的，被擋時把不能用的團隊從要建立的資料拿掉，再按一次就能建立。
   - 啟用（`Status`）、管理員（`IsAdmin`）核取方塊。
 - 編輯前以 `Clone()` 複製當前列並載入既有指派回填；新增時預設帶入「預設角色」。
+- 新增／修改窗與複製窗的標題列有說明鈕（0.10.72 起，`DialogHelpButton`），直接打開這一頁操作說明的「新增／修改使用者視窗」「複製使用者視窗」小節，不用先關窗。
 - **列上的按鈕**（0.10.75 起，可用性報告 S4）：列上只留「修改」「複製」「異動歷程」，「解鎖」「強制登出」「重設兩步驟驗證」「刪除」收進「更多」選單（共用元件 `Commons/RowMoreActions`，AntDesign `Dropdown` 畫在浮層，樣式在 `OverlayStyles.razor` 的 `.row-more-menu`；這一列不能做的不列出，規則與之前列上的按鈕相同）；操作欄 280 → 170、`ScrollX` 1000 → 890。
-$1，support 那一列沒有、已刪除清單沒有）：以這一列為範本開精簡窗（`form-modal`，獨立的 `copyRecord`，不共用修改窗的 `CurrentRecord`）。
+- **複製**（0.9.127 起，操作欄「複製」，support 那一列沒有、已刪除清單沒有）：以這一列為範本開精簡窗（`form-modal`，獨立的 `copyRecord`，不共用修改窗的 `CurrentRecord`）。
   - 要填：帳號、名稱、密碼（旁邊「產生」鈕呼叫 `IPasswordPolicy.Generate()` 並改顯示明碼）、Email、「下次登入須變更密碼」（預設勾選）。
   - 唯讀帶入：主要角色＋額外角色、直接綁定的團隊（已停用的不帶並註明）、啟用狀態、管理員身分；Google 綁定、兩步驟驗證、鎖定與密碼不帶。要調整請建立後再「修改」。
   - 「建立」**省略**一般新增的「確認儲存」，只在三種情況多問：範本是管理員（「建立管理員帳號」）、團隊留空（同 `ConfirmTeamBindingAsync`）、Email 已被其他未刪除帳號使用（「Email 已有人使用」，只提醒不擋）。
@@ -130,7 +131,7 @@ WASM View（`MyUserView`）→ `UserApi` → `UsersController`（`api/v1/users`�
 - `MyProject.Tests/MyUserServiceCopyTests.cs`（0.9.127）：複製範本帶入角色／團隊／狀態／管理員且個人欄位留空、略過停用團隊、support 與不存在的來源回 null、`CanCopy`、Email 使用者查詢（大小寫、空白、已刪除）、由範本建立後 `UserRole`／`UserTeam` 一致且稽核含 `copiedFrom`。
 - `MyProject.Tests/PasswordPolicyTests.cs` `Generate_ShouldAlwaysPassTheCurrentRules`（0.9.127）：多組規則下產生的密碼都通過 `Check`、長度正確、不含易混淆字元、不重複。
 - `AuditHistoryConventionTests.DataPage_ShouldOfferAuditHistoryOnEveryRow`（0.9.173）：兩個分支各一顆「異動歷程」、頁尾一個對話窗、目標類型為 `MyUser`；元件行為見 `Components/AuditHistoryTests`。
-- `MyProject.Tests/UserApiTests.cs`（0.10.4 起，8 支）：使用者 Web API 的完整生命週期且每個動作只記一筆稽核、改別人後對方下一個請求被登出、改自己後回新的 `Tokens`、這台維持登入（0.10.8 起；之前經 `SessionRefreshUrl`）且不可強制登出或重設自己的兩步驟驗證（400）、複製從範本開始並記下來源、搜尋標出 support 的可用操作並匯出 xlsx、解鎖、伺服器端規則不靠畫面也成立（必填、support 不可改帳號、產生密碼不快取、新增前檢查）、非管理員 403。
+- `MyProject.Tests/UserApiTests.cs`（0.10.4 起，9 支）：使用者 Web API 的完整生命週期且每個動作只記一筆稽核、改別人後對方下一個請求被登出、改自己後回新的 `Tokens`、這台維持登入（0.10.8 起；之前經 `SessionRefreshUrl`）且不可強制登出或重設自己的兩步驟驗證（400）、複製從範本開始並記下來源、搜尋標出 support 的可用操作並匯出 xlsx、解鎖、伺服器端規則不靠畫面也成立（必填、support 不可改帳號、產生密碼不快取、新增前檢查）、帳號格式只在新增或改帳號時檢查（0.10.17 起）、非管理員 403。
 - `MyProject.Tests/ApiAuthorizationConventionTests.cs`（0.10.4 起）：每個 Web API action（含繼承來的）都要標註 `[HasPermission]`／`[AdminOnly]`／`[SignedInUser]`／`[AllowAnonymous]`；除了 `[AllowAnonymous]` 都要有 `[Authorize]`。
 
 ## 八、相關程式與文件

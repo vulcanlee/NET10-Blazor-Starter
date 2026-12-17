@@ -1,10 +1,10 @@
 ﻿# 首頁儀表板 PRD
 
-- 文件版本：1.4
+- 文件版本：1.5
 - 文件狀態：已實作
-- 現行系統版本：0.10.73
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.106
-- 最後核對日期：2026/12/16
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -38,7 +38,7 @@
 - **歡迎列**：品牌圖示（72px）、系統名稱與說明（`ISystemIdentity`）、「系統版本 …」（0.10.73 起拿掉 `Welcome` 與執行環境，可用性報告 S3）。0.9.105 之前的六張「系統能力」卡片與底部版本區塊移除。
 - **快速入口**：專案項目／分類清單／團隊清單，依頁面權限過濾（不變）。
 - **儀表板**（`DashboardGrid`）：自動排列的卡片（最小寬 18rem），每張有圖示與標題。
-  - **我的通知**：未讀數、最新 5 則（未讀粗體、時間、站內連結點了標為已讀並前往）；沒有通知顯示「沒有通知。」；說明全部通知在右上角鈴鐺。
+  - **我的通知**：未讀數、最新 5 則（未讀粗體、時間、站內連結點了標為已讀並前往）；沒有通知顯示「目前沒有通知。」；下方說明「全部通知在右上角的鈴鐺。」。
     在鈴鐺標為已讀、刪除或「清除已讀」時立即同步（0.9.122／0.9.125 起）；別的行程（IIS 重疊回收、多台主機）發的通知與鈴鐺一樣每 60 秒輪詢補上（0.9.122 起，之前要重新整理）。
     0.10.6 起（WASM）收不到伺服器訊號：每 60 秒與切回分頁時重讀；在小工具點開通知後經 `ClientNotificationSignal` 請鈴鐺與自己立即重讀；在鈴鐺標為已讀、刪除、全部已讀或清除已讀後，鈴鐺以 `RequestRefresh(except: 自己)` 請小工具立即重讀（鈴鐺自己已經重讀過，不再多打一次 API）。
   - **我的帳號**：上一次登入（時間＋「帳號密碼」／「Google 登入」＋來源 IP，0.9.123 起；沒有 IP 的舊紀錄不顯示）、密碼到期（7 天內加「快到期」）、兩步驟驗證「已啟用／未啟用」；沒有本機密碼的人不顯示後兩項；連到個人資料。
@@ -51,7 +51,7 @@
 
 - **登記（伺服器）**：`DashboardWidgetDescriptor(Id, Title, Order, PermissionKey?, AdminOnly, Icon)`；`services.AddDashboardWidget("代號", …)` 以 singleton 登記，`AddDashboard()` 登記三個內建小工具與 `DashboardWidgetCatalog`（代號重複時啟動失敗）。0.10.6 前描述子另有 `ComponentType`，登記是 `AddDashboardWidget<TComponent>`。
 - **元件（Client）**：`MyProject.Web.Client/Views/Dashboard/DashboardWidgetComponents.All` 以代號對應元件；前端不認得的代號（伺服器較新）不顯示內容，不讓首頁壞掉。兩邊的代號由 `DashboardTests` 檢查一致。
-- **過濾**：`GET api/v1/dashboard`（`DashboardController`）以 `DashboardWidgetCatalog.VisibleTo(isAdmin, hasPagePermission)` 過濾 —— 管理員專屬的只給管理員、有權限鍵的要有該頁權限（`PermissionRules.CanAccessPage`，管理員短路），依 `Order`、`Id` 排序；同一個回應帶系統名稱、說明、版本、環境與依權限過濾的快速入口（`DashboardQuickLinks`）。
+- **過濾**：`GET api/v1/dashboard`（`DashboardController`）以 `DashboardWidgetCatalog.VisibleTo(isAdmin, hasPagePermission)` 過濾 —— 管理員專屬的只給管理員、有權限鍵的要有該頁權限（`PermissionRules.CanAccessPage`，管理員短路），依 `Order`、`Id` 排序；同一個回應帶系統名稱、說明、版本與依權限過濾的快速入口（0.10.73 起不再帶執行環境 `EnvironmentName`）（`DashboardQuickLinks`）。
   ⚠️ 只有看得到的小工具會被放進 `DashboardGrid`，沒權限的元件根本不建立、不呼叫資料端點；資料端點本身也有同樣的權限（排程作業 `[AdminOnly]`，一般使用者直接呼叫得 403）。
 - **渲染**：`DashboardGrid` 對每個小工具用 `DynamicComponent`，各自包在 `ClientErrorBoundary`；小工具繼承 `DashboardWidgetBase`，**自己讀資料**，讀不到時呼叫 `OnFailed`，那張卡片顯示錯誤與 API 回應的追蹤碼。
 - **資料端點**（不寫稽核，時間以不帶時差送出）：

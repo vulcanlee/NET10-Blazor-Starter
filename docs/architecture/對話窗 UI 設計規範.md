@@ -1,15 +1,15 @@
 ﻿# 對話窗 UI 設計規範
 
-- 文件版本：2.12
+- 文件版本：2.13
 - 文件狀態：已實作
-- 現行系統版本：0.10.43
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.25
-- 最後核對日期：2026/11/26
+- 最後核對日期：2026/12/17
 
 ## 目的
 
 本文件是後台所有浮層的固定設計模式：大量資料輸入對話窗（記錄的新增與修改窗）、
-小型確認窗，以及通知與消息條。日後有同類需求一律照本文辦理，
+小型確認窗，以及右下角的提示卡與通知。日後有同類需求一律照本文辦理，
 不要各自發明版型、確認行為或視覺。
 
 速查表 [§6.3](開發慣例與限制速查.md)（鍵盤事件）與 §6.4（尺寸來源）仍是硬性紅線，
@@ -25,7 +25,7 @@
 | **表單對話窗** | 內含 `<EditForm>`，使用者要輸入或修改記錄 | `Class="form-modal"`，本文件全部適用 |
 | 唯讀明細窗 | 只是把一筆記錄攤開來看（例外紀錄、Token 用量、AI 分析） | 各自的 `*-modal` class，不適用本文件 |
 | **小型確認窗** | `ModalService.ConfirmAsync`，只有一句話與兩個按鈕 | 全域 `.ant-modal-confirm`，**不滿版**，見第 9 節 |
-| 通知／消息條 | `NotificationService`（右下角）、`MessageService`（頂部） | 全域選擇器，見第 10 節 |
+| 提示卡與通知 | 一律經 `ViewNotification`：成功、資訊、提醒顯示在自製的 `ToastHost`；錯誤與需要處理的警告是 AntDesign 通知（`NotificationService`，右下角） | 見第 10 節 |
 | 其餘對話窗 | 關於、唯讀明細窗、AI 分析窗、頁面操作說明窗（`.page-help-modal`，見第 11 節與速查表 §6.14）（變更密碼對話窗已於 0.9.101 移除，只留 `/ChangePassword` 頁） | 只寫尺寸，果凍由基底提供 |
 
 ## 2. 版型
@@ -41,6 +41,8 @@
 
 尺寸與版型**只寫在** `src/MyProject/MyProject.Web.Client/Commons/OverlayStyles.razor` 的
 `.form-modal` 區塊（0.10.1 起此檔放在 `MyProject.Web.Client`，命名空間不變）。⚠️ 不要改用 Modal 的 `Width` 參數（速查表 §6.4）。
+
+標題列：要填資料的編輯窗（有 `UnsavedChangesGuard` 的）寫 `<Modal TitleTemplate="@DialogHelpButton.Title(標題, "小節")" …>`（0.10.72 起），標題後面多一個說明鈕，直接打開那一頁操作說明的對應小節；小節必須是那一頁說明第三段的 `### 小節`（`DialogHelpConventionTests` 守門，見速查表 [§6.33 第 181 點](開發慣例與限制速查.md)）。
 
 ⚠️ **按鈕列只能用預設頁尾或 `Footer="null"`**（0.10.14 起，升級 .NET 11）：AntDesign RC 的預設頁尾改成先「取消」再「儲存」，
 `OverlayStyles.razor` 以 `.ant-modal .ant-modal-footer { flex-direction: row-reverse; }` 維持原本的「儲存　取消」（使用者 2026/11/14 決定維持，不採用新順序）；
@@ -104,7 +106,12 @@
 |------|------|
 | 遮罩點擊 | **完全不關窗**（`MaskClosable="false"`）。大量輸入的窗，點遮罩從來不是「我要關窗」的刻意手勢 |
 | ✕ / 取消鈕 / ESC | 有變更 → 問「尚有未儲存的變更」［繼續編輯／放棄變更］；無變更 → 直接關閉，不打擾 |
-| 儲存鈕 | 有變更 → 問「確認儲存」［再檢查／儲存］；一個字都沒改 → 提示「沒有任何變更，未進行儲存」後直接關窗，不寫入資料庫 |
+| 儲存鈕 | 有變更 → 問「確認儲存」［再檢查／儲存］；一個字都沒改 → 提示「沒有任何變更，未進行儲存。」後直接關窗，不寫入資料庫 |
+| 站內換頁（返回鍵、點連結）／關分頁、重新整理（0.10.68 起）| 視窗開著而且有變更時：站內換頁跳同一個「尚有未儲存的變更」，選「放棄變更」才關窗換頁；關分頁、重新整理出瀏覽器原生的「確定要離開嗎？」。每個編輯窗放一個 `<UnsavedChangesGuard IsDirty=… OnDiscard=… />`，`IsDirty` 先判斷視窗開著；系統強制換頁（登入過期、強制登出、必須先改密碼）前先 `AllowLeave()` 不攔 |
+
+**讀取中與存檔中**：開窗方法經 `FormLoadGate` 先開窗、窗內顯示骨架（`FormLoading`）再讀資料（0.10.60 起），讀取中「儲存」停用、取消直接關窗不問；送出存檔時「儲存」轉圈不能再按（`ConfirmLoading="@saveFeedback.IsSaving"`，`FormSaveFeedback`，0.10.62 起），成功直接關窗，結果由右下角的綠色提示卡告知，清單上剛存的那一列淡綠約 3 秒（`.row-just-saved`）。有「確定」的對話窗一律設 `ConfirmLoading`（`DialogSaveBusyConventionTests` 守門）。
+
+**版本衝突**（0.10.68 起）：存檔回 409＋`STALE_VERSION` 時一律經 `StaleEditFlow`：窗不關，跳「別人剛改過這筆資料」→「載入最新資料」／「稍後再說」；載入後使用者改過的欄位保留、沒動的換成最新的（`StaleEditMerge`、`FormDirtyTracker.Rebase`），兩邊都改的欄位以使用者的為準並列出。`UnsavedChangesConventionTests` 守門。
 
 三個關窗入口（✕、取消鈕、ESC）在 AntDesign 內部都收斂到 `Dialog.CloseAsync()` → `Modal.OnCancel`，
 所以**只掛 `OnCancel` 一處就全涵蓋**。不要自己攔 `@onkeydown`（速查表 §6.3）。
@@ -233,7 +240,7 @@ private async Task OnModalCancelHandleAsync(MouseEventArgs args)
 7. 果凍必須寫在 `.ant-modal .ant-modal-content` 共用基底上（§2.1）。
 8. `ClientRoutes.razor` 的 `<AntContainer />` 必須包在 `<ClientErrorBoundary>` 之內（`AntContainer_ShouldBeWrappedInErrorBoundary`），否則浮層內的未處理例外會讓整個畫面停擺（0.10.8 以前是 Server 版 `Routes.razor` 的 `LoggingErrorBoundary`，當時會讓整個 circuit 中斷）。
 
-搭配既有的 `ModalKeyboardConventionTests.cs`（表單層不得攔截鍵盤事件）與 `Components/TooltipDismissTests.cs`（0.10.12 起：工具列與操作欄按鈕按下時收起提示框、`.ant-tooltip` 不攔截點擊）。
+搭配既有的 `ModalKeyboardConventionTests.cs`（表單層不得攔截鍵盤事件）與 `Components/TooltipDismissTests.cs`（0.10.12 起：工具列與操作欄按鈕按下時收起提示框、`.ant-tooltip` 不攔截點擊）；對話窗相關的還有 `DialogSaveBusyConventionTests`（`ConfirmLoading`）、`UnsavedChangesConventionTests`（換頁攔截與版本衝突）、`IrreversibleConfirmConventionTests`（無法復原的確認）、`DialogHelpConventionTests`（標題列的說明鈕）。
 
 ## 8. 遷移現況
 
@@ -248,7 +255,7 @@ private async Task OnModalCancelHandleAsync(MouseEventArgs args)
 **五個 CRUD 檢視全部遷移完成**，`FormModalConventionTests.PendingMigrationViews` 已清空，
 守門規則現在涵蓋所有表單對話窗。
 
-小型浮層（確認窗、通知、消息條）是全域選擇器，**0.9.26 起全部一次到位**，沒有待遷移項目。
+小型浮層（確認窗、通知）是全域選擇器，**0.9.26 起全部一次到位**，沒有待遷移項目；右下角的提示卡（`ToastHost`，0.10.62 起）是自製元件，樣式在它自己的 `ToastHost.razor.css`。
 
 ## 9. 小型確認窗
 
@@ -272,6 +279,9 @@ private async Task OnModalCancelHandleAsync(MouseEventArgs args)
 | `AskDestructiveAsync` | 刪除、清空、放棄變更 | `Danger`、`MaskClosable = false`、`ZIndex = 1100` |
 | `AskAsync` | 一般確認與提醒 | `MaskClosable = false`、`ZIndex = 1100` |
 | `AskSoftDeleteRecordAsync` | 軟刪除的「刪除這一筆」（0.9.94 起專案、分類、團隊；0.9.95 起使用者、角色），文字提示可在「顯示已刪除」還原 | 同 `AskAsync` |
+| `AskIrreversibleAsync`（0.10.67 起）| 做了就無法復原的動作：永久刪除單筆要打那一筆的名稱（帳號），清空全部、依日期批次清除、資料保留的清理要打「確認」（`ConfirmWord`） | `Danger`、`MaskClosable = false`、`ZIndex = 1100`；字打對之前「確定」停用（`TypedConfirmField`） |
+
+確認窗因此分三級：一般提醒 `AskAsync`、刪了還能還原或放棄變更 `AskDestructiveAsync`／`AskSoftDeleteRecordAsync`、無法復原 `AskIrreversibleAsync`（`IrreversibleConfirmConventionTests` 守門，CRUD 樣板照做）。
 
 具體文案仍由呼叫端提供 ——「清除 30 天未再發生的紀錄」這種訊息有資訊價值，
 不該為了收斂被壓成罐頭句子。樣板只負責統一參數與按鈕行為。
@@ -282,7 +292,7 @@ private async Task OnModalCancelHandleAsync(MouseEventArgs args)
 |------|--------|
 | `TeamBindingConfirm` | 分類與專案的「團隊欄位留空」提醒 |
 | `FormEditConfirm` | 表單窗的「放棄變更」與「確認儲存」 |
-| `LogoutConfirm` | 三個登出入口（使用者選單、側邊欄展開、側邊欄收合）|
+| `LogoutConfirm` | 使用者主動登出的入口：右上角使用者選單、兩步驟驗證設定頁的「先登出」（0.10.75 起側邊選單沒有登出項）|
 
 ⚠️ **不要自己寫 `ConfirmAsync`。** 不只是文案會漂移 —— 自己寫必定漏參數。
 0.9.26 之前，例外紀錄與 Token 用量的六個「刪除／清空」全都少了 `Danger` 與 `MaskClosable = false`：
@@ -305,14 +315,16 @@ private async Task OnModalCancelHandleAsync(MouseEventArgs args)
 | 鈴鐺的單則 ×、標題列「清除已讀」（0.9.125 起）| 不跳確認：只動自己的通知，「清除已讀」也只刪已讀的 |
 | 系統管理助理要執行不可復原的工具（0.9.159 起）| 不走 `ConfirmDialog`：核准窗（`.agent-playground-approval-modal`）逐筆加紅字警告、「核准」鈕轉為 Danger，必須輸入「確認」才能按（`AdminAssistantApproval.CanApprove`），見 [MAF AI 呼叫架構 §6.9](MAF-AI呼叫架構.md) |
 
-## 10. 通知與消息條
+## 10. 提示卡與通知
 
-| 浮層 | 選擇器 | 規格 |
-|------|--------|------|
-| 右下角通知 | `.ant-notification-notice` | 384px 卡片、圓角 18px、`blur(14px)`、`notice-arrive` 右側滑入＋回彈 420ms |
-| 頂部消息條 | `.ant-message-notice-content` | 膠囊（圓角 999px）、`blur(14px)`、`msg-arrive` 由上落下＋回彈 400ms |
+畫面一律呼叫 `ViewNotification`（`MyProject.Web.Client/Commons/ViewNotification.cs`），不要直接開 AntDesign 通知，也不要再用頂端的 `MessageService`（0.10.62 起已沒有畫面使用；`OverlayStyles.razor` 裡的 `.ant-message-notice-content` 樣式仍在）。
 
-離場動畫沿用 AntDesign 原本的 `NotificationFadeOut` / `MessageMoveOut`，不覆寫。
+| 浮層 | 用在 | 規格 |
+|------|------|------|
+| 自製提示卡 `ToastHost`（0.10.62 起，`.app-toast`，樣式在 `ToastHost.razor.css`）| `Success`（綠）、`Info`（藍）、`Warning`（橘，短暫的提醒）；軟刪除成功的 `Deleted` 多一個「復原」按鈕（0.10.70 起）| 右下角、停留 8 秒（帶動作的 15 秒，換頁時收起）、最多 3 張；停留從卡片真的畫出來才開始算，滑鼠停在卡上暫停。掛在 `ClientRoutes.razor` 的 `AntContainer` 旁，渲染在頁面 DOM 內 |
+| AntDesign 右下角通知 `.ant-notification-notice` | `Error`、`UnexpectedError`、`ValidationError`／`ValidationErrors`、`Caution` | 384px 卡片、圓角 18px、`blur(14px)`、`notice-arrive` 右側滑入＋回彈 420ms；附「複製」、不自動關閉 |
+
+對話窗開著時，兩種卡片都往上讓開到距底 104px，不蓋住「儲存」「取消」（0.10.63 起）。AntDesign 通知的離場動畫沿用原本的 `NotificationFadeOut`，不覆寫。
 
 ⚠️ **圖示的語意色（成功綠／錯誤紅／警告橘／資訊藍）刻意不動。**
 為了視覺統一把錯誤訊息染成粉紅，等於拿掉使用者最先讀到的那個訊號。

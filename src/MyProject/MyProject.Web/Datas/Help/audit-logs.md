@@ -1,6 +1,6 @@
 ﻿# 稽核紀錄
 
-查詢系統自動留下的「**誰、何時、從哪個 IP、對什麼、做了什麼、結果如何**」事件紀錄，例如登入成功或失敗、帳號與角色異動、權限被拒絕；在「系統參數」開啟後，也會記每個人開了哪些頁、查了什麼、看了哪一筆，以及修改時改了哪些欄位（0.9.174 起這兩類預設不記）；並可**匯出查詢結果**或**清除過舊的紀錄**。
+查詢系統自動留下的「**誰、何時、從哪個 IP、對什麼、做了什麼、結果如何**」事件紀錄，例如登入成功或失敗、帳號與角色異動、權限被拒絕；在「系統參數」開啟後，也會記每個人開了哪些頁、查了什麼、看了哪一筆，以及修改時改了哪些欄位（瀏覽類出廠開啟、修改前後差異出廠關閉，都可以在「系統參數」切換）；並可**匯出查詢結果**或**清除過舊的紀錄**。
 
 > 這一頁只有管理員可以使用。
 
@@ -45,11 +45,11 @@
 |---|---|---|
 | 登入 | 登入成功、帳號或密碼錯誤（鎖定中仍嘗試登入也記在這裡，摘要為 `reason=Locked`）、帳號停用中仍嘗試登入、連續輸錯造成帳號被鎖定（只記鎖定的那一次）；用 Google 帳號登入成功或失敗；登入第二步的驗證碼或備用碼錯誤（0.9.104 起）；工作階段已失效（改密碼、停用、角色變更、強制登出之後的舊登入）被系統登出（0.9.103 起） | `Login.Success`、`Login.Failed`、`Login.Disabled`、`Login.LockedOut`、`Login.Sso.Success`、`Login.Sso.Failed`、`Login.TwoFactorFailed`、`Login.SessionExpired` |
 | 登出 | 使用者登出 | `Logout` |
-| 使用者 | 在「使用者管理」新增、修改、點狀態標籤啟用或停用（0.9.120 起）、刪除、還原、永久刪除、解除登入鎖定（0.9.101 起）帳號、強制登出（0.9.103 起）、重設兩步驟驗證、匯出 Excel（0.9.107 起）；使用者在「個人資料」改自己的姓名（0.9.102 起，摘要不記姓名）；本人啟用、停用兩步驟驗證或重新產生備用碼（0.9.104 起）；Google 帳號第一次登入時自動建立帳號，或連結到同 Email 的既有帳號；刪除超過保留天數由排程作業自動永久刪除（0.9.97 起） | `User.Create`、`User.Update`、`User.Enable`、`User.Disable`、`User.Delete`、`User.Restore`、`User.Purge`、`User.AutoPurge`、`User.SsoCreate`、`User.SsoLink`、`User.Unlock`、`User.ProfileUpdate`、`User.ForceLogout`、`User.Export`、`User.TwoFactorEnable`、`User.TwoFactorDisable`、`User.TwoFactorBackupCodesRegenerate`、`User.TwoFactorReset` |
+| 使用者 | 在「使用者管理」新增、修改、點狀態標籤啟用或停用（0.9.120 起）、刪除、還原、永久刪除、解除登入鎖定（0.9.101 起）帳號、強制登出（0.9.103 起）、重設兩步驟驗證、匯出 Excel（0.9.107 起）；使用者在「個人資料」改自己的姓名（0.9.102 起，摘要不記姓名）；本人啟用、停用兩步驟驗證或重新產生備用碼（0.9.104 起）；Google 帳號第一次登入時自動建立帳號，或連結到同 Email 的既有帳號；刪除超過保留天數由排程作業自動永久刪除（0.9.97 起）；系統升級時發現只差大小寫的重複帳號，保留編號最小的那個，其他自動改名為「原帳號 (重複-編號)」並停用（0.9.171 起） | `User.Create`、`User.Update`、`User.Enable`、`User.Disable`、`User.Delete`、`User.Restore`、`User.Purge`、`User.AutoPurge`、`User.SsoCreate`、`User.SsoLink`、`User.Unlock`、`User.ProfileUpdate`、`User.ForceLogout`、`User.Export`、`User.TwoFactorEnable`、`User.TwoFactorDisable`、`User.TwoFactorBackupCodesRegenerate`、`User.TwoFactorReset`、`User.DuplicateAccountRenamed` |
 | 角色 | 在「角色管理」新增、修改、刪除、還原、永久刪除角色；刪除超過保留天數由排程作業自動永久刪除（0.9.97 起） | `Role.Create`、`Role.Update`、`Role.Delete`、`Role.Restore`、`Role.Purge`、`Role.AutoPurge` |
 | 權限 | 有人打開沒有權限的頁面，或透過 Web API 做了沒有權限的動作而被拒絕 | `Permission.Denied` |
 | 密碼 | 忘記密碼的申請、完成重設、重設失敗；自己變更密碼 | `Password.ResetRequested`、`Password.ResetCompleted`、`Password.ResetFailed`、`Password.Changed` |
-| Token | 透過 Web API 換發登入憑證失敗 | `Token.RefreshFailed` |
+| Token | 透過 Web API 換發登入憑證失敗；已經換掉的登入憑證又被拿來使用，系統撤銷那一串登入（0.10.0 起，記為失敗）；排程作業「登入 Token 清理」每天刪除已到期的登入憑證紀錄（0.10.0 起，摘要只記筆數） | `Token.RefreshFailed`、`Token.ReuseDetected`、`RefreshSession.AutoPurge` |
 | 分類／團隊 | 新增、修改、刪除分類或團隊（畫面或 Web API）；在清單點狀態標籤啟用或停用（0.9.120 起）；在「顯示已刪除」還原或永久刪除；匯出 Excel（0.9.107 起）；刪除超過保留天數由排程作業自動永久刪除（0.9.97 起） | `Category.Create`、`Category.Update`、`Category.Enable`、`Category.Disable`、`Category.Delete`、`Category.Restore`、`Category.Purge`、`Category.Export`、`Category.AutoPurge`、`Team.Create`、`Team.Update`、`Team.Enable`、`Team.Disable`、`Team.Delete`、`Team.Restore`、`Team.Purge`、`Team.Export`、`Team.AutoPurge` |
 | 專案 | 新增、修改、刪除專案；在「顯示已刪除」還原或永久刪除；上傳或刪除附件；匯出 Excel（0.9.107 起）；刪除超過保留天數由排程作業自動永久刪除（0.9.97 起） | `Project.Create`、`Project.Update`、`Project.Delete`、`Project.Restore`、`Project.Purge`、`Project.AutoPurge`、`Project.FileUpload`、`Project.FileDelete`、`Project.Export` |
 | 例外紀錄 | 在「系統例外紀錄」刪除、清除、清空、匯出；執行 AI 例外分析、追問、匯出 AI 分析的 PDF 報告；排程作業每天自動清除 | `ExceptionLog.Delete`、`ExceptionLog.Purge`、`ExceptionLog.ClearAll`、`ExceptionLog.Export`、`ExceptionLog.AutoPurge`、`ExceptionLog.AiAnalyze`、`ExceptionLog.AiFollowUp`、`ExceptionLog.AiExportPdf` |
@@ -64,7 +64,7 @@
 | 站內通知 | 排程作業每天刪除建立超過保留天數的通知（0.9.100 起），以及標為已讀超過「已讀站內通知保留天數」的通知（0.9.125 起，同一筆紀錄）；管理員在「系統健康監控」發送測試通知（0.9.122 起，摘要為收件人數）；「資料保留與清理」頁的「自訂清除」（0.9.134 起） | `Notification.AutoPurge`、`Notification.Test`、`Notification.Purge` |
 | 匯出 | 在「日誌檢視」匯出日誌 | `LogViewer.Export` |
 | 郵件 | 在「系統健康監控」按「寄出測試信」 | `Email.Test` |
-| 日誌等級 | 在「日誌等級設定」按「套用」或「還原為系統預設等級」 | `LogLevel.Apply`、`LogLevel.Restore` |
+| 日誌等級 | 在「日誌等級設定」按「套用」或「還原為系統預設等級」；對某位使用者開始前端診斷記錄，或提前按「停止」（0.10.37 起；到期自動關閉不另記） | `LogLevel.Apply`、`LogLevel.Restore`、`LogLevel.ClientDiagnosticsStart`、`LogLevel.ClientDiagnosticsStop` |
 | 日誌分析 | 在「日誌檢視」執行 AI 分析，或匯出 AI 分析的 PDF 報告 | `LogViewer.AiAnalyze`、`LogViewer.AiAnalyzeExportPdf` |
 | 專案附件 | 在「專案項目」下載附件 | `Project.FileDownload` |
 | AI 用量上限 | AI 呼叫在送出前被「系統參數」設定的用量上限擋下（0.9.109 起，記為失敗；摘要記作業、上限與已用金額） | `Ai.QuotaBlocked` |
@@ -72,9 +72,9 @@
 | AI 助理的工具 | 「系統管理助理」（0.9.155 起）或 0.9.161～0.10.38 每天的定時巡檢的 AI 助理執行了工具（成功或失敗）、因為使用者沒有權限而沒有執行、或使用者在核准窗按「拒絕」（0.9.142 起）；目標是工具名稱，摘要只記 AI 助理、工具與需要的權限，**不記**送給工具的內容與結果（那些在「AI 對話紀錄」）。工具真的修改資料時，另有該功能自己的紀錄（例如 `SystemParameter.Update`） | `Ai.ToolInvoked`、`Ai.ToolDenied`、`Ai.ToolRejected` |
 | 系統巡檢報告 | 排程作業「巡檢報告與容量快照清理」每天刪除超過保留天數的系統巡檢報告與容量快照（0.10.39 起），摘要只記筆數與天數，像 `reports=3; days=90; weeklyDays=365; monthlyDays=1095; snapshots=12; snapshotDays=730; trigger=Schedule`（`weeklyDays`、`monthlyDays` 0.10.41 起）；還沒過期的舊版巡檢報告（0.9.161～0.10.38 的定時巡檢）被刪除時另記 `AdminPatrol.AutoPurge`。在「系統巡檢報告」頁按「立即產生」記 `Job.Trigger`，摘要像 `job=SystemReportDaily; date=2026-11-19; send=False; via=system-reports`（0.10.41 起產生週報、月報時是 `job=SystemReportWeekly`、`job=SystemReportMonthly`，`date` 是你選的那一天）。在報告視窗按「下載 PDF」（0.10.40 起，報告離開系統）記 `SystemReport.Download`，目標是報告編號，摘要像 `format=pdf; frequency=Daily`（0.10.42 起系統管理助理回覆下方的「下載 PDF」也記這一筆，指定區間是 `frequency=Custom`）。在「系統管理助理」說「幫我巡一下系統」產生指定區間的報告（0.10.42 起，不經核准窗）記 `SystemReport.Generate`，目標是報告編號，摘要像 `frequency=Custom; start=2026-11-22; end=2026-11-23; via=admin-assistant` | `SystemReport.AutoPurge`、`AdminPatrol.AutoPurge`、`SystemReport.Download`、`SystemReport.Generate` |
 | 稽核 | 在這一頁清除、清空或匯出稽核紀錄（0.9.174 起清除一次會留下兩筆 `Audit.Purge`：異動與安全一筆、瀏覽一筆）；排程作業每天自動清除，每一類刪到資料各一筆，摘要像 `rows=12; days=90; kind=browsing; trigger=Schedule`（`kind=change` 是異動與安全、`kind=browsing` 是瀏覽）；在這一頁按「驗證完整性」或每天的排程「稽核紀錄完整性檢查」（0.9.175 起），摘要像 `result=ok; signed=12; issues=0; legacy=5; keyMismatch=0; trigger=manual`（`result=failed` 代表發現問題、`legacy` 是升級前的紀錄筆數、`keyMismatch` 是金鑰不同的筆數；排程作業自動跑時 `trigger` 是 `Schedule`、在排程作業頁按「立即執行」時是 `Manual`），發現問題時結果記為失敗 | `Audit.Purge`、`Audit.ClearAll`、`Audit.Export`、`Audit.AutoPurge`、`Audit.Verify` |
-| 開啟頁面 | **要在「系統參數」開啟「稽核：記錄瀏覽類事件」才記**（0.9.174 起預設關閉）。已登入的人每換一頁就記一筆（0.9.131 起）；目標是頁面路徑，摘要是 `from=上一頁`（剛進系統的第一頁為 `from=entry`）。只換篩選條件、沒換頁不記 | `Page.View` |
-| 查詢 | **要開啟「稽核：記錄瀏覽類事件」才記**（0.9.174 起預設關閉，包含這一頁的查詢）。在分類、專案、團隊、使用者、角色頁按「搜尋」或在搜尋框按 Enter（0.10.17 起，專案、分類、團隊、使用者、角色五個清單），或在日誌檢視、系統例外紀錄、AI 對話紀錄、Token 用量、這一頁按「查詢」（0.9.131 起）；摘要只記有沒有填關鍵字等條件，完整條件（含輸入的文字）在「詳細內容」。翻頁、排序、清除不記。在資料頁打開「異動歷程」也記一筆 `Audit.Search`，摘要為 `targetType=…; targetId=…; via=history`（0.9.173 起） | `Category.Search`、`Project.Search`、`Team.Search`、`User.Search`、`Role.Search`、`LogViewer.Search`、`ExceptionLog.Search`、`AiCallLog.Search`、`TokenUsage.Search`、`Audit.Search` |
-| 查看單筆 | **要開啟「稽核：記錄瀏覽類事件」才記**（0.9.174 起預設關閉，包含在這一頁打開明細）。在分類、專案、團隊、使用者、角色頁按「修改」打開某一筆；在系統例外紀錄、AI 對話紀錄、Token 用量、這一頁打開明細（0.9.131 起）；在「異動歷程」視窗點選一筆也記 `Audit.View`，摘要為 `action=…; via=history`（0.9.173 起） | `Category.View`、`Project.View`、`Team.View`、`User.View`、`Role.View`、`ExceptionLog.View`、`AiCallLog.View`、`TokenUsage.View`、`Audit.View` |
+| 開啟頁面 | **要在「系統參數」開啟「稽核：記錄瀏覽類事件」才記**（0.10.49 起出廠開啟；有人關掉就不記）。已登入的人每換一頁就記一筆（0.9.131 起）；目標是頁面路徑，摘要是 `from=上一頁`（剛進系統的第一頁為 `from=entry`）。只換篩選條件、沒換頁不記 | `Page.View` |
+| 查詢 | **要開啟「稽核：記錄瀏覽類事件」才記**（出廠開啟，包含這一頁的查詢）。在分類、專案、團隊、使用者、角色頁按「搜尋」或在搜尋框按 Enter（0.10.17 起，專案、分類、團隊、使用者、角色五個清單），或在日誌檢視、系統例外紀錄、AI 對話紀錄、Token 用量、這一頁按「查詢」（0.9.131 起）；摘要只記有沒有填關鍵字等條件，完整條件（含輸入的文字）在「詳細內容」。翻頁、排序、清除不記。在資料頁打開「異動歷程」也記一筆 `Audit.Search`，摘要為 `targetType=…; targetId=…; via=history`（0.9.173 起） | `Category.Search`、`Project.Search`、`Team.Search`、`User.Search`、`Role.Search`、`LogViewer.Search`、`ExceptionLog.Search`、`AiCallLog.Search`、`TokenUsage.Search`、`Audit.Search` |
+| 查看單筆 | **要開啟「稽核：記錄瀏覽類事件」才記**（出廠開啟，包含在這一頁打開明細）。在分類、專案、團隊、使用者、角色頁按「修改」打開某一筆；在系統例外紀錄、AI 對話紀錄、Token 用量、這一頁打開明細（0.9.131 起）；在「異動歷程」視窗點選一筆也記 `Audit.View`，摘要為 `action=…; via=history`（0.9.173 起） | `Category.View`、`Project.View`、`Team.View`、`User.View`、`Role.View`、`ExceptionLog.View`、`AiCallLog.View`、`TokenUsage.View`、`Audit.View` |
 
 系統自動清除的紀錄，操作者顯示「（系統／匿名）」。
 
@@ -157,7 +157,7 @@ CSV 的欄位依序是：發生時間（本地）、結果、動作、操作者�
 |---|---|---|---|
 | 發生時間 | 事件發生的本地時間。 | 2026-09-26 14:30:05 | 預設最新的在最上面，點標題可以改成最舊的在最上面（0.10.4 起；之前點標題順序不會變）。 |
 | 結果 | 綠色「成功」或紅色「失敗」。 | 失敗 | 「失敗」不代表系統壞了，密碼打錯、權限不足也記成失敗。 |
-| 動作 | 動作代碼，依類別上不同顏色的標籤。 | `Login.Failed` | 登入與登出為藍色、使用者為綠色、角色為紫色、權限與 Token 為紅色、密碼與備份為橘色、專案為深藍色、分類為黃綠色、團隊為金色、例外紀錄／AI 對話紀錄／Agent 對話／巡檢報告／Token 用量為洋紅色、稽核為橘紅色；日誌、郵件、排程作業、系統參數、公告與通知為青色；開啟頁面（筆數最多，刻意不搶眼）與其他（例如 AI 用量上限、AI 提示詞）為灰色。 |
+| 動作 | 動作代碼，依類別上不同顏色的標籤。 | `Login.Failed` | 登入與登出為藍色、使用者為綠色、角色為紫色、權限與 Token 為紅色、密碼與備份為橘色、專案為深藍色、分類為黃綠色、團隊為金色、例外紀錄／寄信紀錄／AI 對話紀錄／Agent 對話／巡檢報告／Token 用量為洋紅色、稽核為橘紅色；日誌、郵件、排程作業、系統參數、公告與通知為青色；開啟頁面（筆數最多，刻意不搶眼）與其他（例如 AI 用量上限、AI 提示詞）為灰色。 |
 | 操作者 | 顯示為「帳號（Id=編號）」。 | `admin`（Id=1） | 沒有帳號的事件顯示「（系統／匿名）」；輸入的帳號不存在時只有帳號、沒有 Id。 |
 | 來源 IP | 做這件事的人當時的 IP 位址。 | `192.168.1.25` | 系統排程作業與 0.9.117 之前的舊紀錄顯示「—」。 |
 | 目標 | 被操作的對象，顯示為「類型#識別」。 | `MyUser#12` | 沒有目標時顯示「—」。 |
@@ -269,7 +269,7 @@ CSV 的欄位依序是：發生時間（本地）、結果、動作、操作者�
 | **摘要** | 補充說明，例如異動後的角色編號與團隊；只記部分內容。 |
 | **UTC** | 國際標準時間。伺服器設在台灣時，本地時間會比它快 8 小時。 |
 | **本地時間** | 伺服器所在地的時間，也就是畫面上顯示的時間。 |
-| **瀏覽紀錄** | 換頁（`Page.View`）、按搜尋或查詢（`*.Search`）、打開某一筆來看（`*.View`）這類只看不改的紀錄；筆數最多，0.9.174 起預設不記、保留天數也比較短。 |
+| **瀏覽紀錄** | 換頁（`Page.View`）、按搜尋或查詢（`*.Search`）、打開某一筆來看（`*.View`）這類只看不改的紀錄；筆數最多，所以保留天數比較短；可以在「系統參數」關掉不記。 |
 | **清除與清空** | 清除只刪超過保留天數的紀錄（異動與安全預設 365 天、瀏覽預設 90 天，依系統參數），清空是全部刪除；兩者都無法復原，而且都會再留下紀錄。 |
 | **簽章** | 0.9.175 起每一筆新紀錄寫入時算出的一串檢查碼，用伺服器上一把只有系統知道的「金鑰」算出來；內容被改一個字，檢查碼就對不上。 |
 | **鏈（異動鏈、瀏覽鏈）** | 每一筆的簽章都包含前一筆的簽章，一筆接一筆串起來，所以刪掉中間或最新的幾筆會被發現。系統依保留天數分成異動鏈與瀏覽鏈；正常的自動清除只從最舊的那一端刪，不會被當成問題。 |
@@ -312,7 +312,7 @@ CSV 的欄位依序是：發生時間（本地）、結果、動作、操作者�
 答：資料頁的「異動歷程」只列改了資料的紀錄（新增、修改、啟用／停用、刪除、還原、永久刪除等），不列換頁、按搜尋、開來看這類瀏覽紀錄；這一頁用目標類型與目標識別查，有人按「修改」打開那一筆的紀錄（例如 `Category.View`）也會一起出現，可以用來查誰開過這一筆。
 
 **問：為什麼看不到換頁或查詢紀錄？**
-答：0.9.174 起預設不記錄瀏覽類事件（換頁、按搜尋或查詢、打開某一筆來看），頁首說明框會提示目前沒有記錄。需要時請到「系統參數」的「資料保留」分類，把「稽核：記錄瀏覽類事件」打開，下一次換頁或搜尋起就會記；打開前的瀏覽沒有補記。已經記下的瀏覽紀錄預設保留 90 天（「稽核紀錄（瀏覽類）保留天數」）。
+答：「稽核：記錄瀏覽類事件」出廠是開啟的（0.10.49 起），看不到換頁、搜尋或打開某一筆的紀錄，通常是有人把它關掉了，頁首說明框會提示目前沒有記錄。需要時請到「系統參數」的「資料保留」分類，把「稽核：記錄瀏覽類事件」打開，下一次換頁或搜尋起就會記；打開前的瀏覽沒有補記。已經記下的瀏覽紀錄預設保留 90 天（「稽核紀錄（瀏覽類）保留天數」）。
 
 **問：為什麼 `User.Update` 這類修改紀錄的明細沒有「詳細內容」？**
 答：0.9.174 起預設不記錄修改前後差異，修改仍會記下誰、何時、改了哪一筆。需要看「欄位：舊值 → 新值」時，請到「系統參數」把「稽核：記錄修改前後差異」打開，下一次修改起才會記；差異可能含個人資料，請依內部規定決定。

@@ -1,10 +1,10 @@
 ﻿# Web API 設計慣例
 
-- 文件版本：1.20
+- 文件版本：1.21
 - 文件狀態：已實作
-- 現行系統版本：0.10.44
+- 現行系統版本：0.10.76
 - 首次實作版本：0.1.61
-- 最後核對日期：2026/11/26
+- 最後核對日期：2026/12/17
 
 ## 目的
 本文件記錄腳手架 Web API 的固定設計規範，未來新增 API 時應遵守同一套 contract，讓前端與外部用戶端能用一致格式處理成功、失敗、驗證錯誤、授權錯誤與例外。
@@ -63,13 +63,13 @@ AI 分析（日誌分析、例外分析與追問）要邊產生邊顯示，回�
   以 `TraceCode.New()` 產生並**取代 `HttpContext.TraceIdentifier`**，因此與日誌檔的 TraceId 欄位、`/Error` 頁、
   系統例外紀錄的 `LastTraceId` 是同一個碼，管理員可在 `/logs` 以「錯誤追蹤碼」篩選找回同一次請求。
   目前會填入的路徑：`ApiExceptionFilter`（未處理例外）、`this.ApiServerError(...)`、JWT 的 401／403 事件、`this.FromVerify(...)` 的失敗與 `this.ForbidUnless(...)` 的 403（0.10.2 起）；
-  一般驗證錯誤（400）、`HasPermission` 的 403、限流的 429 不帶（為 `null`）。WASM 頁面的錯誤通知會附上最近一次失敗回應的這個碼（見[開發慣例與限制速查 §6.33](開發慣例與限制速查.md)）。
+  一般驗證錯誤（400）、`HasPermission` 的 403、限流的 429 不帶（為 `null`）。WASM 畫面在剛失敗的請求是伺服器錯誤（5xx）時，紅色通知直接附上這個碼（`ViewNotification.Error`，0.10.66 起；名稱重複這類業務拒絕不附，見[開發慣例與限制速查 §6.33](開發慣例與限制速查.md)）。
 - `Exception`：例外資訊。Development 或 `Security:ReturnExceptionDetails=true` 時回傳；Production 預設不回傳。
 
 相容欄位：
 - `ErrorMessage`：舊版錯誤訊息欄位，暫時保留。
 - `ErrorDetail`：舊版錯誤詳細欄位，暫時保留。
-- `ErrorCode`（0.10.0 起）：機器可判讀的錯誤代碼，讓 WASM 前端與 App 不必比對中文訊息就能決定下一步；可能的值集中在 `MyProject.Dtos.Commons.ApiErrorCodes`（目前是 `PASSWORD_CHANGE_REQUIRED`、`TWO_FACTOR_SETUP_REQUIRED`、`NO_PRIMARY_ROLE`、`TWO_FACTOR_TICKET_INVALID`），沒有特別代碼時為 `null`。新增代碼時加在 `ApiErrorCodes`，不要在各處寫字串。
+- `ErrorCode`（0.10.0 起）：機器可判讀的錯誤代碼，讓 WASM 前端與 App 不必比對中文訊息就能決定下一步；可能的值集中在 `MyProject.Dtos.Commons.ApiErrorCodes`（目前是 `PASSWORD_CHANGE_REQUIRED`、`TWO_FACTOR_SETUP_REQUIRED`、`NO_PRIMARY_ROLE`、`TWO_FACTOR_TICKET_INVALID`，以及 0.10.68 起版本衝突的 `STALE_VERSION`），沒有特別代碼時為 `null`。新增代碼時加在 `ApiErrorCodes`，不要在各處寫字串。
 - `Timestamp`：舊版時間戳欄位，暫時保留。
 
 ## HTTP 狀態碼
@@ -82,18 +82,19 @@ API 必須維持語意正確的 HTTP 狀態碼，Body 再包成 `ApiResult<T>`�
 | 401 | 未登入、未提供 Bearer token、token 無效 |
 | 403 | 已登入但權限不足（由 `HasPermissionAttribute` 判定產生；只限管理員的端點由 `AdminOnlyAttribute` 產生，0.10.4 起；某個參數要更高權限時由 `this.ForbidUnless(...)` 產生，0.10.2 起） |
 | 404 | 找不到指定資源。`/api` 底下根本沒有這個路由時（0.10.10 起）由 `UseApiStatusCodePages` 補上 `ApiResult`（「找不到這個 API。」；方法不符的 405 同樣補信封），0.10.9 以前是重跑成 `/not-found` 頁 |
-| 409 | 資料衝突：名稱重複，或 `PUT` 帶來的 `ConcurrencyStamp` 與資料庫不符（別人已先修改，0.9.93 起）；還原時已有同名的資料、永久刪除時還有其他資料以它為上層 |
+| 409 | 資料衝突：名稱重複，或 `PUT` 帶來的 `ConcurrencyStamp` 與資料庫不符（別人已先修改，0.9.93 起；0.10.68 起這種版本衝突另帶 `ErrorCode = STALE_VERSION`，畫面據此提供「載入最新資料」）；還原時已有同名的資料、永久刪除時還有其他資料以它為上層 |
 | 429 | 超過限流配額（`api` 分區：已登入每人、未登入每個 IP；登入相關端點另有較嚴的每 IP 配額，見下方「限流」），Body 同樣是 `ApiResult`。WASM 前端把它當成暫時狀況：不清 Token、不回登入頁，外框顯示「請求過於頻繁，請稍後再試。」（0.10.5 起，見[認證授權與權限機制](../security/認證授權與權限機制.md)）|
 | 500 | 未預期例外 |
 
 ### 服務結果轉成狀態碼（0.10.2 起）
 
-服務的寫入方法回傳 `VerifyRecordResult`，0.10.2 起多了 `Kind`（`VerifyRecordErrorKind`，`MyProject.Models/Systems/VerifyRecordResult.cs`）標示失敗的種類；畫面只看 `Message`，不受影響。服務以 `VerifyRecordResultFactory.NotFound`／`Conflict`／`Invalid`／`Error` 建立失敗結果，Controller 以 `this.FromVerify(result, 成功訊息)`（`Controllers/ControllerVerifyResultExtensions.cs`）轉成回應：
+服務的寫入方法回傳 `VerifyRecordResult`，0.10.2 起多了 `Kind`（`VerifyRecordErrorKind`，`MyProject.Models/Systems/VerifyRecordResult.cs`）標示失敗的種類；畫面只看 `Message`，不受影響。服務以 `VerifyRecordResultFactory.NotFound`／`Conflict`／`StaleVersion`／`Invalid`／`Error`（`MyProject.Business/Factories/`）建立失敗結果，Controller 以 `this.FromVerify(result, 成功訊息)`（`Controllers/ControllerVerifyResultExtensions.cs`）轉成回應：
 
 | `Kind` | 狀態碼 | 例 |
 | --- | --- | --- |
 | `NotFound` | 404 | 找不到，或不在自己的團隊範圍內（一律當作不存在）|
-| `Conflict` | 409 | 名稱或代號重複、版本衝突、還原撞名、永久刪除時仍被引用 |
+| `Conflict` | 409 | 名稱或代號重複、還原撞名、永久刪除時仍被引用 |
+| `StaleVersion`（0.10.68 起）| 409＋`ErrorCode = STALE_VERSION` | 版本衝突：開窗後別人已改過或刪除這一筆（修改、刪除、還原、永久刪除）。訊息「這筆資料在你編輯期間已被其他人修改或刪除。」；WASM 畫面經 `StaleEditFlow` 載入最新資料並保留使用者改過的欄位 |
 | `Invalid`、`None` | 400 | 輸入不符規則（例如指定範圍外的團隊、上層選到自己的下屬）|
 | `Error` | 500 | 未預期的錯誤（已記錯誤日誌）；例外細節同樣交給 `ApiServerError` 依 `ExceptionDetailPolicy` 決定是否回傳 |
 
@@ -148,7 +149,7 @@ JWT access token 與 refresh token 由 `AuthController` 提供：
 - `[SignedInUser]` 本身沒有行為（登入由 `[Authorize]` 擋），只是明說「這裡刻意不檢查頁面權限」，讓守門測試分得出「忘了標」和「本來就不需要」。用了它的端點一律只能讀改目前使用者自己的資料。
 - **伺服器要自己驗證**（0.10.4 起的管理頁 API）：controller 套 `[ApiValidationFilter]`（搜尋 DTO 的每頁筆數 1～200、頁碼 ≥ 1，不合法回 400），畫面表單上的必填也由伺服器再驗一次——API 呼叫端不經過畫面。從呼叫端收到的清單或矩陣只採納伺服器認得的項目（例：角色 API 把矩陣套到權限目錄的範本上，目錄外的節點忽略）。
 - **本地時間以不帶時差送出**（0.10.4 起）：回給 WASM 的本地時間用 `DateTimeKind.Unspecified`（JSON 不帶 `+08:00`），否則瀏覽器會換成自己的時區；UTC 欄位以 `Z` 結尾。⚠️ `TimeZoneInfo.ConvertTimeFromUtc` 回的是 `Kind=Local`，要再 `DateTime.SpecifyKind(…, Unspecified)`（0.10.6 修正了 M2 留下的三處：`NotificationsController`、`ProfileController`、`ShellController` 的 `StartedAtLocal`；`DateTimeOffset.LocalDateTime` 同樣是 `Kind=Local`）。「現在」「今天」也用伺服器時間（0.10.6 起資料保留、公告的清單直接帶伺服器的現在）。WASM 送來的日期篩選同樣不帶時差（`ClientCulture.Unzoned`），伺服器照自己的時區解讀。
-- 回應含明碼密碼等機密時加 `Cache-Control: no-store`（例：`GET api/v1/users/password/generate`）。
+- **`/api/` 底下的回應一律不快取**（0.10.74 起）：`UseSecurityHeaders` 在送出前補 `Cache-Control: no-store`（JSON、票證下載、匯出檔都包含；已經設定的不覆蓋，NDJSON 串流維持 `no-cache, no-transform`），新端點不必自己設。回明碼密碼的 `GET api/v1/users/password/generate` 另外自己加 `Pragma: no-cache`。
 
 ## 例外與驗證
 - `ApiValidationFilter` 會將 ModelState 錯誤轉成 `ApiResult<T>.Errors`。
