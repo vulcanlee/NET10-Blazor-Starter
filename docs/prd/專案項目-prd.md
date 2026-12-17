@@ -1,10 +1,10 @@
 ﻿# 專案項目 PRD
 
-- 文件版本：1.22
+- 文件版本：1.23
 - 文件狀態：已實作
-- 現行系統版本：0.10.75
+- 現行系統版本：0.10.76
 - 首次實作版本：既有腳手架核心功能
-- 最後核對日期：2026/12/16
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -18,8 +18,8 @@
 | 項目 | 內容 |
 |------|------|
 | UI 路由 | `/projects`（0.10.3 起以 WebAssembly 執行：`MyProject.Web.Client/Pages/ProjectPage.razor`，版面 `ClientMainLayout`；之前的 Server 版 `ProjectPage.razor`＋`MainLayout` 已刪除） |
-| REST API | `api/Project`、`api/v1/Project`（JWT Bearer） |
-| 選單路徑 | 專案管理（`Menu.json` id=2）→ 專案項目（id=21） |
+| REST API | `api/v1/Project`（JWT Bearer；沒有版本號的 `api/Project` 已移除） |
+| 選單路徑 | `Menu.json` 是專案管理（id=2）→ 專案項目（id=21）；群組只有這一個子項，0.10.75 起側邊選單攤平，直接顯示「專案項目」（`SidebarMenuService.FilterAuthorizedMenuItems`，群組裡加了第二頁就會回來） |
 | 權限鍵 | 資源鍵「專案項目」（`MagicObjectHelper.角色_專案項目`），動作 `view`／`create`／`edit`／`delete`；管理員短路 |
 | 主要使用者 | 具「專案項目」對應動作權限的登入者；管理員可見全部 |
 | 操作說明 | 頂欄頁名旁的「操作說明」按鈕（0.9.66 起；0.10.9 起為 `ClientPageHelpDialog`）；內容為 `Datas/Help/projects.md`，於 `Datas/HelpTopics.json` 登記 `/projects` |
@@ -30,8 +30,8 @@
 
 ## 三、畫面與欄位
 
-- 工具列：新增（需 `專案項目:create`）、重新整理、匯出 Excel（0.9.107 起，見[通用匯出](通用匯出-prd.md)）；右側為分類過濾（多選）、團隊過濾（多選）、關鍵字輸入（0.10.17 起按 Enter 就搜尋，`ListSearchEnterConventionTests`）、清空搜尋（有輸入時才出現）、搜尋。分類／團隊過濾一變更就回到第 1 頁重新查詢；兩者的選項都只列啟用中的項目（分類另受團隊可見性過濾）。
-- 清單欄位（`ProjectViewView.razor`）：標題、結束日期、狀態、優先級、完成百分比、負責人、操作（0.10.75 起只留 6 個關鍵欄、`ScrollX` 1890 → 960，可用性報告 S4；描述、開始日期、分類、團隊、建立時間、更新時間在修改窗看，搜尋仍比對描述，分類與團隊用過濾器）（修改需 `專案項目:edit`、刪除需 `專案項目:delete`，無權限時不顯示按鈕）；標題預設遞增排序。0.9.30 起「狀態」以 `StatusPill` 徽章呈現（已完成＝綠、進行中＝梅、暫緩＝琥珀、未開始＝灰，其他值如「等待」為中性色）。
+- 工具列：新增（需 `專案項目:create`）、重新整理、匯出 Excel（0.9.107 起，見[通用匯出](通用匯出-prd.md)）、刪除選取與「顯示已刪除」（需 `專案項目:delete`）；右側為分類過濾（多選）、團隊過濾（多選）、關鍵字輸入（0.10.17 起按 Enter 就搜尋，`ListSearchEnterConventionTests`）、清空搜尋（有輸入時才出現）、搜尋。分類／團隊過濾一變更就回到第 1 頁重新查詢；兩者的選項都只列啟用中的項目（分類另受團隊可見性過濾）。
+- 清單欄位（`ProjectViewView.razor`）：標題、結束日期、狀態、優先級、完成百分比、負責人、操作（0.10.75 起只留 6 個關鍵欄、`ScrollX` 1890 → 960，可用性報告 S4；描述、開始日期、分類、團隊、建立時間、更新時間在修改窗看，搜尋仍比對描述，分類與團隊用過濾器）（操作欄依序為修改〔需 `專案項目:edit`〕、複製〔0.10.64 起，需 `專案項目:create`〕、刪除〔需 `專案項目:delete`〕、異動歷程，無權限時不顯示按鈕）；標題預設遞增排序。0.9.30 起「狀態」以 `StatusPill` 徽章呈現（已完成＝綠、進行中＝梅、暫緩＝琥珀、未開始＝灰，其他值如「等待」為中性色）。
 - 可排序欄位（`ProjectService.cs`）：Title、StartDate、EndDate、Status、Priority、CompletionPercentage、Owner、CreatedAt、UpdatedAt；未指定或不認得的排序一律退回 `UpdatedAt` 遞減、再以 `Id` 遞減。Web API 的 `SortBy` 0.10.3 起不分大小寫、走同一份排序。
 - 搜尋比對欄位（`ProjectService.cs`）：Title、Description、Status、Priority、Owner（關鍵字先去除前後空白）；「顯示已刪除」清單比對相同欄位（0.9.136 起；之前漏了 Status、Priority），固定依刪除時間由新到舊。Web API 0.10.3 起比對相同欄位（之前只比對標題與描述），原有的 `Owner`／`Status`／`Priority`／開始日期區間／完成百分比區間條件保留（`ProjectListFilter`），另可依 `Categories`／`Teams` 篩選（符合任一）。
 - 分頁：`RemoteDataSource`，預設每頁 `MagicObjectHelper.PageSize`（8 筆）。
@@ -45,14 +45,18 @@
 - **指派與修改的範圍檢查**（0.9.105 起，`RecordTeamScope`）：非管理員新加的團隊必須在自己範圍內、有團隊的專案不可改成公開；修改前檢查既有專案在範圍內（之前修改不檢查）。Web API 套用同一套規則，範圍外 404、指派範圍外 400。
 - 儲存流程（`SaveAsync`）依序為：表單驗證 → 修改模式下若沒有任何變更（含待上傳／待移除附件），提示「沒有任何變更，未進行儲存。」並關窗 →
   儲存確認「確定要儲存這筆紀錄嗎？」（「儲存」／「再檢查」）→ 團隊確認（見下）→ 前置檢查 `BeforeAddCheckAsync`／`BeforeUpdateCheckAsync` → 寫入；任一步失敗都不關窗。
+  寫入時「儲存」轉圈、不能再按；成功後直接關窗、右下角綠色「新增成功／修改成功」，清單上剛存的那一列淡綠約 3 秒（0.10.62 起，`FormSaveFeedback`）。有附件要上傳時，視窗最上方顯示「正在上傳附件 35%（350 MB／1.0 GB）」，傳完顯示「上傳完成，伺服器處理中…」（0.10.65 起，只顯示進度、不能取消）。
+- 新增／修改窗的標題列有說明鈕（0.10.72 起，`DialogHelpButton`），直接打開這一頁操作說明的「新增／修改專案視窗」小節。
+- **複製**（0.10.64 起，操作欄「修改」後面，需 `專案項目:create`）：以這一筆為範本開新增視窗，標題「複製專案（來源：…）」；和修改一樣先向伺服器重讀這一筆。帶入規則在 `RecordCopies.Project`：標題「原標題 - 複本」（超過 200 字時截短原標題）、描述、開始／結束日期、優先級、負責人照抄；狀態重設「未開始」、完成百分比 0；分類與團隊只帶新專案現在能選的；附件不複製（附件區提示「附件不會複製，可在這裡另外加入。」）。範本內容不算修改，直接取消不問、不產生資料；按「儲存」走新增流程。
+- 開窗前先檢查連線（0.10.63 起，`ServerReachability`）：伺服器連不上時按「新增」「修改」「複製」不開窗，提示「目前無法連線到伺服器，這個操作無法執行，請看畫面上方的說明。」。
 - 取消／✕／ESC：有未儲存變更時先詢問是否放棄（`FormDirtyTracker`，附件異動也算變更）；點遮罩不會關窗。
 - 刪除：以 `ConfirmDialog.AskSoftDeleteRecordAsync` 二次確認「確定要刪除「{標題}」嗎？刪除後可在工具列的「顯示已刪除」中還原。」（0.10.67 起寫出標題），並檢查結果。
-- **刪除為軟刪除**（0.9.94 起）：刪除只標記 `IsDeleted`／`DeletedAt`／`DeletedBy`，所有查詢經全域過濾器自動排除；工具列「顯示已刪除」（需刪除權限）列出已刪除的專案，可「還原」或「永久刪除」。還原時檢查標題（0.10.3 起）：已有未刪除的同名專案時擋下「已有同名的專案「X」，無法還原。請先將現有的同名專案改名後再還原。」（API 回 409，與分類相同）。刪除與還原都會換新版本號（正在編輯的人存檔會得到衝突訊息）；刪除、還原、永久刪除都在伺服器端檢查團隊範圍。稽核：`*.Delete`（軟刪除）、`*.Restore`、`*.Purge`。Web API 的 `DELETE` 也是軟刪除，之後對它的 GET／PUT／DELETE 回 404；0.10.3 起 API 另有 `POST {id}/restore` 與 `DELETE {id}/purge`（都要刪除權限）；API 的已刪除清單也套用 `Categories`／`Teams` 篩選（WASM 頁面在「顯示已刪除」時不送這兩個條件，與 Server 版隱藏篩選相同）。
+- **刪除為軟刪除**（0.9.94 起）：刪除只標記 `IsDeleted`／`DeletedAt`／`DeletedBy`，所有查詢經全域過濾器自動排除；工具列「顯示已刪除」（需刪除權限）列出已刪除的專案，可「還原」或「永久刪除」。還原時檢查標題（0.10.3 起）：已有未刪除的同名專案時擋下「已有同名的專案「X」，無法還原。請先將現有的同名專案改名後再還原。」（API 回 409，與分類相同）。刪除與還原都會換新版本號（正在編輯的人存檔會得到衝突訊息）；刪除、還原、永久刪除都在伺服器端檢查團隊範圍。稽核：`*.Delete`（軟刪除）、`*.Restore`、`*.Purge`。Web API 的 `DELETE` 也是軟刪除，之後對它的 GET／PUT／DELETE 回 404；0.10.3 起 API 另有 `POST {id}/restore` 與 `DELETE {id}/purge`（都要刪除權限）；API 的已刪除清單也套用 `Categories`／`Teams` 篩選（0.10.71 起 WASM 頁面在「顯示已刪除」時也送這兩個條件；之前不送、篩選隱藏）。
 - **刪除後復原與批次停止**（0.10.70 起，可用性報告 S6）：刪除成功的右下角提示（單筆「已刪除「{名稱}」」、多筆「已刪除 N 筆」）上有「復原」，停留 15 秒、換頁就收起，按下逐筆呼叫還原 API（`DeleteUndo`，不再確認，結果「已復原 N 筆」）；「刪除選取」執行中顯示「刪除中 n／N」與「停止」，按下做完當下那一筆就停（`BatchDeleteProgress`）。
 - **回到清單時條件還在、已刪除可批次還原**（0.10.71 起，可用性報告 S2）：搜尋的關鍵字、頁碼、排序與「顯示已刪除」寫進網址（`?q=…&page=2&sort=…&dir=asc&deleted=1`，與預設相同的不寫），也在這次登入記住（`ListQueryNavigator`），從選單回來仍是同樣的清單；登出或重新登入後清空。分類、團隊過濾一起記住（`cat`、`team`），而且「顯示已刪除」時照樣顯示並套用。「顯示已刪除」時有勾選欄，勾選後「還原選取（N）」：確認後逐筆呼叫既有的還原 API（權限同刪除），顯示「還原中 n／N」並可停止，結果「已還原 N 筆」或列出原因。
 - **自動永久刪除**（0.9.97 起）：刪除超過 `SoftDeleteSettings:PurgeAfterDays`（預設 90 天，`0`＝不自動）的專案，由排程作業「已刪除資料清理」（`SoftDeletePurgeService`）永久刪除；系統層級清除，不看團隊範圍。每次有刪到時寫一筆彙總稽核 `Project.AutoPurge`（筆數、天數、觸發方式、`#Id 名稱` 清單）。附件資料列隨 Cascade 刪除，實體檔在提交成功後經 `ProjectFileStore` 刪除；刪不掉只計數（孤兒檔），不算失敗。見 [排程作業 PRD](排程作業-prd.md)。
 - **永久刪除的確認要輸入那一筆的標題**（0.10.67 起 `ConfirmDialog.AskIrreversibleAsync`，打對才能按「永久刪除」）。
-- 附件：軟刪除期間**保留**實體檔但無法下載（`GetFileDownloadAsync` 查不到父專案就回 null —— 不能交給團隊檢查，`IsTeamAccessible(null)` 的語意是「公開」）；永久刪除時**先提交資料庫、成功後才刪實體檔**（0.9.93 之前是先刪檔）；編輯時移除附件也改為存檔成功後才刪檔（0.9.97 起，之前是先刪檔）。刪除實體檔一律經 `ProjectFileStore`（0.9.97 起），路徑解析後跑出 `ProjectFilePath` 根目錄就拒絕（之前只有下載有檢查）。軟刪除期間工具列的分類／團隊過濾隱藏。
+- 附件：軟刪除期間**保留**實體檔但無法下載（`GetFileDownloadAsync` 查不到父專案就回 null —— 不能交給團隊檢查，`IsTeamAccessible(null)` 的語意是「公開」）；永久刪除時**先提交資料庫、成功後才刪實體檔**（0.9.93 之前是先刪檔）；編輯時移除附件也改為存檔成功後才刪檔（0.9.97 起，之前是先刪檔）。刪除實體檔一律經 `ProjectFileStore`（0.9.97 起），路徑解析後跑出 `ProjectFilePath` 根目錄就拒絕（之前只有下載有檢查）。
 - **分類下拉的可選項目（0.4.40 起）**＝「目前使用者可見的分類」∪「本筆專案已貼、但已限定其他團隊的分類」，
   後者顯示為「分類名稱（已限定其他團隊）」（`ProjectViewView.BuildModalCategoryOptions` / `CategoryOptionLabel`）。
   若不列出後者，AntDesign 的多選 `Select` 會把它視為未知值，使用者一存檔就被靜默清掉。
@@ -110,7 +114,7 @@
 - 附件副檔名不在白名單：後端直接拒收（`UploadFileTypePolicy`），回「檔案 X 的類型不在允許清單中。」。
 - 附件落地失敗：0.10.3 起資料與附件在**同一個資料庫交易**（`AddAsync`／`UpdateAsync`）：任何一步失敗就整筆回滾（新增的專案不建立、修改回到修改前、版本號不變，使用者直接再按「儲存」即可），這次寫出的實體檔刪除，標記移除的實體檔只在提交後才刪；回「專案附件儲存失敗」。0.10.2 之前失敗時專案本身已存檔、附件沒存，也沒有稽核紀錄。
 - 0.9.94 起刪除為軟刪除，不再有「仍有關聯資料（FK 衝突）」的情況，`ProjectController.Delete` 攔截 FK 錯誤回 400 的分支已移除。
-- 例外：Service try/catch 記 `Error` 並回「新增／修改／刪除專案失敗。」；畫面上未預期的例外由 `FormModalFlow`／刪除流程的 try/catch 攔下，顯示通用錯誤訊息。WASM 連不上伺服器時顯示「目前無法連線到伺服器，請稍後再試。」，視窗與輸入保留。
+- 例外：Service try/catch 記 `Error` 並回「新增／修改／刪除專案失敗。」；畫面上未預期的例外由 `FormModalFlow`／刪除流程的 try/catch 攔下，顯示通用錯誤訊息。WASM 連不上伺服器時顯示「目前無法連線到伺服器，請稍後再試。」（0.10.63 起已確定連不上時請求不送出，回「目前無法連線到伺服器，這個操作沒有執行。」，畫面上方另有連線狀態列），視窗與輸入保留。
 - **並行衝突**（0.9.93 起，樂觀並行）：開啟編輯後若別人先存檔或刪除了同一筆，存檔時回 409「這筆資料在你編輯期間已被其他人修改或刪除。」並帶 `ErrorCode = STALE_VERSION`（0.10.68 起，與名稱重複等其他 409 分開），
   Modal 維持開啟、輸入不會遺失；0.10.68 起跳「別人剛改過這筆資料」，按「載入最新資料」後你改過的欄位保留、其他欄位換成最新的值、兩邊都改的列出，檢查後再存一次（`StaleEditFlow`）。API 的 `PUT` 必須帶 GET 取得的 `ConcurrencyStamp`：沒帶回 400、與資料庫不符回 409。
 - **換頁攔截**（0.10.68 起）：編輯視窗有未儲存的變更時，返回鍵等站內換頁先問「放棄變更」、關分頁或重新整理出瀏覽器提示（`UnsavedChangesGuard`）。
@@ -132,8 +136,9 @@
 - `AuditHistoryConventionTests.DataPage_ShouldOfferAuditHistoryOnEveryRow`（0.9.173）：兩個分支各一顆「異動歷程」、頁尾一個對話窗、目標類型為 `Project`；元件行為見 `Components/AuditHistoryTests`。
 - `MyProject.Tests/ProjectServiceSaveTests.cs`（0.10.3 起，5 支）：新增時附件失敗整筆回滾、修改時附件失敗回滾且可直接重存、標題存檔時去掉前後空白、還原撞名 409、已刪除清單套用分類／團隊篩選。
 - `MyProject.Tests/ProjectApiTests.cs`（0.10.3 起，20 支）：Swagger 文件產得出來、沒帶 Content-Type 回 401／415、`text/json` 與 `application/problem+json` 照常接受；含附件的完整生命週期且每個動作只記一筆稽核、JSON 新增仍可用、標題重複 409（不分大小寫，舊的同名資料不改標題仍可存）、畫面規則回 400、副檔名不允許回 400 且什麼都不存、版本號過期回 409 且不存附件、搜尋與畫面一致並保留原有篩選、匯出、只能看的角色可讀可下載但寫入一律 403、團隊範圍外的專案與附件看不到、下載票證只能用一次、停用帳號／撤銷工作階段／刪除專案後票證 404、舊的 Cookie 下載端點已移除、表單選項。
-- `MyProject.Tests/DownloadTicketServiceTests.cs`（7 支）：一次性下載票證帶的內容、60 秒到期、無法猜測且網址安全、同時兌換只成功一次、過期的在下次發票證時清掉，以及 multipart 動作放寬了請求上限；`WebConfigTests`：`web.config` 的 `requestLimits` 與 `ProjectController.MaxRequestBytes` 一致。
-- 實機情境：`scripts/e2e/m04-projects.mjs`（P1～P18）與 `m04-views.mjs`（截圖比對），結果見 [WASM 遷移計畫](../migration/WASM遷移計畫.md) 的 M4 測試報告。
+- `MyProject.Tests/DownloadTicketServiceTests.cs`（6 支）：一次性下載票證帶的內容、60 秒到期、無法猜測且網址安全、同時兌換只成功一次、過期的在下次發票證時清掉，以及 multipart 動作放寬了請求上限；`WebConfigTests`：`web.config` 的 `requestLimits` 與 `ProjectController.MaxRequestBytes` 一致。
+- `MyProject.Tests/Client/RecordCopiesTests.cs`、`Client/CopyRecordConventionTests.cs`（0.10.64 起）：複製的帶入規則（狀態未開始、0%、附件不帶、只帶能選的分類與團隊），有「新增」的頁面都要有「複製」。
+- 實機情境：`scripts/e2e/m04-projects.mjs`（P1～P18，另有 P2b、P4p〔上傳進度〕、P9b）與 `m04-views.mjs`（截圖比對），結果見 [WASM 遷移計畫](../migration/WASM遷移計畫.md) 的 M4 測試報告。
 
 ## 八、相關程式與文件
 

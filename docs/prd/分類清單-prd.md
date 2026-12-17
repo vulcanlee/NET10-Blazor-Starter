@@ -1,10 +1,10 @@
 ﻿# 分類清單 PRD
 
-- 文件版本：1.22
+- 文件版本：1.23
 - 文件狀態：已實作
-- 現行系統版本：0.10.71
+- 現行系統版本：0.10.76
 - 首次實作版本：0.3.0
-- 最後核對日期：2026/12/15
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -15,7 +15,7 @@
 非範圍：
 - 不做分類的階層／樹狀結構（純平面清單）。
 - 不做與其他實體的外鍵關聯或參照完整性檢查（刪除前無被引用檢查）。
-- 不做匯入、批次操作（0.9.107 起有匯出 Excel，見 §三）。（0.9.94 起刪除為軟刪除，可還原，見 §三。）
+- 不做匯入、批次修改（0.9.107 起有匯出 Excel；0.9.132 起可勾選後「刪除選取」，0.10.71 起已刪除的可「還原選取」，見 §三）。（0.9.94 起刪除為軟刪除，可還原，見 §三。）
 
 > 0.10.2 起（WASM 遷移 M3）本頁改在 **WebAssembly** 執行：畫面放在 `MyProject.Web.Client`，資料一律經 `/api/v1/Category`（`CategoryController`）取得與存檔，Server 版頁面已刪除；畫面、欄位、規則與錯誤訊息不變。
 
@@ -24,7 +24,7 @@
 | 項目 | 內容 |
 | --- | --- |
 | 路由 | `/categories`（`MyProject.Web.Client` 的 `Pages/CategoryPage.razor`，WASM 版外框 `ClientMainLayout`；0.10.2 起） |
-| 選單路徑 | 資料定義（id=5）> 分類清單（id=51 選單項，`url=/categories`） |
+| 選單路徑 | 資料定義（id=5）> 分類清單（id=51 選單項，`url=/categories`）；0.10.75 起只看得到群組裡一頁的人，側邊選單攤平、直接顯示「分類清單」 |
 | 選單→權限對應 | `SidebarMenuService.MenuPermissionMap[51] = 角色_分類清單` |
 | UI 頁面權限 | 頁面鍵「分類清單」（0.10.2 起 `PagePermissions.CanAccessPage`，使用者資料來自 `/me`；規則同 `PermissionRules`，管理員短路） |
 | API 動作級權限 | `分類清單:view` / `分類清單:create` / `分類清單:edit` / `分類清單:delete` |
@@ -37,11 +37,11 @@
 
 單頁清單 + Modal 表單（`CategoryViewView`）：
 
-- 工具列：新增（需 `分類清單:create`）、重新整理、匯出 Excel（0.9.107 起，見[通用匯出](通用匯出-prd.md)）；右側為關鍵字輸入（0.10.17 起按 Enter 就搜尋，`ListSearchEnterConventionTests`）、清空搜尋（有輸入時才出現）、搜尋。
+- 工具列：新增（需 `分類清單:create`）、重新整理、匯出 Excel（0.9.107 起，見[通用匯出](通用匯出-prd.md)）、刪除選取與「顯示已刪除」（需 `分類清單:delete`）；右側為關鍵字輸入（0.10.17 起按 Enter 就搜尋，`ListSearchEnterConventionTests`）、清空搜尋（有輸入時才出現）、搜尋。
 - 搜尋：關鍵字比對 `Name` 或 `Description`（`Contains`）。
 - 排序：可排序欄位 `Name`、`IsEnabled`、`UpdatedAt`；預設以 `UpdatedAt` 遞減、再以 `Id` 遞減。
-- 分頁：`PageSize` 取自 `MagicObjectHelper.PageSize`（8 筆），`RemoteDataSource=true` 由服務端分頁。
-- 清單欄位：名稱、描述、適用團隊、啟用狀態（`StatusPill` 徽章：啟用／停用；0.9.120 起有 `分類清單:edit` 時點徽章直接切換，停用先確認，`CategoryService.SetEnabledAsync` 只改狀態並換版本號、檢查團隊範圍、稽核 `Category.Enable`／`Category.Disable`；已是目標狀態時回成功、不寫稽核；沒有修改權限或在「顯示已刪除」時為不可點的一般標籤）、更新時間、操作（修改需 `分類清單:edit`、刪除需 `分類清單:delete`，無權限時不顯示按鈕）。
+- 分頁：`PageSize` 取自 `MagicObjectHelper.PageSize`（10 筆），`RemoteDataSource=true` 由服務端分頁。
+- 清單欄位：名稱、描述、適用團隊、啟用狀態（`StatusPill` 徽章：啟用／停用；0.9.120 起有 `分類清單:edit` 時點徽章直接切換，停用先確認，`CategoryService.SetEnabledAsync` 只改狀態並換版本號、檢查團隊範圍、稽核 `Category.Enable`／`Category.Disable`；已是目標狀態時回成功、不寫稽核；沒有修改權限或在「顯示已刪除」時為不可點的一般標籤）、更新時間、操作（依序為修改〔需 `分類清單:edit`〕、複製〔0.10.64 起，需 `分類清單:create`〕、刪除〔需 `分類清單:delete`〕、異動歷程，無權限時不顯示按鈕）。
 - 新增／編輯表單（`form-modal` 大量資料輸入對話窗，見 [對話窗 UI 設計規範](../architecture/對話窗%20UI%20設計規範.md)；「分類資料」一區）：
   - 名稱 `Name`（必填，最長 100；0.10.15 起輸入後即時檢查重複〔`AsyncFieldCheck` 呼叫 `POST check`，衝突訊息顯示在欄位下方，按「儲存」會等檢查完成；`AsyncFieldCheckTests`〕）
   - 啟用狀態 `IsEnabled`（Switch，預設啟用）
@@ -49,9 +49,13 @@
   - 適用團隊 `Teams`（多選，選填，獨占整行；選項為啟用中的團隊；不設定表示所有團隊皆可使用）。0.10.15 起每次開窗（新增、修改）與存檔失敗後都重讀團隊選項（`LoadFormOptionsAsync`，`FormOptionsConventionTests`）；存檔時伺服器擋下**新選的**已停用或已刪除團隊，回 400「所選的團隊「X」已不存在或已停用，請重新選擇（選項已更新）。」（`SelectedOptionGuard`；原本就掛著的不擋）。
 - 儲存流程（`SaveAsync`）依序為：表單驗證 → 修改模式下若沒有任何變更，提示「沒有任何變更，未進行儲存。」並關窗 →
   儲存確認「確定要儲存這筆紀錄嗎？」（「儲存」／「再檢查」）→ 名稱重複檢查 → 團隊確認（見下）→ 寫入；寫入失敗會顯示原因且不關窗。
+  寫入時「儲存」轉圈、不能再按；成功後直接關窗、右下角綠色「新增成功／修改成功」，清單上剛存的那一列淡綠約 3 秒（0.10.62 起，`FormSaveFeedback`）。
+- 新增／修改窗的標題列有說明鈕（0.10.72 起，`DialogHelpButton`），直接打開這一頁操作說明的「新增／修改分類視窗」小節。
+- **複製**（0.10.64 起，操作欄「修改」後面，需 `分類清單:create`）：以這一筆為範本開新增視窗，標題「複製分類（來源：…）」。帶入規則在 `RecordCopies.Category`：名稱「原名稱 - 複本」（超過 100 字時截短原名稱）、描述照抄、適用團隊只帶現在能選的、一律啟用。範本內容不算修改，直接取消不問、不產生資料；按「儲存」走新增流程。
+- 開窗前先檢查連線（0.10.63 起，`ServerReachability`）：伺服器連不上時按「新增」「修改」「複製」不開窗，提示「目前無法連線到伺服器，這個操作無法執行，請看畫面上方的說明。」。
 - 取消／✕／ESC：有未儲存變更時先詢問是否放棄（`FormDirtyTracker`；改了又改回原值視為無變更）；點遮罩不會關窗。
 - 刪除：`ConfirmDialog.AskSoftDeleteRecordAsync` 二次確認「確定要刪除「{名稱}」嗎？刪除後可在工具列的「顯示已刪除」中還原。」（0.10.67 起寫出名稱），並檢查結果（0.9.93 之前不看結果，失敗也顯示「刪除成功」）。
-- **刪除為軟刪除**（0.9.94 起）：刪除只標記 `IsDeleted`／`DeletedAt`／`DeletedBy`，所有查詢經全域過濾器自動排除；工具列「顯示已刪除」（需刪除權限）列出已刪除的分類，可「還原」或「永久刪除」。還原時重新檢查唯一性，衝突就擋下並說明（名稱：去空白、不分大小寫）。刪除與還原都會換新版本號（正在編輯的人存檔會得到衝突訊息）；刪除、還原、永久刪除都在伺服器端檢查團隊範圍。稽核：`*.Delete`（軟刪除）、`*.Restore`、`*.Purge`。Web API 的 `DELETE` 也是軟刪除，之後對它的 GET／PUT／DELETE 回 404；API 不提供還原與永久刪除。
+- **刪除為軟刪除**（0.9.94 起）：刪除只標記 `IsDeleted`／`DeletedAt`／`DeletedBy`，所有查詢經全域過濾器自動排除；工具列「顯示已刪除」（需刪除權限）列出已刪除的分類，可「還原」或「永久刪除」。還原時重新檢查唯一性，衝突就擋下並說明（名稱：去空白、不分大小寫）。刪除與還原都會換新版本號（正在編輯的人存檔會得到衝突訊息）；刪除、還原、永久刪除都在伺服器端檢查團隊範圍。稽核：`*.Delete`（軟刪除）、`*.Restore`、`*.Purge`。Web API 的 `DELETE` 也是軟刪除，之後對它的 GET／PUT／DELETE 回 404；0.10.2 起 API 另有 `POST {id}/restore` 與 `DELETE {id}/purge`（都要刪除權限，見 §四）。
 - **刪除後復原與批次停止**（0.10.70 起，可用性報告 S6）：刪除成功的右下角提示（單筆「已刪除「{名稱}」」、多筆「已刪除 N 筆」）上有「復原」，停留 15 秒、換頁就收起，按下逐筆呼叫還原 API（`DeleteUndo`，不再確認，結果「已復原 N 筆」）；「刪除選取」執行中顯示「刪除中 n／N」與「停止」，按下做完當下那一筆就停（`BatchDeleteProgress`）。
 - **回到清單時條件還在、已刪除可批次還原**（0.10.71 起，可用性報告 S2）：搜尋的關鍵字、頁碼、排序與「顯示已刪除」寫進網址（`?q=…&page=2&sort=…&dir=asc&deleted=1`，與預設相同的不寫），也在這次登入記住（`ListQueryNavigator`），從選單回來仍是同樣的清單；登出或重新登入後清空。「顯示已刪除」時有勾選欄，勾選後「還原選取（N）」：確認後逐筆呼叫既有的還原 API（權限同刪除），顯示「還原中 n／N」並可停止，結果「已還原 N 筆」或列出原因。
 - **自動永久刪除**（0.9.97 起）：刪除超過 `SoftDeleteSettings:PurgeAfterDays`（預設 90 天，`0`＝不自動）的分類，由排程作業「已刪除資料清理」（`SoftDeletePurgeService`）永久刪除；系統層級清除，不看團隊範圍。每次有刪到時寫一筆彙總稽核 `Category.AutoPurge`（筆數、天數、觸發方式、`#Id 名稱` 清單）。見 [排程作業 PRD](排程作業-prd.md)。
@@ -133,6 +137,7 @@
 對應測試檔 `src/MyProject/MyProject.Tests/CategoryTeamApiTests.cs`（0.10.2 起，取代已刪除的 `CategoryTeamRepositoryUniquenessTests`）：API 的完整生命週期與每個動作只寫一筆稽核、版本號過期回 409、名稱重複（不分大小寫與空白）回 409、還原撞名 409、永久刪除只限已刪除、找不到 404、搜尋排序與稽核、匯出內容與清單一致、團隊範圍、只能看的角色寫入一律 403、沒有刪除權限看已刪除 403、檢查端點與範圍外寫入不透露別隊資料、沒權限開 WASM 頁寫權限拒絕稽核。
 
 - `AuditHistoryConventionTests.DataPage_ShouldOfferAuditHistoryOnEveryRow`（0.9.173）：兩個分支各一顆「異動歷程」、頁尾一個對話窗、目標類型為 `Category`；元件行為見 `Components/AuditHistoryTests`。
+- `Client/RecordCopiesTests`、`Client/CopyRecordConventionTests`（0.10.64 起）：複製的帶入規則（「原名稱 - 複本」、只帶能選的團隊、一律啟用），有「新增」的頁面都要有「複製」。
 
 ## 八、分類的團隊可見性（0.4.40 起）
 

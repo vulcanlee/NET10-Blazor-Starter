@@ -78,10 +78,10 @@ MyProject.Web ──► MyProject.Business ──► MyProject.AccessDatas
 - 每筆紀錄可附加多檔案，自動依年月分目錄存放
 - PWA 與離線（0.10.11 起）：可安裝成桌面或手機主畫面的 App；Service Worker 只快取前端程式檔（不快取 API 與資料），斷線時畫面底部出現離線提示、離線重新整理不登出、恢復連線自動復原；部署新版時畫面底部提示「系統已更新到新版本」，按「立即更新」才換（需要 HTTPS；開發模式不出現）
 - Web API（含 Swagger UI、`ApiResult<T>` 信封、分頁搜尋）
-- 平行 API 路由：保留 `/api/...`，新增 `/api/v1/...` 作為新用戶端標準入口
+- API 路由一律 `/api/v1/...`（0.10.43 起移除沒有版本號的相容路由 `/api/...`）；`/api/` 底下的回應一律不快取（0.10.74 起）
 - Health checks：`/health/live`、`/health/ready`
 - 系統健康監控頁：`/system-health`，管理員可查看健康百分比、紅黃綠燈號與最近 24 小時 WARN 以上日誌（0.9.111 起）；0.9.59 起含「寄信服務」檢查與寄信測試，
-  0.9.79 起含「日誌管線」自我監控、0.9.96 起含「排程作業」（共 14 項）；0.9.122 起可「發送測試通知」給全體管理員
+  0.9.79 起含「日誌管線」自我監控、0.9.96 起含「排程作業」、0.10.54 起含 CPU／記憶體／磁碟空間、0.10.56 起含作業系統事件、網站重啟、執行環境版本與 HTTPS 憑證（現共 20 項）；0.9.122 起可「發送測試通知」給全體管理員
 - 寄信服務：`IEmailSender`（同步）與 `IEmailQueue`（背景佇列）兩個入口，`EmailSettings` 切換不寄／寫 `.eml` 檔（開發）／MailKit SMTP；出貨預設不寄信（0.9.59）
 - 日誌檢視頁：`/logs`，管理員可依等級／關鍵字／時間區間查詢並匯出（0.4.26）；
   0.9.69 起可全部展開／收合、點列複製單筆、一鍵複製查詢結果，0.9.78 起可依錯誤追蹤碼篩選，
@@ -121,24 +121,30 @@ MyProject.Web ──► MyProject.Business ──► MyProject.AccessDatas
 - AI 用量上限：全系統與每人的每日、每月新台幣上限（系統參數），達到時不再送出 AI 呼叫，80%／100% 通知本人或管理員；健康檢測記帳不擋（0.9.109）
 - Agent 骨架：Agent 寫在 C#，工具依使用者權限執行、會改資料的工具要使用者核准、執行與被擋都寫稽核；同一次執行的多次模型呼叫以執行編號串起；各 AI 功能可在系統參數「AI 模型」指定模型（0.9.142）；簡單工作可用設定檔的快速模型 `AiSettings:FastModel`（0.10.22）。現行由系統管理助理使用；0.9.142～0.10.21 的範例頁「Agent 測試台」「Agent 工作流程」（選單「AI 助理」）0.10.22 起已移除，可從 git 標籤 `AI助理-0.10.21` 取回
 - Agent 對話保存：系統管理助理的對話自動保存在左側「我的對話」，只有本人看得到，可以接續（AI 記得前文、停在核准的重新跳核准窗）、重新命名、刪除；最後一次對話超過保留天數（系統參數，預設 90 天）自動刪除，資料保留頁多一列「Agent 對話」，備份可選擇是否包含（0.9.143）
-- 系統管理助理（0.9.155 起）：新選單「系統管理 › 管理助理 › 系統管理助理」（`/admin-assistant`，只限管理員），管理員以對話查詢系統狀態（健康、錯誤、排程、備份、用量、帳號安全），每則訊息先分派給帳號與權限、監控與診斷、AI 管理、系統設定與維運四位專家；要修改時一律先跳核准窗，無法復原的動作要紅字確認；0.9.161 起每天 07:30 由排程作業定時巡檢，報告存在「巡檢報告」，有注意／異常時通知所有管理員並寄信（0.10.39 起由系統巡檢報告取代）；0.10.42 起對話中的巡檢改用系統巡檢報告的規則引擎（工具 `run_system_report`，不經核准窗的明文例外）
+- 系統管理助理（0.9.155 起）：選單「系統管理 › 系統管理助理」（`/admin-assistant`，只限管理員；`Menu.json` 掛在「管理助理」子群組，0.10.75 起只有一項的群組直接攤平），管理員以對話查詢系統狀態（健康、錯誤、排程、備份、用量、帳號安全），每則訊息先分派給帳號與權限、監控與診斷、AI 管理、系統設定與維運四位專家；要修改時一律先跳核准窗，無法復原的動作要紅字確認；0.9.161 起每天 07:30 由排程作業定時巡檢，報告存在「巡檢報告」，有注意／異常時通知所有管理員並寄信（0.10.39 起由系統巡檢報告取代）；0.10.42 起對話中的巡檢改用系統巡檢報告的規則引擎（工具 `run_system_report`，不經核准窗的明文例外）
 - 系統巡檢報告（0.10.39 起）：`/system-reports`（只限管理員），每天一份有紅、橙、黃、綠燈號的日報，涵蓋健康、錯誤、排程、備份、磁碟容量、寄信、AI 與帳號安全；燈號由程式規則判定，每一項寫出不處理會怎樣、怎麼處理、處理完會怎樣，並依每天的容量快照預估磁碟用完日期；AI 只寫說明（不進通知與 Email）；紅燈或橙燈才通知所有管理員。取代系統管理助理的定時巡檢；0.10.40 起報告可下載 PDF，通知信附上 PDF；0.10.41 起另有週報與月報（一律寄給所有管理員），加上趨勢比較、容量成長、備份可還原驗證，月報再加 AI 費用與每季帳號與權限清查；0.10.42 起系統管理助理說「幫我巡一下系統」（可指定區間，最多 31 天）時用同一套規則產生一份指定區間的報告，回覆下方可查看報告、下載 PDF
-- CRUD 產生器一行到位：`New-CrudModule.ps1` 直接產生實體、Web API、頁面（軟刪除、並行、稽核、匯出、說明、測試，可選團隊範圍或管理員專屬）並完成所有登記與 migration；`Test-CrudGenerator.ps1` 驗證；畫面依權限顯示按鈕改用可測的 `<RequirePermission>`（0.9.110）
+- CRUD 產生器一行到位：`New-CrudModule.ps1` 直接產生實體、Web API、頁面（軟刪除、並行、稽核、匯出、說明、測試，可選團隊範圍或管理員專屬）並完成所有登記與 migration；`Test-CrudGenerator.ps1` 驗證；畫面依權限顯示按鈕改用可測的 `<RequirePermission>`（0.9.110）；樣板照做下方「操作體驗」的慣例（複製、連線檢查、不可復原確認、刪除後復原、條件保留、編輯窗說明鈕等）
 - 清單點狀態標籤切換：團隊、分類、使用者清單的「啟用／停用」標籤可直接點（停用先確認；沒有修改權限或已刪除時不可點；support 與自己不可停用；0.9.120）
-- 列表多筆刪除：列表工具列勾選後出現「刪除選取（N）」，先列出要刪的項目再逐筆刪除，刪不掉的列出原因、每筆各記稽核（0.9.132）
+- 列表多筆刪除：列表工具列勾選後出現「刪除選取（N）」，先列出要刪的項目再逐筆刪除，刪不掉的列出原因、每筆各記稽核（0.9.132）；0.10.70 起顯示「刪除中 n／N」並可停止，刪除後提示卡上有「復原」；0.10.71 起「顯示已刪除」時可「還原選取」
 - 資料保留與清理：`/data-retention`，一頁列出每種會自動刪除的資料的數量、檔案空間、最舊一筆、保留規則與下次會清掉多少，可「立即清理」（0.9.133）；0.9.134 起可「自訂清除」
 - AI 停止產生：日誌 AI 分析與 AI 例外分析的對話窗可在回覆途中按「停止產生」，保留已產生的內容（0.9.141）
 - 系統參數：`/system-parameters`，管理員在畫面上修改系統名稱、保留天數、監控與告警門檻、流量與忘記密碼限制，存檔即生效、不需重啟，每次修改寫稽核（0.9.98）
 - 全站視覺系統：粉梅暖雪色票收斂為 `wwwroot/theme.css` 單一來源，浮層果凍化、深梅側邊欄、共用狀態徽章（0.9.25–0.9.31）
+- 操作體驗（0.10.60 起）：換頁先畫框架與骨架、頂端進度條；成功訊息是右下角綠色提示卡；伺服器連不上時畫面上方有連線狀態列，按了不送出並說明原因；
+  清單每一筆都能「複製」（開新增視窗帶入，按「儲存」才建立）；按鈕處理中轉圈、防連點；錯誤訊息說出原因與下一步，沒有權限的頁面說明要找誰；
+  永久刪除、清空全部這類無法復原的動作要輸入名稱或「確認」；有未儲存的變更時換頁先問，別人剛改過同一筆時載入最新並保留你的修改；
+  日期、每頁筆數（10 筆）與按鈕用語全站一致；回到清單時搜尋條件、頁碼與排序還在；管理頁的技術用語改成中文為主、原文為輔；
+  使用者管理每列低頻的操作收進「更多」
 - API 安全基礎設施：依呼叫端分割的速率限制、安全回應標頭、上傳副檔名白名單（0.4.35）
 - 分散式快取：`ICacheService` 統一抽象，透過 `appsettings.json` 在 Memory ↔ Redis 間切換（側邊選單已套用）
 - Production 啟動安全檢查：JWT key、預設密碼、Swagger 暴露策略、Redis 連線字串、寄信設定（不可用 Pickup、Smtp 須填齊）
   與 AI 設定（填了金鑰時 `Model`、Azure 的 `Endpoint` 須齊）需明確設定；0.9.86 起錯誤訊息會說明「未設定環境時預設即為 Production（例如 IIS）」，
   並帶出 `PublicBaseUrl` 實際讀到的值
-- Sidebar 導覽：JSON 定義、可收合、自動套用使用者角色權限；0.9.112 起寬螢幕預設展開並記住該瀏覽器上次的選擇（窄螢幕從收合開始）
+- Sidebar 導覽：JSON 定義、可收合、自動套用使用者角色權限；0.9.112 起寬螢幕預設展開並記住該瀏覽器上次的選擇（窄螢幕從收合開始）；0.10.75 起只剩一個看得到的子項的群組直接攤平，登出只在右上角使用者選單
 - 頁面操作說明：每個登入後頁面的頂欄頁名旁都有說明鈕，開啟近滿版的「〈頁名〉・操作說明」窗（固定七段、相關頁面依權限過濾）；
-  內容在 `Datas/HelpTopics.json` ＋ `Datas/Help/*.md`，由 `PageHelpCatalogTests` 守門（0.9.66–0.9.67）；0.9.121 起說明窗可切換字體「小／中／大」
-- 右上角使用者選單「關於」對話窗：顯示系統名稱／描述／版本、執行環境、啟動與已運作時間（0.4.45 起不再顯示 .NET 版本）
+  內容在 `Datas/HelpTopics.json` ＋ `Datas/Help/*.md`，由 `PageHelpCatalogTests` 守門（0.9.66–0.9.67）；0.9.121 起說明窗可切換字體「小／中／大」；
+  0.10.72 起說明窗先看「一分鐘看懂」、可搜尋全部說明（只找看得到的頁面），要填資料的編輯窗標題列有說明鈕，直接打開對應的小節
+- 右上角使用者選單「關於」對話窗：顯示系統名稱／描述／版本、啟動與已運作時間（0.4.45 起不再顯示 .NET 版本；0.10.73 起執行環境只給系統管理員看，已運作時間寫成「3 天 4 小時 5 分」）
 - 語系固定 zh-TW（0.9.136 起移除 en-US），AntDesign 元件以繁中本地化
 - 全站請求耗時 / 例外統一寫入 NLog
 - 靜態資源外部對應（`/UploadFiles` → 實體下載目錄）：0.10.8 起移除，下載一律走一次性票證
@@ -187,7 +193,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 │   ├── operations/                 ← 維護、部署、設定檔、品質檢查（含 CI 參考設計）
 │   ├── prd/                        ← 產品需求文件（能力覆蓋矩陣 + 各能力 PRD）
 │   └── changelog/                  ← 變更紀錄
-├── scripts/                        ← Invoke-QualityGate.ps1 / Install-GitHooks.ps1 / New-StarterProject.ps1 / New-CrudModule.ps1（樣板在 crud-templates/）/ Test-CrudGenerator.ps1 / Restore-Backup.ps1 / Test-DocsEncoding.ps1 / Test-CoverageThreshold.ps1
+├── scripts/                        ← Invoke-QualityGate.ps1 / Install-GitHooks.ps1 / New-StarterProject.ps1 / New-CrudModule.ps1（樣板在 crud-templates/）/ Test-CrudGenerator.ps1 / Restore-Backup.ps1 / Test-DocsEncoding.ps1 / Test-CoverageThreshold.ps1 / Start-E2EHost.ps1 / Invoke-E2ERegression.ps1（實機回歸，同時跑多支）/ e2e/（Playwright 實機腳本）
 └── src/MyProject/
     ├── MyProject.slnx              ← 方案檔（新版 .slnx 格式）
     ├── Directory.Build.props       ← 共用建置屬性（Nullable、TreatWarningsAsErrors）
@@ -196,6 +202,8 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
     │   ├── Shell/                  ← 外框 API 用的選單、操作說明、公告快取類別（0.10.10 起，原本在 Components/）
     │   ├── Hosting/                ← 同站台提供前端（UseFrontend、SPA 回退）與前端的 CSP（0.10.10 起）
     │   ├── Auditing/               ← 寫稽核的共用樣板 ViewAudit（操作者取自目前使用者；0.10.10 起，原本在 Components/Commons）
+    │   ├── Downloads/              ← 一次性下載票證（專案附件、系統備份；0.10.3 起）
+    │   ├── SystemReports/          ← 系統巡檢報告：規則引擎、容量預估、AI 說明、PDF 與寄送（0.10.39 起）
     │   ├── Controllers/            ← Web API（Project / Category / Team / Auth / Users / Roles / AuditLogs / EmailLogs / ExceptionLogs / Logs / LogLevel / AiCallLogs / TokenUsage / PromptTemplates / ScheduledJobs / SystemHealth / Backups / DataRetention / DatabaseUsage / SystemParameters / Announcements / Dashboard / Downloads / AdminAssistant …）
     │   ├── Extensions/             ← ★ 服務與中介軟體註冊（AddApplicationServices 等）
     │   ├── Configuration/          ← 強型別設定（CacheSettings、RateLimitSettings …）與 StartupSafetyValidator
@@ -220,7 +228,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
     │   ├── Filters/                ← ApiValidationFilter、HasPermission、AdminOnly／SignedInUser（0.10.4 起）等
     │   ├── Program.cs              ← 啟動主程式
     │   └── appsettings.json        ← 系統設定（含 SystemVersion）
-    ├── MyProject.Web.Client/       ← WASM 前端（0.10.0 起）：Pages／Views（0.10.2 起含分類、團隊，0.10.3 起含專案，0.10.4 起含使用者、角色、稽核紀錄、寄信紀錄，0.10.5 起含日誌檢視、日誌等級、系統例外、AI 對話紀錄、Token 用量、AI 提示詞，0.10.6 起含排程作業、系統健康、系統備份、資料保留、資料庫用量、系統參數、公告管理與首頁，0.10.7 起含系統管理助理，0.10.8 起含變更密碼、兩步驟驗證設定、啟動頁、錯誤頁、找不到頁面與登入相關六頁，共 34 頁＝全部頁面；0.10.7 加入的 Agent 測試台、Agent 工作流程 0.10.22 起已移除）／Layout（WASM 版外框，0.10.7 起含通知推播連線 ClientPushConnection；0.10.8 起另有 ClientEmptyLayout、ClientNoFooterLayout）、Ai（伺服器與 WASM 共用的 AI 型別與安全 Markdown 渲染）、Api（CrudApi 與各模組用戶端）、Auth（PagePermissions；0.10.8 起 ClientSession、TokenStore、LoginStorage 等純 Token 工作階段）；Commons/ 放共用元件（0.10.9 起畫面只在這個專案；OverlayStyles、StatusPill、ConfirmDialog、ViewNotification、RequirePermission、AuditHistoryDialog …）；0.10.10 起是獨立的靜態站台：wwwroot/ 放入口頁 index.html、theme.css 等全站靜態檔與 appsettings.json（ApiBaseUrl），web.config 是 IIS 靜態站設定；0.10.11 起 wwwroot/ 另有 PWA 的 manifest.webmanifest、service-worker.js（開發用）／service-worker.published.js（發佈用）與 js/pwa.js
+    ├── MyProject.Web.Client/       ← WASM 前端（0.10.0 起）：Pages／Views（0.10.2 起含分類、團隊，0.10.3 起含專案，0.10.4 起含使用者、角色、稽核紀錄、寄信紀錄，0.10.5 起含日誌檢視、日誌等級、系統例外、AI 對話紀錄、Token 用量、AI 提示詞，0.10.6 起含排程作業、系統健康、系統備份、資料保留、資料庫用量、系統參數、公告管理與首頁，0.10.7 起含系統管理助理，0.10.8 起含變更密碼、兩步驟驗證設定、啟動頁、錯誤頁、找不到頁面與登入相關六頁，0.10.39 起含系統巡檢報告，共 35 頁＝全部頁面；0.10.7 加入的 Agent 測試台、Agent 工作流程 0.10.22 起已移除）／Layout（WASM 版外框，0.10.7 起含通知推播連線 ClientPushConnection；0.10.8 起另有 ClientEmptyLayout、ClientNoFooterLayout）、Ai（伺服器與 WASM 共用的 AI 型別與安全 Markdown 渲染）、Api（CrudApi 與各模組用戶端）、Auth（PagePermissions；0.10.8 起 ClientSession、TokenStore、LoginStorage 等純 Token 工作階段）；Commons/ 放共用元件（0.10.9 起畫面只在這個專案；OverlayStyles、StatusPill、ConfirmDialog、ViewNotification、ToastHost、RequirePermission、AuditHistoryDialog、ServerReachability、FormSaveFeedback、UnsavedChangesGuard、ListQueryState、RowMoreActions …）；0.10.10 起是獨立的靜態站台：wwwroot/ 放入口頁 index.html、theme.css 等全站靜態檔與 appsettings.json（ApiBaseUrl），web.config 是 IIS 靜態站設定；0.10.11 起 wwwroot/ 另有 PWA 的 manifest.webmanifest、service-worker.js（開發用）／service-worker.published.js（發佈用）與 js/pwa.js
     ├── MyProject.Business/
     │   ├── Services/DataAccess/    ← Domain Service（CRUD）
     │   ├── Services/Other/         ← CurrentUserLoader、CurrentUserService 等
@@ -329,7 +337,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
    引用程式檔請使用 `相對路徑:行號` 格式，避免假設、推測或外部連結失效。
 
 5. **提交前跑完品質關卡**（專案**沒有 CI**，2026-09-20 已移除 GitHub Actions 工作流程，這是唯一的關卡）：
-   一行指令依序跑 restore、Release 建置（0 warning）、format、約 3,300 個測試（同時蒐集覆蓋率）、覆蓋率門檻、文件編碼、CRUD 產生器錨點、弱點掃描共 8 步，遇到失敗就停；
+   一行指令依序跑 restore、Release 建置（0 warning）、format、約 3,900 個測試（同時蒐集覆蓋率）、覆蓋率門檻、文件編碼、CRUD 產生器錨點、弱點掃描共 8 步，遇到失敗就停；
    VS Code 可跑 `.vscode/tasks.json` 的 `quality-gate` 任務。想在每次 push 前自動執行，可選用 `pwsh ./scripts/Install-GitHooks.ps1`。
 
    ```powershell
@@ -386,7 +394,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 - [EFCore 指令備忘](docs/guides/EFCore.md) — Migration 指令範本。
 - [測試指南](docs/guides/測試指南.md) — 測試類別、本機執行、整合測試與覆蓋率。
 - `scripts/New-StarterProject.ps1` — 從本腳手架複製新專案並替換 namespace / project 名稱；**整個方案執行一次即可**，`.slnx` 內 8 個專案（0.10.0 起含 `MyProject.Web.Client`）會一起改名；0.9.116 起開跑前會確認腳手架來源是最新的（工作目錄乾淨、在 `main`、不落後 origin），否則中止（`-AllowUnsyncedSource` 可放行）。
-- `scripts/New-CrudModule.ps1` — 一行產生新 CRUD 模組（14 個樣板檔，含操作說明初稿、服務測試與 API 測試，對齊現行慣例；0.10.2 起頁面以 WebAssembly 執行、Controller 走服務），並自動完成所有登記與 migration（0.9.110 起）；改了樣板跑 `scripts/Test-CrudGenerator.ps1` 驗證（0.10.2 起含瀏覽器實跑）。
+- `scripts/New-CrudModule.ps1` — 一行產生新 CRUD 模組（15 個樣板檔，含物件對應〔0.10.23 起〕、操作說明初稿、服務測試與 API 測試，另在使用手冊補一節，對齊現行慣例；0.10.2 起頁面以 WebAssembly 執行、Controller 走服務），並自動完成所有登記與 migration（0.9.110 起）；改了樣板跑 `scripts/Test-CrudGenerator.ps1` 驗證（0.10.2 起含瀏覽器實跑）。
 
 ### 維運與部署（operations）
 

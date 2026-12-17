@@ -1,10 +1,10 @@
 ﻿# 站內通知與公告 PRD
 
-- 文件版本：1.18
+- 文件版本：1.19
 - 文件狀態：已實作
-- 現行系統版本：0.10.75
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.100
-- 最後核對日期：2026/12/16
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -26,8 +26,8 @@
 ## 三、畫面與欄位
 
 - **鈴鐺**：未讀數徽章（超過 99 顯示 99+）；下拉列出最新 10 則（未讀以粗體標示）；點一則標為已讀，連結經 `ReturnUrlGuard` 確認是站內網址才導向；「全部標為已讀」。0.9.125 起每則右邊有 ×（刪除單則）、標題列有「清除已讀」（刪除自己所有已讀的通知，未讀的不動；0.9.136 起只要有任何已讀的通知就能按，`NotificationQueryService.HasReadAsync`，之前只看下拉顯示的 10 則）；都不跳確認、不寫稽核，只刪得到自己的。
-$1 0.10.75 起每頁最多先顯示 2 則（開始時間新的在前），其餘收成「還有 N 則公告」，按了展開（可用性報告 S4；之前沒有上限）。
-- **公告管理**：表格（標題與內容開頭、狀態未開始／進行中／已結束、期間、對象、建立者）；新增、修改（小型表單窗：標題、內容、開始與結束時間、對象全體／角色／團隊）、刪除（危險確認）。0.10.15 起每次開窗（新增、修改）與存檔失敗後都重讀角色、團隊選項（`LoadFormOptionsAsync`，`FormOptionsConventionTests`）。
+- **公告橫幅**：顯示期間內、對象包含目前使用者、而且他沒有關閉過的公告；標題＋純文字內容（保留換行）；「知道了」只對自己關閉。 0.10.75 起每頁最多先顯示 2 則（開始時間新的在前），其餘收成「還有 N 則公告」，按了展開（可用性報告 S4；之前沒有上限）。
+- **公告管理**：表格（勾選欄、標題與內容開頭、狀態未開始／進行中／已結束、期間、對象、建立者）；新增、修改（小型表單窗：標題、內容、開始與結束時間、對象全體／角色／團隊；結束時間的選擇器停用開始日之前的日期；視窗標題旁有說明鈕，開到操作說明的「編輯窗的欄位」）、複製（0.10.64 起，以這一則為範本開新增視窗，改完按「儲存」才建立：標題「原標題 - 複本」、從現在開始、上架長度不變、對象只帶現在能選的，`RecordCopies.Announcement`）、刪除（紅色確認，公告是永久刪除，沒有「復原」）、刪除選取（0.9.132 起；執行中顯示「刪除中 n／N」並可停止）。存檔時「儲存」轉圈，成功後直接關窗、清單上那一則淡綠。0.10.15 起每次開窗（新增、修改、複製）與存檔失敗後都重讀角色、團隊選項（`LoadFormOptionsAsync`，`FormOptionsConventionTests`）。
 
 **公告管理 WebAssembly（0.10.6 起，WASM 遷移 M7）**：頁面改在瀏覽器執行（`MyProject.Web.Client/Pages/AnnouncementPage.razor`、`Views/Admins/AnnouncementView.*`；Server 版已刪除），畫面與訊息和之前相同。資料經 `AnnouncementsController` 新增的只限管理員端點（`GET api/v1/announcements`〔清單、角色與團隊選項、伺服器的「現在」〕、`POST`、`PUT {id}`、`DELETE {id}?concurrencyStamp=`），走同一個 `AnnouncementService`，稽核 `Announcement.Create`／`Update`／`Delete` 由伺服器寫（刪除的標題取自資料庫）；原有的 `active`、`dismiss` 改為各自標 `[SignedInUser]`。公告對象種類 `AnnouncementTargetKinds` 搬到 `MyProject.Share`（命名空間仍是 `MyProject.AccessDatas.Models`）。
 存檔或刪除後伺服器照舊 `AnnouncementCache.Invalidate()`＋`PublishAnnouncementsChanged()`（0.10.8 以前讓還在 Server 的頁面即時更新；0.10.7 起推播串流也訂閱這個訊號）；WASM 公告頁另以 `ClientAnnouncementSignal` 請**同一個分頁**的橫幅立即重讀，其他分頁與其他使用者照舊 60 秒輪詢與切回分頁時重讀。
@@ -96,6 +96,7 @@ WASM 外框的鈴鐺另外訂閱 `ClientNotificationSignal`：系統健康監控
 - 0.9.125 起：`NotificationTests.Delete_ShouldOnlyAffectTheCurrentUsersNotifications_AndSignalOnlyWhenSomethingChanged`（刪除只動自己的、清除已讀不碰未讀、有刪到才發訊號）、`RetentionJob_ShouldPurgeReadOnesByReadTime_AndKeepUnreadOnes`；`NotificationComponentTests.Bell_DeleteOne_AndClearRead_ShouldOnlyRemoveThoseNotifications`（0.10.8 以前，0.10.9 已隨 Server 版鈴鐺刪除）。
 - 0.10.6 起：`SystemParameterAnnouncementApiTests` 的公告部分（新增、修改、刪除與畫面相同且每個動作一筆稽核、不存在 404、Id 不符 400、輸入不合法不寫稽核、其他使用者的橫幅下一次輪詢就看得到、非管理員 403 但仍看得到橫幅）；`ShellApiIntegrationTests.NotificationsProfileAndShellInfo_ShouldSendLocalTimesWithoutAnOffset`（鈴鐺的時間不帶時差）、`Client/ClientRefreshSignalTests`（略過呼叫端、沒有訂閱者）；實機 `m07-ops.mjs` M7-P4／P5。
 - 0.10.7 起：`NotificationPushApiTests`（沒有 Token 401、以 `ready` 開始、發通知／全部已讀／公告變動立即推送、別人的不推給我、斷線釋放訂閱與名額、Token 到期前 `renew`、最長時間 `reconnect`、閒置心跳、每人連線數上限、網站關閉、推播關閉時 404）、`Client/ClientPushConnectionTests`（觸發對應訊號、退避重連、`renew` 先刷新、重連後補讀、401／403／404 不再重試）、`NdjsonHeartbeatTests`；實機 `m08-agents.mjs` M8-G8（另一個瀏覽器的鈴鐺 2 秒內更新）、`m08-agents.mjs nopush` M8-N1（關閉推播仍會在輪詢時更新）。
+- 0.10.75 起：`Client/AnnouncementBannerTests`（公告橫幅先顯示 2 則、展開後全部）。
 - 守門同步：`ScheduledJobWiringTests`、`AdminOnlyPermissionTests`、`MenuPermissionConsistencyTests`、`MenuIconTests`、`SystemParameterTests`、`DataAccessServiceLifetimeTests`、`LoggingConventionTests`、`PageHelpCatalogTests`。
 
 ## 八、相關程式與文件

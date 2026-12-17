@@ -1,10 +1,10 @@
 ﻿# 資料庫用量 PRD
 
-- 文件版本：1.7
+- 文件版本：1.8
 - 文件狀態：已實作
-- 現行系統版本：0.10.73
+- 現行系統版本：0.10.76
 - 首次實作版本：0.4.28
-- 最後核對日期：2026/12/16
+- 最後核對日期：2026/12/17
 
 ## 一、目標與範圍
 
@@ -40,13 +40,13 @@
 
 **免責說明**：「資料量估算」不是磁碟占用量，它是各欄位內容的位元組加總，不含索引、頁面碎片與已配置的閒置頁。
 
-**資料表表格**：資料表｜紀錄筆數｜資料量估算｜索引數，四欄皆可排序，預設依表名遞增。**包含系統表** —— `__EFMigrationsHistory`、`__EFMigrationsLock`、`sqlite_sequence` 同樣占用頁面，不列出會讓加總對不上。0.9.41 時共 14 張；現行模型有 27 張實體資料表，加上述 3 張系統表共 30 張。
+**資料表表格**：資料表｜紀錄筆數｜資料量估算｜索引數，四欄皆可排序，預設依表名遞增。**包含系統表** —— `__EFMigrationsHistory`、`__EFMigrationsLock`、`sqlite_sequence` 同樣占用頁面，不列出會讓加總對不上。0.9.41 時共 14 張；現行模型有 33 張實體資料表，加上述 3 張系統表共 36 張。
 
 **本頁沒有任何操作按鈕**，純閱讀，不提供會寫入資料庫的動作。
 
 **WebAssembly（0.10.6 起，WASM 遷移 M7）**：頁面改在瀏覽器執行（`MyProject.Web.Client/Pages/DatabaseUsagePage.razor`、`Views/Analytics/DatabaseUsageView.*`；Server 版已刪除），畫面和之前相同；開頁以 `Permissions.IsAdmin` 判斷。資料經只限管理員的 `DatabaseUsageController`（`GET api/v1/database-usage`，**只送資料庫檔名、不送完整路徑**，與 Server 版相同不寫稽核）。與 Server 版不同：API 讀不到時頁面顯示「讀取資料庫用量失敗：…」（Server 版一直停在讀取中）。
 
-> **降級狀態**：報表尚未載入時顯示「正在讀取資料庫用量...」；
+> **降級狀態**：報表尚未載入時顯示骨架（0.10.60 起，`LoadingPlaceholders`）；非管理員顯示共用的「你沒有權限存取此頁面」（`AccessDeniedNotice`）；
 > `report.ErrorMessage` 非空時顯示紅色錯誤區塊；另有 `report.Message` / `report.Warnings`
 > 以黃色提示區塊呈現（例如 WAL 模式下的估算誤差）。
 
@@ -68,7 +68,7 @@
 - **沒有 dbstat**：本專案綁的 SQLite（3.49.1）未編入 `dbstat` 虛擬表（已實測確認回傳 `no such table: dbstat`），而那是取得每表實際頁數的唯一途徑。`sqlite_dbpage` 同樣不可用。
 - **位元組估算是每張表全表掃描**，成本與資料庫總大小成正比且無索引可用。目前資料庫為數百 KB 等級 故可忽略；服務會記錄每次量測耗時，日後真的變慢才有數據可依據。
 - **`Microsoft.Data.Sqlite` 的 async 是假的**：`ExecuteScalarAsync` 等方法是同步工作包在已完成的 Task 裡。因此 `CancellationToken` 無法中止已在進行的掃描，以逾時來設限並不會真的生效。
-- **已配置可能大於主檔大小**：`page_count` 回報的是「此連線所見的資料庫大小」，包含仍只存在於 WAL、尚未 checkpoint 回主檔的頁。這正是副標「含尚未併回主檔的頁」的意思，不是錯誤。
+- **已配置可能大於主檔大小**：`page_count` 回報的是「此連線所見的資料庫大小」，包含仍只存在於 WAL、尚未 checkpoint 回主檔的頁。這正是副標「含還沒併回主檔的部分」的意思，不是錯誤。
 - **路由守衛只到「已登入」**：0.9.41～0.10.7 本頁繼承 `Pages/_Imports.razor` 的 `[Authorize]`，未登入者在 HTTP 層就被導去登入頁；0.10.8 起頁面一律不標 `[Authorize]`，由 WASM 外框 `ClientMainLayout` 在登入檢查通過前不渲染、未登入帶 `returnUrl` 回登入頁，資料 API 另有 `[AdminOnly]`；「管理員專屬」由 `OnInitializedAsync` 內的 `Permissions.IsAdmin` 判斷（0.10.8 以前是 `CheckIsAdmin()`），判定完成前不渲染任何內容，與 `/system-health`、`/logs` 一致。
 - 索引數計入具名索引與 `UNIQUE` 隱含產生的 `sqlite_autoindex_*`；不計 rowid B-tree 與 `INTEGER PRIMARY KEY`（前者就是資料表本身，後者是 rowid 別名，皆不額外占空間）。
 

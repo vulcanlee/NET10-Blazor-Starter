@@ -1,22 +1,23 @@
 ﻿# Web API 端點目錄
 
-- 文件版本：1.31
+- 文件版本：1.32
 - 文件狀態：已實作
-- 現行系統版本：0.10.68
+- 現行系統版本：0.10.76
 - 首次實作版本：0.1.61
-- 最後核對日期：2026/12/14
+- 最後核對日期：2026/12/17
 
 本文件彙整 `MyProject.Web/Controllers/` 下所有 Web API 端點的實際路由、HTTP 動詞、授權與回傳型別，作為《[Web API 設計慣例](Web%20API%20設計慣例.md)》（樣板與慣例）之外的**端點清單參照**。慣例細節（`ApiResult<T>`、`PagedResult<T>`、Search DTO、動作級授權）見設計慣例文件。
 
 ## 一、通則
 
-- 資源控制器只掛 `api/v1/[controller]`（0.10.43 起拿掉沒有版本號的 `api/[controller]` 舊路由，見《[API Versioning 策略](API%20Versioning%20策略.md)》）；`DownloadsController` 只有 `api/v1/downloads`（0.10.3 起）。WASM 遷移期間新增的控制器（第二之一～二之四節、第四之一節、第五之一節）都只有 `api/v1`。
+- 資源控制器只掛 `api/v1/[controller]`（0.10.43 起拿掉沒有版本號的 `api/[controller]` 舊路由，見《[API Versioning 策略](API%20Versioning%20策略.md)》）；`DownloadsController` 只有 `api/v1/downloads`（0.10.3 起）。WASM 遷移期間新增的控制器（第二之一～二之四節、第四之一節、第五之一節）與系統巡檢報告（第二之五節）都只有 `api/v1`。
 - 資源控制器類別層級套 `[ApiController]`、`[ApiValidationFilter]`、`[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]`（API 用 JWT Bearer）。**例外是 `DownloadsController`：匿名、以一次性票證當憑證（第三節）。** 0.10.6 起已沒有以 Cookie 驗證的 API（專案附件 0.10.3、系統備份 0.10.6 改用下載票證）；0.10.8 起網頁也不再發登入 Cookie，預設驗證機制是 JWT（WASM 遷移 M9）；0.10.9 起 `HasPermissionAttribute` 與 `RequestActorResolver` 只認 JWT 身分（登入 Cookie 的 `Sid` 分支移除，Google 登入過程的 5 分鐘外部 Cookie 不經過它們），主機也不再有 Blazor Server 的 SignalR 端點 `/_blazor`（WASM 遷移 M10）；0.10.10 起（WASM 遷移 M11）主機沒有任何 Razor 元件或主機頁，只提供 API（同站台時另外提供前端的靜態檔，`ApiOnlyHostTests` 守門）。
 - **`/api` 底下找不到的路由**（0.10.10 起）：沒有本文的錯誤狀態碼（找不到路由 404、方法不符 405…）由 `UseApiStatusCodePages` 補上 `ApiResult`（找不到時訊息「找不到這個 API。」）；0.10.9 以前是重跑成 `/not-found` 頁。其他有本文的錯誤（JWT 的 401／403、`ApiExceptionFilter`、`ApiValidationFilter`、`HasPermissionAttribute`、限流）不受影響。
 - **跨來源（CORS，0.10.10 起）**：同站台（`ClientSettings:BaseUrl` 留空，預設）不開放、不回任何 CORS 標頭；雙站台時只允許 `ClientSettings:BaseUrl` 的來源加上 `Cors:AllowedOrigins`，只收 `Authorization`、`Content-Type` 標頭與 GET／POST／PUT／DELETE，公開 `Content-Disposition`（前端讀下載檔名），不帶憑證；預檢在驗證與限流之前回應（`DualSiteHostTests` 守門）。雙站台時主機不提供前端的檔案，頁面網址（`/`、`/projects`、`index.html`、`theme.css`…）一律 404；Google 登入（第五節）、`/health`、Swagger 照舊在主機上。
 - 每個動作以 `[HasPermission(資源鍵, 動作)]` 做動作級授權；無權限回 **403** 並維持 `ApiResult` 外殼；管理員短路。權限鍵定義於 `MyProject.Share` 的 `MagicObjectHelper`，動作為 `PermissionActions.View/Create/Edit/Delete`。
 - **每個 action 都要標明誰能呼叫**（0.10.4 起，`ApiAuthorizationConventionTests` 守門）：`[HasPermission]`（頁面或動作權限）、`[AdminOnly]`（只有管理員，見第二之一節）、`[SignedInUser]`（登入即可、刻意不檢查頁面權限，例如個人資料、外框、通知、公告、`Auth/me`）或 `[AllowAnonymous]`；標在類別上等於標在每個 action。四個都沒標的 action，測試直接失敗。兩個新屬性在 `MyProject.Web/Filters/AdminOnlyAttribute.cs`。
 - 回傳一律包在 `ApiResult<T>`；分頁再包 `PagedResult<T>`。
+- **`/api/` 底下的回應一律不快取**（0.10.74 起）：`UseSecurityHeaders` 在送出前補 `Cache-Control: no-store`，涵蓋 JSON、票證下載與各種匯出檔；已經設定的不覆蓋（NDJSON 串流維持 `no-cache, no-transform`）。新端點不必自己設。
 - ⚠️ **新增不在 `/api/` 底下的伺服器端點**（0.10.11 起，例如第五節 `Auths/Google` 這類網頁導向端點、`Program.cs` 的 OAuth `CallbackPath` 或 `MapHealthChecks`）：要把路徑加進前端 Service Worker（`MyProject.Web.Client/wwwroot/service-worker.published.js`）的 `networkOnlyPaths`，否則同站台時瀏覽器導覽到這個網址會被 Service Worker 回成快取的前端 `index.html`（`PwaConventionTests` 啟動主機、從實際註冊的端點檢查）。`/api/` 底下的端點已整段排除，不必另外登記。前端也不可寫死這類路徑，一律經 `ApiAddress`（`ServerUrlConventionTests`）。
 
 ## 二、資源 CRUD 控制器
@@ -25,9 +26,9 @@
 
 | 控制器 | 路由前綴 | 權限鍵（`MagicObjectHelper`）| 檔案 |
 |--------|----------|------------------------------|------|
-| `CategoryController` | `api/Category`、`api/v1/Category` | `角色_分類清單` | `Controllers/CategoryController.cs` |
-| `TeamController` | `api/Team`、`api/v1/Team` | `角色_團隊清單` | `Controllers/TeamController.cs` |
-| `ProjectController` | `api/Project`、`api/v1/Project` | `角色_專案項目` | `Controllers/ProjectController.cs` |
+| `CategoryController` | `api/v1/Category` | `角色_分類清單` | `Controllers/CategoryController.cs` |
+| `TeamController` | `api/v1/Team` | `角色_團隊清單` | `Controllers/TeamController.cs` |
+| `ProjectController` | `api/v1/Project` | `角色_專案項目` | `Controllers/ProjectController.cs` |
 
 ### 2.1 分類、團隊（0.10.2 起，WASM 遷移 M3）
 
@@ -35,7 +36,7 @@
 失敗依服務回傳的 `VerifyRecordResult.Kind` 決定狀態碼（找不到或範圍外 404、名稱或代號重複／版本衝突／目前狀態不允許 409、輸入不符規則 400、未預期錯誤 500，見《[Web API 設計慣例](Web%20API%20設計慣例.md)》），**錯誤訊息與畫面上看到的相同**（0.10.2 起；使用者確認沒有外部程式依賴舊訊息）。
 0.10.15 起分類的「適用團隊」（`Teams`）**新選的**團隊已不存在或已停用時，新增、修改與 `POST check` 回 400「所選的團隊「X」已不存在或已停用，請重新選擇（選項已更新）。」（`ErrorMessage`；原本就掛著的不檢查；速查表 §6.33 第 127 點）。CRUD 產生器以 `-WithTeams` 產生的模組相同。
 
-| 動作 | 路由（相對 `api/` 與 `api/v1/`）| 權限（`PermissionActions`）| 回傳 |
+| 動作 | 路由（相對 `api/v1/`）| 權限（`PermissionActions`）| 回傳 |
 |------|------|------|------|
 | 取得單筆 | `GET {controller}/{id}` | View | `ApiResult<TDto>`（查無或範圍外回 404）；寫一筆「查看」稽核（`*.View`）|
 | 搜尋分頁 | `POST {controller}/search` | View | `ApiResult<PagedResult<TDto>>`。0.10.2 起多三個欄位：`Deleted`（查「顯示已刪除」，**要有 Delete 權限**，沒有回 403）、`RecordSearch`（true 時寫一筆搜尋稽核 `*.Search`；換頁、排序不帶）、`SortBy` 不分大小寫（可用 `name`、`isEnabled`、`createdAt`、`updatedAt`，團隊另有 `code`；不認得的退回預設排序）|
@@ -73,7 +74,7 @@
 - **專案標題不能重複**：新增時、或修改且標題真的有變時，與另一筆未刪除專案的標題相同（去頭尾空白、英文不分大小寫）回 409「專案名稱已存在，無法新增。」／「專案名稱已存在，無法修改。」。0.10.3 之前畫面允許重複（API 原本就回 409）；以前留下的重複標題，只要不改標題仍可存檔；還原時已有同名的未刪除專案也回 409「已有同名的專案「X」，無法還原。請先將現有的同名專案改名後再還原。」（與分類相同）。存檔時標題以 `NameNormalizer.Normalize` 去掉前後空白（含 Tab、全形空白）。這個檢查在 `ProjectService.BeforeAddCheckAsync`／`BeforeUpdateCheckAsync`，直接呼叫 `AddAsync` 的程式不受影響。
 - 修改、刪除、還原等先確認資料在自己的團隊範圍內（範圍外一律 404），再比對標題。⚠️ 但標題是**全系統**唯一（不分團隊），所以新增或改名時的 409 仍會透露「某個看不到的團隊有這個標題的專案」——全系統唯一的已知取捨。另一個已知限制：唯一性只在程式檢查，資料庫沒有唯一索引，兩個同時送出的新增可能都通過。
 
-| 動作 | 路由（相對 `api/` 與 `api/v1/`）| 權限（`PermissionActions`）| 回傳 |
+| 動作 | 路由（相對 `api/v1/`）| 權限（`PermissionActions`）| 回傳 |
 |------|------|------|------|
 | 取得單筆 | `GET Project/{id}` | View | `ApiResult<ProjectDto>`（查無或範圍外回 404）。0.10.3 起含附件清單 `Files`（`Id`、`OriginalFileName`、`ContentType`、`FileSize`、`CreatedAt`；伺服器上的存放路徑不回傳），寫一筆「查看」稽核 `Project.View`。（0.10.3～0.10.42 保留相容、不作用的查詢參數 `includeRelatedData` 0.10.43 起移除；呼叫端多帶也會被忽略） |
 | 搜尋分頁 | `POST Project/search` | View | `ApiResult<PagedResult<ProjectDto>>`（清單不帶附件）。原有的 `Owner`、`Status`、`Priority`、`StartDateFrom`、`StartDateTo`、`CompletionPercentageMin`／`Max` 條件保留（`ProjectListFilter`）；0.10.3 起多 `Categories`、`Teams`（符合任一即可，與畫面的篩選相同）、`Deleted`（查「顯示已刪除」，**要有 Delete 權限**，沒有回 403；已刪除清單同樣套用 `Categories`／`Teams`，WASM 頁面在顯示已刪除時不送這兩個條件）、`RecordSearch`（true 時寫一筆搜尋稽核 `Project.Search`）；`SortBy` 不分大小寫，不認得的退回預設排序（更新時間新到舊）|
@@ -99,7 +100,7 @@
   multipart 的 action 標 `[ApiExplorerSettings(IgnoreApi = true)]`，**Swagger 不顯示**（Swagger 不能在同一個方法＋路徑放兩個 action），格式以本表為準。路由另設 `Order = 1`：請求沒帶 Content-Type 時由 JSON 版處理、回 415（與 0.10.3 之前相同），不會因為兩個 action 都符合而回 500。走與畫面相同的流程：資料與附件在同一個資料庫交易寫入，任何一步失敗就整筆不存（版本號不變，可直接重送）；稽核依序是 `Project.Create`／`Project.Update`，有新附件再一筆 `Project.FileUpload count=N`，有移除再一筆 `Project.FileDelete count=N`。
   單一請求上限 4 GB（`ProjectController.MaxRequestBytes` = `uint.MaxValue`，IIS 允許的最大值，`web.config` 的 `requestLimits` 與它一致）；單一附件上限 1 GB 由服務檢查，超過回 400「檔案 X 超過 1GB 限制」；副檔名不在允許清單回 400「檔案 X 的類型不在允許清單中。」，整筆都不存。其他端點仍是 ASP.NET Core 預設的約 30 MB 上限。
 
-> **樂觀並行（0.9.93 起）**：`GET` 回傳的 DTO 帶有 `ConcurrencyStamp`。`PUT` 必須把它原樣帶回；伺服器以它比對資料庫目前的值，不同代表別人已先修改或刪除，回 409（訊息「這筆資料在你編輯期間已被其他人修改或刪除。」；0.10.68 起另帶 `ErrorCode = "STALE_VERSION"`，與名稱重複等其他 409 區分），用戶端應重新 `GET` 後再決定如何合併（WASM 畫面：你改過的欄位保留、其他取最新，見 `StaleEditFlow`）。`PUT` 成功後版本號會換新，要再次修改請重新 `GET`。`POST` 會忽略這個欄位。
+> **樂觀並行（0.9.93 起）**：`GET` 回傳的 DTO 帶有 `ConcurrencyStamp`。`PUT` 必須把它原樣帶回；伺服器以它比對資料庫目前的值，不同代表別人已先修改或刪除，回 409（訊息「這筆資料在你編輯期間已被其他人修改或刪除。」；0.10.68 起另帶 `ErrorCode = "STALE_VERSION"`〔`ApiErrorCodes.StaleVersion`〕，與名稱重複等其他 409 區分；分類、團隊、專案、使用者、角色、公告、AI 提示詞、系統參數的修改、刪除、還原、永久刪除遇到版本衝突都帶這個代碼），用戶端應重新 `GET` 後再決定如何合併（WASM 畫面：你改過的欄位保留、其他取最新，見 `StaleEditFlow`）。`PUT` 成功後版本號會換新，要再次修改請重新 `GET`。`POST` 會忽略這個欄位。
 >
 > **軟刪除（0.9.94 起）**：`DELETE` 只把資料標記為已刪除，之後對同一筆的 `GET`／`PUT`／`DELETE` 都回 404。分類、團隊 0.10.2 起、專案 0.10.3 起另有還原與永久刪除的端點；`ProjectDto` 0.10.3 起也多了 `IsDeleted`、`DeletedAt`、`DeletedBy`。
 >
@@ -217,7 +218,7 @@
 | 選項 | `GET logs/options` | AI 是否可用與原因 |
 | 讀取等級 | `GET log-level` | `ApiResult<LogLevelStateDto>` |
 | 套用／還原 | `POST log-level/apply`、`POST log-level/restore` | 寫 `LogLevel.Apply`（「由 X 調整為 Y（僅執行期有效）」）／`LogLevel.Restore` |
-| | 前端診斷記錄（0.10.37 起） | `GET log-level/client-diagnostics`、`POST log-level/client-diagnostics`、`DELETE log-level/client-diagnostics/{userId}` | 只限管理員。開啟：`ClientDiagnosticsStartRequestDto{Account,Level,DurationMinutes}`，等級只能 DEBUG／TRACE、時間 15／30／60／120／240／480 分鐘（400），帳號找不到 404；關閉時沒開著 409。開啟與關閉寫 `LogLevel.ClientDiagnosticsStart`／`Stop`。被診斷的使用者每個 `/api` 回應帶 `X-Client-Diagnostics: 等級;HH:mm;剩幾秒` |
+| 前端診斷記錄（0.10.37 起） | `GET log-level/client-diagnostics`、`POST log-level/client-diagnostics`、`DELETE log-level/client-diagnostics/{userId}` | 只限管理員。開啟：`ClientDiagnosticsStartRequestDto{Account,Level,DurationMinutes}`，等級只能 DEBUG／TRACE、時間 15／30／60／120／240／480 分鐘（400），帳號找不到 404；關閉時沒開著 409。開啟與關閉寫 `LogLevel.ClientDiagnosticsStart`／`Stop`。被診斷的使用者每個 `/api` 回應帶 `X-Client-Diagnostics: 等級;HH:mm;剩幾秒` |
 
 ### 2.9 AI 對話紀錄（`AiCallLogsController`，`api/v1/ai-call-logs`）
 
@@ -247,7 +248,7 @@
 
 | 動作 | 路由 | 回傳／說明 |
 |------|------|------|
-| 全部 | `GET prompt-templates` | `ApiResult<List<PromptTemplateDto>>`：8 個鍵（0.10.22 起；之前 16 個）的標題、版本、內建預設、固定附加的安全規則 |
+| 全部 | `GET prompt-templates` | `ApiResult<List<PromptTemplateDto>>`：9 個鍵（`PromptTemplateKeys.All`；0.10.39 起多了系統巡檢報告的 `SystemReport`，0.10.22～0.10.38 是 8 個、之前 16 個）的標題、版本、內建預設、固定附加的安全規則 |
 | 存新版本 | `POST prompt-templates/{key}/versions` | 樂觀鎖：別人先存了回 409；建立者由伺服器取目前帳號；寫 `Prompt.Update` |
 | 啟用版本 | `POST prompt-templates/{key}/activate` | 寫 `Prompt.Activate` |
 
@@ -338,7 +339,7 @@
 
 | 動作 | 路由 | 回傳／說明 |
 |------|------|------|
-| 首頁 | `GET dashboard` | `ApiResult<DashboardDto>`：系統名稱、說明、版本、環境、依權限過濾的快速入口，以及**這個人看得到的小工具**（代號、標題、圖示；由伺服器依 `DashboardWidgetCatalog.VisibleTo` 決定）|
+| 首頁 | `GET dashboard` | `ApiResult<DashboardDto>`：系統名稱、說明、版本、依權限過濾的快速入口，以及**這個人看得到的小工具**（代號、標題、圖示；由伺服器依 `DashboardWidgetCatalog.VisibleTo` 決定）。0.10.73 起不再帶執行環境 `EnvironmentName`（首頁只顯示系統版本）|
 | 我的帳號 | `GET dashboard/account` | 上一次登入（不含這一次）、密碼到期（7 天內標「快到期」）、兩步驟驗證 |
 | 我的通知 | `GET dashboard/notifications` | 未讀數與最新 5 則；連結只保留安全的站內網址（`ReturnUrlGuard`），否則為 null |
 | 排程作業 | `GET dashboard/scheduled-jobs` | `[AdminOnly]`：上次失敗或中斷、逾期未執行、已停用的作業 |
@@ -392,7 +393,7 @@ DTO 在 `MyProject.Dtos/Admins/SystemReportDtos.cs`（舊版巡檢報告沿用 `
 
 ## 三、一次性下載票證 `DownloadsController`（0.10.3 起）
 
-`src/MyProject/MyProject.Web/Controllers/DownloadsController.cs`，路由 `api/v1/downloads`（**無** `api/` 平行路由）；票證由 `MyProject.Web/Downloads/DownloadTicketService.cs` 發給與兌換。票證有兩種（`Kind`）：專案附件 `ProjectFile`（0.10.3 起，目標是附件 Id）與系統備份 `Backup`（0.10.6 起，目標是備份檔名）；票證的目標 0.10.6 起改成字串（`DownloadTicket.Target`），由各種類自己解讀。
+`src/MyProject/MyProject.Web/Controllers/DownloadsController.cs`，路由 `api/v1/downloads`；票證由 `MyProject.Web/Downloads/DownloadTicketService.cs` 發給與兌換。票證有兩種（`Kind`）：專案附件 `ProjectFile`（0.10.3 起，目標是附件 Id）與系統備份 `Backup`（0.10.6 起，目標是備份檔名）；票證的目標 0.10.6 起改成字串（`DownloadTicket.Target`），由各種類自己解讀。
 
 | 動作 | 路由 | 授權 | 回傳 |
 |------|------|------|------|
@@ -412,7 +413,7 @@ DTO 在 `MyProject.Dtos/Admins/SystemReportDtos.cs`（舊版巡檢報告沿用 `
 
 ## 四、認證控制器 `AuthController`
 
-`src/MyProject/MyProject.Web/Controllers/AuthController.cs`，路由 `api/Auth`、`api/v1/Auth`；帳密換 token（App、整合程式用；網頁的登入端點見第四之一節）。0.10.0 起刷新 token 存在伺服器端、每次使用就輪替（規則見《[認證授權與權限機制](../security/認證授權與權限機制.md)》「刷新 Token」）。
+`src/MyProject/MyProject.Web/Controllers/AuthController.cs`，路由 `api/v1/Auth`；帳密換 token（App、整合程式用；網頁的登入端點見第四之一節）。0.10.0 起刷新 token 存在伺服器端、每次使用就輪替（規則見《[認證授權與權限機制](../security/認證授權與權限機制.md)》「刷新 Token」）。
 
 | 動作 | 路由 | 授權 | 回傳 |
 |------|------|------|------|
@@ -466,7 +467,7 @@ DTO 在 `MyProject.Dtos/Admins/SystemReportDtos.cs`（舊版巡檢報告沿用 `
 |---|---|---|---|
 | `ShellController` | 系統資訊 | `GET shell/info` | `ShellInfoDto`：系統名稱、描述、版本、環境、啟動時間、各頁說明主題（路由、標題）；0.10.7 起多 `NotificationPushEnabled`（`NotificationSettings:PushEnabled`，外框依它決定要不要連推播）|
 | | 選單 | `GET shell/menu` | `ShellMenuDto`：依目前使用者權限過濾後的選單（`SidebarMenuService` 以 `PermissionRules.CanAccessPage` 過濾），以及全部選單網址 |
-| | 操作說明 | `GET shell/help?route=` | `HelpDocumentDto`：Markdown 已在伺服器端以 `HelpMarkdownRenderer`（停用 HTML）轉成 HTML，相關頁面已依權限過濾；沒有說明回 404 |
+| | 操作說明 | `GET shell/help?route=` | `HelpDocumentDto`：Markdown 已在伺服器端以 `HelpMarkdownRenderer`（停用 HTML）轉成 HTML，相關頁面已依權限過濾；0.10.72 起每個章節另帶依 `###` 切開的小節 `Subsections`（標題與 HTML，編輯窗的說明鈕用它定位），原本的 `Html` 不變；沒有說明回 404 |
 | | 搜尋操作說明 | `GET shell/help/search?q=` | `List<HelpSearchHitDto>`（0.10.72 起）：只在目前使用者看得到的頁面說明裡找（與相關頁面同一套權限判斷），每筆是頁＋章節＋小節＋片段，最多 30 筆；`q` 去頭尾空白後 1～50 字，否則 400 |
 | | 開頁稽核 | `POST shell/page-view` | 日誌檔一律記一行 `User navigated.`（0.10.49 起，含路徑、上一頁、帳號、UserId），並寫 `Page.View`（路徑去掉 query string；只有 `AuditLogSettings:RecordBrowsing` 開啟才會留下，出廠開啟）。只接受 WASM 的頁面路徑（`ClientRouteTable`；0.10.8 起即全部頁面），每位使用者每分鐘最多 60 筆，超過的不記。0.10.2 起使用者沒有該頁權限時（依選單的權限鍵，`SidebarMenuService.FindPagePermissionAsync`）改寫「沒有權限開頁」稽核 `Permission.Denied`（detail `via=WASM`），WASM 頁面不自己寫 |
 | | 日期時間格式 | `GET shell/culture` | 0.10.2 起，**不需登入**（`[AllowAnonymous]`）。`DateTimeFormatDto`：伺服器（zh-TW）的日期時間格式；WASM 在啟動前讀一次（`ClientCulture`），讓清單的時間顯示與伺服器的格式一致。內容只有格式字串 |

@@ -1,10 +1,10 @@
 ﻿# 日誌與例外處理 PRD
 
-- 文件版本：1.23
+- 文件版本：1.24
 - 文件狀態：已實作
-- 現行系統版本：0.10.49
+- 現行系統版本：0.10.76
 - 首次實作版本：0.9.11（例外自動記錄管線上線）
-- 最後核對日期：2026/12/05
+- 最後核對日期：2026/12/17
 
 > 本文件是**全系統共用**的需求規範，不是單一頁面。往後**任何功能的開發與驗收**，凡涉及日誌、例外處理、稽核、
 > 告警，一律以本文件為準。§三、§四 是「每個功能都必須遵守」的開發規範；§六 列出已實作的基線與尚待實作的缺口
@@ -170,12 +170,13 @@
 | 分類 | 舉例 | 等級 | 帶例外物件 | 進例外紀錄 | 使用者看到 |
 |---|---|---|:-:|:-:|---|
 | 使用者錯誤 | 欄位驗證失敗、重複名稱／重複鍵、讀取查無資料 | Information | 否 | 否 | 具體的友善訊息 |
-| 使用者錯誤（可疑） | 寫入時查無資料、併發衝突 | Warning | 否 | 否 | 「資料已被變更，請重新整理」類訊息 |
+| 使用者錯誤（可疑） | 寫入時查無資料、併發衝突 | Warning | 否 | 否 | 「這筆資料在你編輯期間已被其他人修改或刪除。」；0.10.68 起編輯窗不關，經 `StaleEditFlow`「載入最新資料」並保留自己改的欄位 |
 | 可預期的外部失敗 | SMTP 失敗、AI 逾時、SSO 回應錯誤 | Warning；重試仍失敗改 Error | Error 時帶 | 只有 Error 才進 | 「服務暫時無法使用」類訊息 |
 | 系統缺陷 | 程式錯誤、未預期的例外 | Error | 是 | 是 | 通用錯誤訊息＋**錯誤追蹤碼**（LOG-10） |
 | 系統無法繼續 | 啟動失敗、應用程式即將終止 | Critical | 是 | 是，並觸發告警 | — |
 
-使用者看到的訊息**不得**含例外型別、堆疊、SQL、檔案路徑；API 回應是否帶例外細節由 `ExceptionDetailPolicy` 決定（正式環境不帶）。
+使用者看到的訊息**不得**含例外型別、堆疊、SQL、檔案路徑與 HTTP 狀態碼（0.10.66 起：API 錯誤回應與排程訊息不放例外類型，前端失敗通知寫「…失敗，請稍後再試或聯絡系統管理員。」，IIS 或反向代理的錯誤頁改用白話句子〔`ApiClient.FallbackMessage`〕，狀態碼只留在日誌；`ErrorMessageConventionTests` 守門）；API 回應是否帶例外細節由 `ExceptionDetailPolicy` 決定（正式環境不帶）。
+API 回失敗時畫面直接顯示伺服器的原因（`ViewNotification.Error`），「未預期的錯誤」只給真正的例外（`UnexpectedError`）；剛才失敗的請求是 5xx 時，紅色通知在畫面上自動附「（錯誤追蹤碼：XXXXXXXX）」，名稱重複這類業務拒絕不附（0.10.66 起）。
 
 例外（0.9.130 起）：右下角錯誤通知的「複製」按鈕，只有**管理員**（`PagePermissions.MayCopyErrorDetail`）會在剪貼簿內容最後附上完整例外（`ex.ToString()`：類型、訊息、內層例外、堆疊）；AI 上游失敗則附 HTTP 狀態與上游 code／type／param（不含上游 message 與回應本文）。畫面上仍不顯示這些細節，也不寫進通知那筆日誌（例外已由呼叫端 `LogError(ex, …)` 記錄）。其他使用者複製到的只有畫面內容與追蹤碼。0.10.7 以前 Server 頁面另在 `ExceptionDetailPolicy` 允許時（Development、`Security:ReturnExceptionDetails=true`）也對非管理員附上；0.10.8 起頁面全部在 WASM、只認管理員，0.10.9 起 Server 實作 `ServerPagePermissions` 已刪除。`ExceptionDetailPolicy` 現在只決定 API 500 回應是否帶 `ApiResult.Exception`。
 
@@ -252,7 +253,7 @@
 | 全域請求日誌 | 方法、路徑、狀態碼、耗時 | `ApplicationBuilderExtensions.UseHttpRequestLogging` |
 | 例外自動收錄 | 任何 `LogError/LogCritical(ex, …)` 自動進例外紀錄表；相同簽章合併計次；堆疊另存檔案；上限 5000 列 | `ExceptionLogProvider`、`ExceptionLogWriter`、`ExceptionLogService` |
 | 例外情境 | 來源、頁面、帳號由 `ExceptionContextAccessor` 提供（HTTP、啟動、背景作業；0.10.8 以前另有 circuit 互動） | `UseHttpRequestLogging`（0.10.8 以前另有 `ApplicationCircuitHandler`） |
-| 稽核 | 動作代碼 0.9.78 起收斂到 `AuditActions`（0.9.78 時 59 個，現行共 142 個常數，以 `AuditActions` 為準）：登入、使用者／角色異動、密碼重設、檔案下載、日誌與 AI 相關操作、清除動作、清單點狀態標籤的啟用／停用（0.9.120）、測試通知（0.9.122）；0.9.117 起每筆自動記來源 IP（`AuditLogService` 經 `IClientIpProvider` 取得，呼叫端不傳；排程作業為空）；0.9.131 起加上開頁（`Page.View`）、查詢（`*.Search`）、查看單筆（`*.View`）與修改前後差異（寫在詳細內容檔）；0.9.174 起這兩類改由 `AuditLogSettings` 開關決定，預設不記；0.9.175 起每筆加防竄改簽章（雜湊鏈），每日完整性檢查發現問題時另以 ERROR 寫進日誌。每筆同步記一行 Debug `Audit recorded.`（只有短摘要與檔名，不含內容檔；沒寫進資料庫的不記） | `AuditLogService` |
+| 稽核 | 動作代碼 0.9.78 起收斂到 `AuditActions`（0.9.78 時 59 個，現行共 152 個常數，以 `AuditActions` 為準）：登入、使用者／角色異動、密碼重設、檔案下載、日誌與 AI 相關操作、清除動作、清單點狀態標籤的啟用／停用（0.9.120）、測試通知（0.9.122）；0.9.117 起每筆自動記來源 IP（`AuditLogService` 經 `IClientIpProvider` 取得，呼叫端不傳；排程作業為空）；0.9.131 起加上開頁（`Page.View`）、查詢（`*.Search`）、查看單筆（`*.View`）與修改前後差異（寫在詳細內容檔）；0.9.174 起這兩類改由 `AuditLogSettings` 開關決定，預設不記；0.9.175 起每筆加防竄改簽章（雜湊鏈），每日完整性檢查發現問題時另以 ERROR 寫進日誌。每筆同步記一行 Debug `Audit recorded.`（只有短摘要與檔名，不含內容檔；沒寫進資料庫的不記） | `AuditLogService` |
 | API 錯誤回應 | `ApiResult` 500 附 `TraceId`，正式環境不帶例外細節 | `ApiExceptionFilterAttribute`、`ExceptionDetailPolicy` |
 | 啟動保護 | 整段 try/catch，失敗記 Critical 並 `LogManager.Shutdown()` | `Program.cs` |
 | Blazor 錯誤邊界 | `ClientErrorBoundary`（0.10.9 起；之前 Server 頁是 `LoggingErrorBoundary`） | `MyProject.Web.Client/ClientRoutes.razor`（之前 `Routes.razor`） |
@@ -296,7 +297,7 @@
 |---|---|---|
 | LOG-20 瀏覽器端錯誤回報 | `MyProject.Web.Client/wwwroot/js/client-error-reporter.js` 掛上 `error` 與 `unhandledrejection`，交給 WASM 的 `ClientErrorReporter` 送到 `POST api/v1/shell/client-reports`（0.10.35 以前是 `client-errors`，0.10.43 移除），由 `ShellController` 呼叫 `BrowserErrorReporter.Report`，以 Error 記錄並帶 `BrowserScriptException`，進系統例外紀錄（來源 `瀏覽器`）。只有登入後的 `ClientMainLayout` 會註冊回報（匿名頁的錯誤只留在瀏覽器主控台、不送出）。防濫用：每位使用者每分鐘最多 10 筆（`ClientErrorReporting:MaxPerCircuitPerMinute`，`ShellController` 以 `PerUserRateLimiter` 計數），超過的留在瀏覽器稍後再送（0.10.36 起；0.10.35 以前的 `client-errors` 是丟棄並計數）；（0.9.79～0.10.8 經 Blazor Server 的 circuit 呼叫 `[JSInvokable]` 的 `Report`、每個 circuit 一份計數；0.10.10 起 `[JSInvokable]` 與每實例計數已移除）訊息 1000 字、堆疊 4000 字、頁面只取路徑（去掉查詢字串與片段）；過濾瀏覽器外掛與 `ResizeObserver loop`、`Script error.` 等已知雜訊 | `BrowserErrorReporterTests` |
 | LOG-21 慢操作記錄 | `SlowOperationSettings`：HTTP 請求 3 秒（`UseHttpRequestLogging`，排除通知推播串流；0.10.8 以前另排除 `/_blazor` 長連線）、資料庫指令 1 秒（`SlowDbCommandInterceptor`，只記指令類型）、寄信 10 秒（`EmailDispatchWorker`）、AI 呼叫 60 秒（0.9.140 起統一在記帳中介層 `AiAccountingChatClient`，含健康探測；之前為 `AiChatCompletionClient`、`AiHealthProbe`）；超過記 Warning。**調整**：不量「Blazor 單次互動」—— AI 分析在按鈕事件裡等待、確認窗等使用者按鈕都會算進互動時間，每次誤報；Google SSO 的往返本身就是 HTTP 請求，由 HTTP 門檻涵蓋，不另設 | `LoggingPipelineHealthTests`（門檻判斷、指令類型只取第一個關鍵字、`/_blazor` 排除）；實機以 1 毫秒門檻驗證三類 Warning 都寫入日誌檔 |
-| LOG-22 日誌管線自我監控 | `LoggingPipelineMonitor`（單例、不得注入 ILogger）累計：例外寫入失敗（`RecordAsync` 回傳 null）、告警信入列失敗與寄送失敗（0.10.42 以前另有前端回報限流丟棄，隨舊端點 `client-errors` 移除）、NLog 內部錯誤（訂閱 `InternalLogger.InternalEventOccurred`，Error 以上）。系統健康監控新增「日誌管線」（權重 10，總權重 145；之後加入「排程作業」權重 5，現行 14 項總權重 150），另讀例外佇列長度、`DroppedCount` 與日誌所在磁碟可用空間 | `LoggingPipelineHealthTests`、`ExceptionLogWriterTests.RunAsync_WhenRecordFails_ShouldCountWriteFailure`、`SystemHealthTests.CheckWeights_ShouldSumTo150` |
+| LOG-22 日誌管線自我監控 | `LoggingPipelineMonitor`（單例、不得注入 ILogger）累計：例外寫入失敗（`RecordAsync` 回傳 null）、告警信入列失敗與寄送失敗（0.10.42 以前另有前端回報限流丟棄，隨舊端點 `client-errors` 移除）、NLog 內部錯誤（訂閱 `InternalLogger.InternalEventOccurred`，Error 以上）。系統健康監控新增「日誌管線」（權重 10，總權重 145；之後陸續加入排程作業、主機資源與作業系統事件等項目，現行 20 項總權重 195），另讀例外佇列長度、`DroppedCount` 與日誌所在磁碟可用空間 | `LoggingPipelineHealthTests`、`ExceptionLogWriterTests.RunAsync_WhenRecordFails_ShouldCountWriteFailure`、`SystemHealthTests.CheckWeights_ShouldSumTo195` |
 
 ### 6.5 已實作 —— 前端錯誤捕捉補強（0.10.36）
 
