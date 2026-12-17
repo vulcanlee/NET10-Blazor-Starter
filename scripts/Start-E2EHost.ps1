@@ -21,6 +21,14 @@
 .PARAMETER LaunchProfile
     launchSettings.json 的設定檔名稱，預設 https（https://localhost:7144）。
 
+.PARAMETER Port
+    只在這個 https 連接埠開站（https://localhost:<Port>，不另開 http），信件裡的網址也跟著換（0.10.75 時加入，不升版）。
+    同時跑好幾台主機時用（scripts/Invoke-E2ERegression.ps1 每台給不同的埠）；沒給時照 -LaunchProfile 的網址。
+
+.PARAMETER NoBuild
+    以 dotnet run --no-build 啟動，直接用已建置好的組件（0.10.75 時加入，不升版）。同時啟動好幾台時，
+    由呼叫端先建置一次，避免好幾個 dotnet run 同時建置同一個專案而互搶檔案。
+
 .PARAMETER Cleanup
     網站結束後刪除隔離資料夾。
 
@@ -34,6 +42,8 @@ param(
     [string]$SupportPassword,
     [string]$Root,
     [string]$LaunchProfile = 'https',
+    [int]$Port,
+    [switch]$NoBuild,
     [switch]$Cleanup,
     [switch]$Published
 )
@@ -58,6 +68,8 @@ if (-not $SupportPassword) {
     $SupportPassword = 'E2e!' + [guid]::NewGuid().ToString('N').Substring(0, 12) + 'Aa9'
 }
 
+$publicBaseUrl = if ($Port) { "https://localhost:$Port" } else { 'https://localhost:7144' }
+
 $environment = @{
     ASPNETCORE_ENVIRONMENT                               = 'Development'
     BootstrapSettings__SupportPassword                  = $SupportPassword
@@ -69,7 +81,7 @@ $environment = @{
     # 信件一律存成 .eml 檔到隔離資料夾（0.10.8 起）：開發機的 User Secrets 可能設了真的 SMTP，情境腳本不可以真的寄信出去。
     EmailSettings__Provider                             = 'Pickup'
     EmailSettings__PickupDirectory                      = (Join-Path $Root 'Mails')
-    EmailSettings__PublicBaseUrl                        = 'https://localhost:7144'
+    EmailSettings__PublicBaseUrl                        = $publicBaseUrl
     NLog__BasePath                                      = (Join-Path $Root 'logs')
     SystemSettings__ExternalFileSystem__DatabasePath    = (Join-Path $Root 'DB')
     SystemSettings__ExternalFileSystem__DownloadPath    = (Join-Path $Root 'Download')
@@ -84,6 +96,12 @@ $environment = @{
     SystemSettings__ExternalFileSystem__BackupPath      = (Join-Path $Root 'Backup')
     SystemSettings__ExternalFileSystem__AuditKeyPath    = (Join-Path $Root 'AuditKey')
     SystemSettings__ExternalFileSystem__DataRootPath    = $Root
+}
+
+if ($Port) {
+    # Kestrel 的端點設定優先於啟動設定檔（launchSettings.json）帶進來的 ASPNETCORE_URLS，發佈版也適用。
+    # 不用 dotnet run -- --urls：實測（.NET 11 SDK）網站仍開在啟動設定檔的 7144。
+    $environment['Kestrel__Endpoints__Https__Url'] = $publicBaseUrl
 }
 
 $saved = @{}
@@ -110,7 +128,9 @@ try {
         finally { Pop-Location; Remove-Item Env:ASPNETCORE_URLS -ErrorAction SilentlyContinue }
     }
     else {
-        & dotnet run --project $webProject --launch-profile $LaunchProfile --no-launch-browser
+        $runArgs = @('run', '--project', $webProject, '--launch-profile', $LaunchProfile, '--no-launch-browser')
+        if ($NoBuild) { $runArgs += '--no-build' }
+        & dotnet @runArgs
     }
 }
 finally {

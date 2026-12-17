@@ -15,6 +15,18 @@ mkdir $env:TEMP\pw; cd $env:TEMP\pw; npm init -y; npm install playwright-core
 
 ## 執行
 
+**回歸一次跑多支（0.10.75 時加入，不升版）**：`scripts/Invoke-E2ERegression.ps1` 先建置一次，再同時跑多支（預設 3 支），每支各自啟動一台全新主機（不同的 https 連接埠，從 7201 往上找），跑完關掉；結果、日誌、截圖與隔離資料夾都在 `-OutRoot`（預設系統暫存下的 `myproject-e2e-regression-<時間>`），最後列出每支的通過與失敗數，任何一支失敗時結束代碼為 1。
+
+```powershell
+pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts smoke-routes,m02-shell   # 只跑相關的（見下方「回歸要跑哪幾支」）
+pwsh ./scripts/Invoke-E2ERegression.ps1 -All                              # 全部（大範圍或高風險的異動）
+pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts m09-auth -Parallel 1 -NoBuild   # 已建置過、一次一支
+```
+
+`PLAYWRIGHT_CORE_DIR` 沒設時用「準備」裝的位置；`E2E_SUPPORT_PASSWORD` 沒設時自動產生一組，只交給子行程。網址、資料庫與輸出資料夾經環境變數只給各自的腳本行程，同時跑也不會互相蓋掉。
+
+要自己一支一支跑（例如 M11、M12 這類要特殊主機的），照下面的步驟：
+
 1. 以隔離資料夾啟動網站（全新資料庫；support 的暫時密碼會印在主控台）：
 
    ```powershell
@@ -114,7 +126,9 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 - **各腳本共用的小工具放在 `common.mjs`／`crud-ui.mjs`（2026/11/26 第四批整併起（腳本不隨網站發佈、不升版））**：新腳本直接 import，不要再各寫一份；只差數值的（等待毫秒、逾時、輪詢間隔）用參數。行為不同的同名函式刻意各自保留，例如 `m03-views.mjs` 以 Esc 關窗的 `closeModal` 與不加 `.first()` 的 `toolbar`、`m06-ai.mjs` 先避開提示框的 `closeModal`、`m08-agents.mjs` 逾時丟例外的 `waitFor`、`m02-shell.mjs` 以 `dotnet.*.js` 判斷的 `isWasmPage`。
 - 截圖或點擊前，滑鼠不要停在頂部右側：使用者選單是懸停就展開（`.user-menu:hover`），會蓋住工具列按鈕。用 `settle`（滑鼠移到左上角）或 `page.mouse.move(1, 1)`。
 
-`Start-E2EHost.ps1` 0.10.8 起**信件一律存成 .eml 檔**到隔離資料夾的 `Mails`（`EmailSettings__Provider=Pickup`、`PickupDirectory`、`PublicBaseUrl=https://localhost:7144`）：開發機的 User Secrets 可能設了真的 SMTP，情境腳本不可以真的寄信出去。
+`Start-E2EHost.ps1` 0.10.8 起**信件一律存成 .eml 檔**到隔離資料夾的 `Mails`（`EmailSettings__Provider=Pickup`、`PickupDirectory`、`PublicBaseUrl=https://localhost:7144`，給了 `-Port` 時是那個埠）：開發機的 User Secrets 可能設了真的 SMTP，情境腳本不可以真的寄信出去。
+
+`Start-E2EHost.ps1` 的 `-Port <n>` 只在 `https://localhost:<n>` 開站（以 `Kestrel__Endpoints__Https__Url` 蓋過啟動設定檔的 7144 與 5109），`-NoBuild` 以 `dotnet run --no-build` 啟動；兩個都是給 `Invoke-E2ERegression.ps1` 同時起好幾台用的（0.10.75 時加入，不升版）。新腳本不要寫死 7144，網址一律讀 `E2E_BASE_URL`（`common.mjs` 的 `baseUrl`）。
 
 `Start-E2EHost.ps1` 0.10.5 起把 API 限流放寬到每分鐘 1000 次（`RateLimit__ApiRequestsPerMinute`）：腳本換頁比人快得多，正式的每人每分鐘 120 次會被打滿。
 
@@ -124,9 +138,15 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 
 ## 回歸要跑哪幾支 ⚠️
 
-改完程式後的實機回歸**只跑跟這次異動相關的腳本**，每支各用一台全新主機（`Start-E2EHost.ps1` 的隔離資料夾）：改到下表哪一列，就跑那一列的腳本；`smoke-routes.mjs` 每次都跑。修正後重跑只跑失敗的與受修正影響的腳本，不必整輪重來。
+改完程式後的實機回歸**只跑跟這次異動相關的腳本**，每支各用一台全新主機（`Start-E2EHost.ps1` 的隔離資料夾）：改到下表哪一列，就跑那一列的腳本；`smoke-routes.mjs` 每次都跑。修正後重跑只跑失敗的與受修正影響的腳本，不必整輪重來。用 `pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts <腳本,…>` 跑（見上方「執行」），預設同時跑 3 支。
 
-只有大範圍或高風險的異動才全部跑：`Commons/` 裡被多頁共用的元件、外框與版面、登入與權限、API 用戶端與連線、資料存取層、套件或 SDK 升級。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段。
+只有大範圍或高風險的異動才全部跑（`-All`）：`Commons/` 裡被多頁共用的元件、外框與版面、登入與權限、API 用戶端與連線、資料存取層、套件或 SDK 升級。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段。
+
+「全部」是一般主機就能跑的 20 支：`smoke-routes`、`m01-tokens`、`m02-shell`、`m03-crud`、`m04-projects`、`m05-admin`、`m06-ops`、`m07-ops`、`m09-auth`、`explore-auth`、`explore-edge`、`explore-input`、`explore-lists`、`explore-ops`、`explore-perm`、`ux-data-freshness`、`ux-loading-pages`、`ux-tooltips`、`browser-reports`、`client-diagnostics`（腳本裡依耗時由長到短排，最久的先開始）。不在裡面的：
+- 要真的 AI 模型：`m06-ai`、`m08-agents`、`system-reports`（R13）。
+- 要特殊的主機配置：`m11-split`、`m12-pwa`、`static-site`。
+- 只截圖：`*-views`、`walkthrough`；效能量測：`perf`。
+- M10 里程碑驗證 `m10-no-server`（路由已由 `smoke-routes` 涵蓋）；`crud-generated` 由 `Test-CrudGenerator.ps1` 呼叫。
 
 | 改到的地方 | 要跑的腳本 |
 |---|---|
