@@ -10,7 +10,7 @@ namespace MyProject.Web.Hosting;
 /// <list type="bullet">
 /// <item><c>script-src 'wasm-unsafe-eval'</c>：WebAssembly 要編譯 .wasm；不需要 <c>'unsafe-eval'</c>。</item>
 /// <item>import map 是 index.html 裡唯一的行內腳本，內容在建置時才產生（檔名指紋），所以帶它的 SHA-256；其他行內腳本一律不允許。</item>
-/// <item><c>style-src 'unsafe-inline'</c>：AntDesign 會注入行內樣式；Material Icons 的樣式表來自 fonts.googleapis.com，字型來自 fonts.gstatic.com。</item>
+/// <item><c>style-src 'unsafe-inline'</c>：AntDesign 會注入行內樣式。Material Icons 的樣式表與字型放在站台裡（0.10.78 起，<c>lib/material-icons</c>），不允許外部來源。</item>
 /// <item><c>img-src data:</c>：兩步驟驗證的 QR Code 是 data URI。</item>
 /// <item><c>connect-src</c>：同站台只有 <c>'self'</c>；雙站台時靜態站要加上 API 主機的網址（部署時填進 web.config）。
 /// 0.10.13 起，只有 Development 會另外允許 localhost 的開發工具（<see cref="LocalDevToolSources"/>）。</item>
@@ -29,8 +29,8 @@ public static partial class FrontendContentSecurityPolicy
     [
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval'" + (string.IsNullOrEmpty(importMapHash) ? string.Empty : $" 'sha256-{importMapHash}'"),
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' https://fonts.gstatic.com",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self'",
         "img-src 'self' data:",
         "connect-src 'self'" + (string.IsNullOrEmpty(apiOrigin) ? string.Empty : " " + apiOrigin)
             + (allowLocalDevTools ? " " + string.Join(' ', LocalDevToolSources) : string.Empty),

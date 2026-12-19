@@ -12,7 +12,7 @@
       "args": [],
       "cwd": "${workspaceFolder}/src/MyProject/MyProject.Web",
       // 建議用 https profile：比較接近正式環境，Google 登入的 redirect URI 也通常以 https 註冊。
-      // 只跑 http profile 也能用：UseHttpsRedirection() 找不到 HTTPS 埠時不會重導，只在日誌記一筆警告
+      // 只跑 http profile 也能用：自動轉 https 預設關閉（appsettings 的 Security:RedirectToHttps，0.10.78 起）
       // （見 docs/guides/VS Code 開發環境與新專案上手指南.md §4.4）。
       "launchSettingsProfile": "https",
       "stopAtEntry": false,

@@ -118,6 +118,8 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 
 **M12 的 PWA 與離線情境（0.10.11 起）**：`m12-pwa.mjs` 必須以**發佈版前端**執行（開發用的 `service-worker.js` 不快取；0.10.20 起它會表明身分、默默接手，不會出現新版本提示），照 M11 的雙站台方式準備：前端以 `-p:StaticSiteApiOrigin=<API 主機來源>` 發佈，由 `static-site.mjs` 提供（Service Worker 只在 HTTPS 或 localhost 生效，`http://localhost:<埠>` 可以），API 主機以 `Start-E2EHost.ps1` 啟動並設 `ClientSettings__BaseUrl`；執行時 `E2E_BASE_URL` 設前端網址、`E2E_API_URL` 設 API 主機網址、**`E2E_STATIC_ROOT` 設前端發佈根目錄**（`web.config` 所在；W5 會改裡面的 `service-worker-assets.js` 版本模擬部署新版，跑完要重新發佈）。情境：W1 Service Worker 安裝並接管、快取只有 `offline-cache-<範圍>:<版本>` 且沒有任何 `/api` 回應、W2 可安裝（Chrome 的安裝條件檢查沒有錯誤）與 manifest、W3 離線提示列與「目前離線」訊息與離線重新整理外框仍開得起來且不被登出、側邊選單換頁不卡死、W4 恢復連線（提示列消失、自動重新載入、推播重新連線）、W5 部署新版（新版本提示列、「稍後」收起、按「立即更新」後重新載入一次並換成新版快取）、W6 英文瀏覽器（en-US）的日期仍是全站格式 `yyyy-MM-dd HH:mm`（0.10.69 起；之前檢查 zh-TW 的上午／下午）、W7 瀏覽器有網路但伺服器暫時連不上（攔下送往 API 主機的請求）：顯示連不上的訊息不登出、恢復後 15 秒內自動重新載入；＋35 路由煙霧測試（Service Worker 接管下）。結果寫到 `m12-results.json` 與 `smoke-results.json`。
 
+**http＋IP 與瀏覽器關掉 JIT（0.10.78 起）**：`jitless.mjs` 驗證前端在**非安全內容**（http＋非 loopback 的 IP，跟現場用 `http://192.168.1.10:8095` 開一樣）下，一般模式與 `--js-flags=--jitless --wasm-jitless`（模擬 Edge 的「增強您在網路上的安全性」關掉 JIT）都開得到登入頁、managed 例外被捕捉、重新整理沒有錯誤。必須用**發佈版**：`dotnet publish src/MyProject/MyProject.Web -c Release -o <資料夾>`，在輸出資料夾以 `ASPNETCORE_URLS=http://<本機區網 IP>:<埠>` 啟動 `MyProject.Web.exe`（資料目錄與 `BootstrapSettings__SupportPassword` 照 `Start-E2EHost.ps1` 的隔離資料夾做法以環境變數指定；不必登入，support 密碼隨意）；執行時 `E2E_BASE_URL` 設那個 http 網址（不能是 localhost 或 127.0.0.1，否則瀏覽器視為安全內容），瀏覽器預設 64 位元 Edge（`E2E_CHROME` 可改；⚠️ 不要改成 Chrome：只有 Edge 內建 WASM 直譯器，Chrome 在 `--jitless` 下沒有 WebAssembly，0.10.78 實測）。不走 `Invoke-E2ERegression.ps1`（它的主機是 https://localhost）。
+
 **最終巡檢（0.10.12 起）**：`walkthrough.mjs` 以看得到的 Chrome（`E2E_HEADED=1`）把每個畫面實際開一次並截圖，供人逐張目視檢查：V01～V29 登入後 29 個路由（與 `smoke-routes.mjs` 的登入後路由同一份；每頁等外框與內容出現）、D01～D10 主要對話窗與浮層（分類、團隊、專案、使用者、角色、公告的新增窗、操作說明窗、使用者選單、通知鈴鐺、關於）、T01 按過 AI 對話窗的「產生 PDF 報告並下載」後以分段移動的滑鼠點右上角關閉鈕要關得掉（**會呼叫一次真實模型**，需要 AI 設定）、A01～A05 登入相關頁面（未登入）、A99 登出。記錄頁面錯誤、主控台錯誤、CSP 違規（AntDesign 頁籤的 `ondragover` 為已知、另計）與錯誤列；截圖 `screenshots/walk-*.png`，結果寫到 `walkthrough-results.json`。同站台對 `Start-E2EHost.ps1` 啟動的主機執行；雙站台照 M11／M12 的方式以發佈版前端（`static-site.mjs`）＋API 主機執行。
 
 **實機腳本的慣例（0.10.12 起）**：
@@ -152,7 +154,7 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 
 「全部」是一般主機就能跑的 20 支：`smoke-routes`、`m01-tokens`、`m02-shell`、`m03-crud`、`m04-projects`、`m05-admin`、`m06-ops`、`m07-ops`、`m09-auth`、`explore-auth`、`explore-edge`、`explore-input`、`explore-lists`、`explore-ops`、`explore-perm`、`ux-data-freshness`、`ux-loading-pages`、`ux-tooltips`、`browser-reports`、`client-diagnostics`（腳本裡依耗時由長到短排，最久的先開始）。不在裡面的：
 - 要真的 AI 模型：`m06-ai`、`m08-agents`、`system-reports`（R13）。
-- 要特殊的主機配置：`m11-split`、`m12-pwa`、`static-site`。
+- 要特殊的主機配置：`m11-split`、`m12-pwa`、`static-site`、`jitless`（http＋非 loopback IP 的發佈版，見上方說明）。
 - 只截圖：`*-views`、`walkthrough`；效能量測：`perf`。
 - M10 里程碑驗證 `m10-no-server`（路由已由 `smoke-routes` 涵蓋）；`crud-generated` 由 `Test-CrudGenerator.ps1` 呼叫。
 
@@ -173,6 +175,7 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 | 權限判斷、選單權限 | `explore-perm.mjs` |
 | 表單的輸入檢查 | `explore-input.mjs` |
 | 首次載入畫面、錯誤頁、找不到頁面 | `ux-loading-pages.mjs` |
+| 前端 WASM 建置屬性（`MyProject.Web.Client.csproj` 的 `Wasm*`）、載入卡片、啟動腳本（`app-start.js`、`insecure-context-crypto.js`）、http 開啟相關 | `jitless.mjs`（要 http＋非 loopback IP 的發佈版主機，見上方說明） |
 | 下拉選項的讀取時機與一致性 | `ux-data-freshness.mjs` |
 | 提示框 | `ux-tooltips.mjs` |
 | 雙站台、靜態站設定 | `m11-split.mjs`（前端由 `static-site.mjs` 提供，見上方 M11 的說明） |
@@ -225,6 +228,7 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 | `explore-auth.mjs` | 全面實機探索：改密碼的各種錯誤與成功後舊密碼失效、重設連結用過再開、登出後按上一頁、錯誤訊息不透露帳號是否存在 |
 | `explore-common.mjs` | 探索腳本共用：`collectProblems`（頁面錯誤、主控台錯誤、CSP 違規、伺服器 5xx、Blazor 錯誤列）、`insertRows`（依資料表結構補齊必要欄位灌資料）。⚠️ 0.10.16 起 `crud-ui.mjs` 的 `clickToolbar` 依標籤完全相符比對、`confirmIfShown` 等「按下的那一個」確認窗關掉 |
 | `m12-pwa.mjs` | M12 情境（0.10.11 起）：W1～W7（Service Worker 接管與快取內容、可安裝、離線提示與訊息與離線重新整理、恢復連線、部署新版提示、英文瀏覽器日期（全站格式）、伺服器暫時連不上自動恢復）＋全部路由的煙霧測試；須以發佈版前端、雙站台執行，`E2E_STATIC_ROOT` 必填，見上方說明 |
+| `jitless.mjs` | http＋非 loopback IP 的發佈版啟動測試（0.10.78 起）：一般模式與關閉 JIT（模擬 Edge 增強安全性）都要開到登入頁、managed 例外被捕捉、重新整理沒有錯誤；主機準備見上方說明 |
 | `browser-reports.mjs` | 前端錯誤與事件回報（0.10.36 起）：B1 登入前的錯誤先存在瀏覽器、登入後送出、B2 主動回報的追蹤碼與例外紀錄一致、B3 每個 API 回應帶 `X-Trace-Code`、B4 有網路卻連不上伺服器記一筆 Warning、B5 瀏覽器離線記一筆 Information、B6 資源載入失敗 Warning、B7 CSP 擋下 Warning、B8 WASM 啟動失敗先存著、成功登入後送出；讀隔離資料夾的資料庫、日誌檔與 `Exception` |
 | `client-diagnostics.mjs` | 前端診斷記錄（0.10.37 起）：D1 管理員在 `/log-level-setting` 對一般帳號開啟（TRACE、15 分鐘）、D2 那位使用者畫面底部出現提示、D3 他換頁後日誌檔出現 `MyProject.Browser.*`、D4 其他人的前端日誌不會送來、D5 按「停止」後不再送來、D6 開啟與關閉各有一筆稽核；會建一個一般帳號 |
 | `system-reports.mjs` | 系統巡檢報告（0.10.39 起）：R1 頁面與工具列、R2 立即產生昨天的日報與站內通知、R3 報告內容、R4 `?report=` 直接打開、R5 舊連結 `/admin-assistant?patrolReport=` 轉到 `/system-reports?legacyReport=`、R6 排程作業有「系統巡檢日報」與「容量快照」、R7 稽核、R8 下載 PDF、R9 寄給管理員的信附 PDF、R10 週報（先備份一次）、R11 季末月報、R12 還沒過完的週與月回 400、R13～R15 系統管理助理裡的巡檢（**需要真的 AI 設定**）、R16 條件保留（0.10.77 起：網址帶的種類與燈號套到工具列，換頁再從選單點回來條件還在）；讀隔離資料夾的資料庫與 `Mails` |

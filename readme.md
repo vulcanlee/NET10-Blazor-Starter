@@ -253,6 +253,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 | `Logging` | .NET 預設記錄等級設定（NLog 啟動後會接管實際輸出）。 |
 | `Swagger.EnabledInProduction` | 是否在 Production 環境暴露 Swagger UI，預設 `false`。 |
 | `Security.ReturnExceptionDetails` | 是否於 `ApiResult.Exception` 回傳例外細節；`null` 時依環境決定。 |
+| `Security.RedirectToHttps` | 是否把 http 自動轉到 https 並送 HSTS（0.10.78 起，預設 `false`：http 與 https 各自都能開）；https 憑證確定有效才開啟。 |
 | `Cors.AllowedOrigins` | CORS 允許來源白名單（陣列）：前端以外還有別的網站要跨網域呼叫 API 時才填；留空表示不額外開放跨來源。 |
 | `ClientSettings.BaseUrl` | 前端的網址（0.10.10 起）：留空＝同站台（API 主機一併提供前端）；前端另外部署成獨立站台時填它的網址（正式環境必須 https），API 主機就只提供 API、CORS 允許它，Google 登入與信中連結導回它。見[正式部署與安全檢查清單](docs/operations/正式部署與安全檢查清單.md)。 |
 | `RateLimit.ApiRequestsPerMinute` | 一般 API 每分鐘配額，**每個呼叫端各自計算**，預設 `120`。 |
@@ -400,6 +401,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 
 - [維護規範](docs/operations/維護規範.md) — 版本 bump、文件同步、commit 前自我檢查清單。
 - [正式部署與安全檢查清單](docs/operations/正式部署與安全檢查清單.md) — 上線前 JWT、預設帳號、Swagger、例外揭露等必查項目；前端同站台與雙站台兩種部署方式（0.10.10 起）。
+- [連線問題排查手冊](docs/operations/連線問題排查手冊.md) — 「打不開、連不上」的判斷流程、錯誤訊息對照與檢查指令；系統已處理的第一次開啟問題（0.10.78 起）。
 - [日誌與設定檔說明](docs/operations/日誌與設定檔說明.md) — NLog 配置、各層級用法、`appsettings.json` 全表。
 - [備份與還原操作手冊](docs/operations/備份與還原操作手冊.md) — 系統備份的範圍與理由、下載、停站後以 `scripts/Restore-Backup.ps1` 還原。
 - [Gmail 寄信設定指南](docs/operations/Gmail寄信設定指南.md) — 用 Gmail 帳號寄信：應用程式密碼、`EmailSettings` 逐值設定與疑難排解。

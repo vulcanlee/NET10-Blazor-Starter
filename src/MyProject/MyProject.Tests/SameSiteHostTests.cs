@@ -118,8 +118,9 @@ public sealed class SameSiteHostTests : IClassFixture<ApiTestApplicationFactory>
         var csp = Header(response, "Content-Security-Policy");
         Assert.Contains("default-src 'self'", csp);
         Assert.Contains("script-src 'self' 'wasm-unsafe-eval'", csp);
-        Assert.Contains("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", csp);
-        Assert.Contains("font-src 'self' https://fonts.gstatic.com", csp);
+        Assert.Contains("style-src 'self' 'unsafe-inline';", csp);
+        Assert.Contains("font-src 'self';", csp);
+        Assert.DoesNotContain("fonts.g", csp, StringComparison.Ordinal); // Material Icons 自帶（0.10.78 起），不連外：不能連外網時第一次開頁不會卡住
         Assert.Contains("img-src 'self' data:", csp);
         Assert.Contains("connect-src 'self'", csp);
         Assert.Contains("frame-ancestors 'none'", csp);

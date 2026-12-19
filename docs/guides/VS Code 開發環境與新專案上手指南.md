@@ -1,10 +1,10 @@
 ﻿# VS Code 開發環境與新專案上手指南
 
-- 文件版本：3.26
+- 文件版本：3.27
 - 文件狀態：已實作
-- 現行系統版本：0.10.77
+- 現行系統版本：0.10.78
 - 首次實作版本：0.9.1
-- 最後核對日期：2026/12/17
+- 最後核對日期：2026/12/19
 
 > 本文是「拿到這個腳手架之後怎麼開始」的單一入口，涵蓋 **VS Code 環境啟動 → 機密設定檔（User Secrets）→ 品牌客製化 → 複製成新專案並更名 → 驗證**全程。
 >
@@ -149,10 +149,13 @@ dotnet run --project src/MyProject/MyProject.Web/MyProject.Web.csproj --launch-p
 
 ### 4.4 建議用 `https` profile
 
-`Program.cs` 的中介軟體管線**無條件**呼叫 `app.UseHttpsRedirection()`：
+自動轉 https 與 HSTS 由 `appsettings.json` 的 `Security:RedirectToHttps` 控制（0.10.78 起，預設 `false`；以前 `Program.cs` 無條件呼叫）：
 
 ```csharp
-app.UseHttpsRedirection();
+if (redirectToHttps)
+{
+    app.UseHttpsRedirection();
+}
 ```
 
 `launchSettings.json` 的兩個 profile：
@@ -162,7 +165,7 @@ app.UseHttpsRedirection();
 | `http` | `http://localhost:5109` |
 | `https` | `https://localhost:7144;http://localhost:5109` |
 
-只跑 `http` profile 時，`UseHttpsRedirection` 找不到 HTTPS 埠，**不會重導**：網站仍以 http 正常運作，日誌會記一筆 `Failed to determine the https port for redirect.` 警告（0.9.87 實測）。
+預設不轉址：`http` 與 `https` profile 開的網址各自都能用。把 `RedirectToHttps` 改成 `true` 後，只跑 `http` profile 時 `UseHttpsRedirection` 找不到 HTTPS 埠，**仍不會重導**，日誌會記一筆 `Failed to determine the https port for redirect.` 警告（0.9.87 實測）。
 仍**建議使用 `https` profile**（`.vscode/launch.json` 已預設如此）：它比較接近正式環境，Google 登入的 redirect URI 也通常以 https 註冊。
 
 ---
@@ -765,7 +768,7 @@ pwsh ./scripts/Invoke-QualityGate.ps1
 
 | 症狀 | 原因 | 解法 |
 |------|------|------|
-| 日誌出現 `Failed to determine the https port for redirect.` | 用了 `http` profile，`UseHttpsRedirection` 找不到 HTTPS 埠（不影響使用，不會重導） | 改用 `https` profile（`.vscode/launch.json` 已預設），或忽略這筆警告 |
+| 日誌出現 `Failed to determine the https port for redirect.` | 開了 `Security:RedirectToHttps` 又用 `http` profile，`UseHttpsRedirection` 找不到 HTTPS 埠（不影響使用，不會重導） | 改用 `https` profile（`.vscode/launch.json` 已預設），或忽略這筆警告 |
 | 瀏覽器顯示憑證不受信任 | 尚未信任本機開發憑證 | `dotnet dev-certs https --trust` |
 | `Address already in use` / 埠被占用 | `launchSettings.json` 的 `applicationUrl` 所用連接埠被其他程式占用 | 改 `launchSettings.json` 的 `applicationUrl`，或 `Get-NetTCPConnection -LocalPort <埠號>` 找出占用者 |
 | **畫面完全沒有樣式** | `*.Web.Client/wwwroot/index.html` 的 `MyProject.Web.Client.styles.css` 沒跟著改名（0.10.9 以前是 `App.razor:13` 的 `MyProject.Web.styles.css`） | 改成 `<新代號>.Web.Client.styles.css` |
