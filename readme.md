@@ -197,6 +197,7 @@ dotnet run --project MyProject.Web/MyProject.Web.csproj
 └── src/MyProject/
     ├── MyProject.slnx              ← 方案檔（新版 .slnx 格式）
     ├── Directory.Build.props       ← 共用建置屬性（Nullable、TreatWarningsAsErrors）
+    ├── Directory.Build.rsp         ← MSBuild 參數（不重用建置節點，路徑大小寫不同也能發佈）
     ├── Directory.Packages.props    ← 套件版本單一來源（Central Package Management）
     ├── MyProject.Web/              ← API 主機（0.10.10 起沒有任何 Razor 元件；同站台時一併提供前端的靜態檔）
     │   ├── Shell/                  ← 外框 API 用的選單、操作說明、公告快取類別（0.10.10 起，原本在 Components/）

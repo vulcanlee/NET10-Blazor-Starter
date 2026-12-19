@@ -27,4 +27,19 @@ public class FrontendPublishConventionTests
 
         Assert.Contains(property, removed);
     }
+
+    /// <summary>
+    /// 0.10.79 起：MSBuild 常駐的工作節點裡，專案快取不分路徑大小寫。用不同大小寫的路徑接著建置（磁碟上 C:\Vulcan\GitHub、
+    /// 終端機打 C:\Vulcan\Github；PowerShell 會換成磁碟上的大小寫）時，同一個專案在同一次發佈裡被當成兩個各建置一次，
+    /// 前端檔名指紋偶爾對不上而擋下發佈。src/MyProject/Directory.Build.rsp 關掉節點重用（dotnet build／test／publish 都會讀）。
+    /// </summary>
+    [Fact]
+    public void Build_ShouldNotReuseMsBuildNodes()
+    {
+        var switches = File.ReadAllLines(Path.Combine(SourceTree.SourceRoot, "Directory.Build.rsp"))
+            .Select(x => x.Trim())
+            .Where(x => x.Length > 0 && !x.StartsWith('#'));
+
+        Assert.Contains("-nodeReuse:false", switches);
+    }
 }
