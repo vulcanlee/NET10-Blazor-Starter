@@ -108,6 +108,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `--login-*`（登入頁）只是別名層。樣式要寫哪裡的判準是 **DOM 位置**不是元件名稱：AntDesign 渲染在
   `AntContainer` 底下的浮層 → `OverlayStyles.razor`；渲染在頁面內的（Table／Pagination／Input／Tag）→
   `theme.css`。見速查表 §6.9 與 `docs/architecture/介面視覺設計規範.md`。由 `ThemeConventionTests` 守門。
+- **用 http 或 https、第一次開都不能失敗**（只支援同站台用 http）：前端建置維持 `WasmEnableExceptionHandling=false`＋`WasmEnableSIMD=true`（Edge 增強安全性關掉 JIT 時也能啟動；建置機要裝 `wasm-tools`，`jitless.mjs` 實機驗證）；自動轉 https 與 HSTS 只由 `Security:RedirectToHttps` 決定（預設 `false`，不要在 `Program.cs` 無條件呼叫）；Material Icons 字型自帶在 `wwwroot/lib/material-icons/`，前端不連外部字型或 CDN（CSP 的 `style-src`／`font-src` 只有 `'self'`）。見速查表 §6.33 第 186 點與 `docs/operations/連線問題排查手冊.md`。
 - **前端是 PWA**：Service Worker（`MyProject.Web.Client/wwwroot/service-worker.published.js`）只在安裝時快取前端檔案、絕不快取 API 或資料；
   **新增不在 `/api/` 底下的伺服器端點（Controller 路由、OAuth 回呼、健康檢查等）時要加進 `networkOnlyPaths`**，
   否則同站台時導覽會被回成快取的 index.html（`PwaConventionTests` 守門）；`manifest.webmanifest` 的名稱與顏色是固定值，改 `SystemName` 或 theme.css 主色時一起改（首次載入卡片的系統名稱也是固定值：`index.html` 與 `Commons/ClientLoadingScreen.razor`，一起改）。見速查表 §6.33。

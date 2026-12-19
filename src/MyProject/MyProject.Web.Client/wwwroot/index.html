@@ -30,7 +30,8 @@
     <!-- 這個瀏覽器成功啟動過，就不顯示載入卡片的「第一次開啟需要下載程式」；剛登出時卡片改說「已登出，正在回到登入頁…」（0.10.35 起）。放在 head，卡片畫出來前就決定好。 -->
     <script src="js/loading-hint.js"></script>
 
-    <link href="https://fonts.googleapis.com/css?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Sharp|Material+Icons+Round|Material+Icons+Two+Tone" rel="stylesheet" />
+    <!-- Material Icons（classic）字型放在站台裡（0.10.78 起），不連 fonts.googleapis.com：不能連外網時第一次開頁不會卡到逾時。 -->
+    <link rel="stylesheet" href="lib/material-icons/material-icons.css" />
 </head>
 
 <body>
@@ -51,8 +52,8 @@
                 <p class="app-loading-hint">第一次開啟需要下載程式，之後會更快</p>
                 <!-- 啟動失敗（離線第一次開、檔案被手改導致完整性驗證失敗、瀏覽器不支援…）時卡片不會被取代：30 秒後才浮現這句（純 CSS，app.css 的 .app-loading-stuck）。 -->
                 <p class="app-loading-stuck">若一直停在這個畫面，請重新整理；仍然無法開啟請聯絡系統管理員。</p>
-                <!-- 瀏覽器關掉 JIT（例如 Edge 的增強安全性）時 js/app-start.js 加上 app-boot-jitless（0.10.61 起）：立刻顯示這句，取代上面三句。 -->
-                <p class="app-loading-jitless">這個瀏覽器的「增強安全性」擋住了系統程式，所以無法開啟。請點網址列左邊的「不安全」或鎖頭圖示，關閉「增強此網站的安全性」，再重新整理。仍然無法開啟請聯絡系統管理員。</p>
+                <!-- 瀏覽器回報不支援 WASM 例外處理時（0.10.78 起的建置不再需要它，只剩舊版執行環境或不支援的瀏覽器）js/app-start.js 加上 app-boot-jitless：立刻顯示這句，取代上面三句。 -->
+                <p class="app-loading-jitless">這個瀏覽器無法執行系統程式。請更新至 64 位元最新版 Edge 或 Chrome，再重新整理；仍無法開啟請聯絡系統管理員。</p>
             </div>
         </div>
     </div>

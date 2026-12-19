@@ -54,15 +54,15 @@ public sealed class LoadingAndStatusPageTests : ComponentTestBase
     }
 
     /// <summary>
-    /// 瀏覽器關掉 JIT 時（0.10.61 起；例如 Edge 的「增強您在網路上的安全性」套用在不常去的網站），WebAssembly 由直譯器執行、
-    /// 不支援 .NET 11 用到的例外處理（exnref），永遠啟動不了。卡片要立刻說明原因與處理步驟，不是 30 秒後才說「請重新整理」（重新整理沒用）。
+    /// 舊版執行環境或不支援的瀏覽器仍可能回報 WASM 例外處理（exnref）錯誤（0.10.61 起顯示提示）。
+    /// 0.10.78 起的建置不要求使用者關閉瀏覽器安全性；真的無法啟動時引導更新 64 位元瀏覽器或聯絡管理員，不是 30 秒後才說「請重新整理」。
     /// 這個錯誤是未處理的 Promise 拒絕，所以 app-start.js 要另外監聽 unhandledrejection。
     /// </summary>
     [Fact]
-    public void LoadingCard_WhenTheBrowserDisablesJit_ShouldExplainHowToFixIt()
+    public void LoadingCard_WhenWasmExceptionHandlingIsUnsupported_ShouldExplainHowToGetHelp()
     {
         var app = Regex.Match(IndexHtml, "<div id=\"app\">(?<content>[\\s\\S]*?)</div>\\s*<script", RegexOptions.None).Groups["content"].Value;
-        Assert.Matches("class=\"app-loading-jitless\"[^>]*>[^<]*增強安全性[^<]*重新整理", app);
+        Assert.Matches("class=\"app-loading-jitless\"[^>]*>[^<]*64 位元[^<]*系統管理員", app);
 
         Assert.Matches(@"\.app-loading-jitless\s*\{[^}]*display:\s*none", AppCss);
         Assert.Matches(@"\.app-boot-jitless\s+\.app-loading-jitless\s*\{[^}]*display:\s*block", AppCss);
@@ -76,6 +76,18 @@ public sealed class LoadingAndStatusPageTests : ComponentTestBase
         Assert.Contains("doesn't support WASM exception handling", script, StringComparison.Ordinal);
         Assert.Contains("exnref", script, StringComparison.Ordinal);
         Assert.Contains("classList.add('app-boot-jitless')", script, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 0.10.78 起：Edge 的「增強您在網路上的安全性」對不常去的網站關掉 JIT（第一次開系統的電腦最常遇到），
+    /// WASM 直譯器不支援 exnref；前端必須改用 JavaScript 例外處理才開得起來，SIMD 維持啟用。實機驗證見 scripts/e2e/jitless.mjs。
+    /// </summary>
+    [Fact]
+    public void ClientProject_ShouldNotRequireWasmExceptionHandling()
+    {
+        var project = File.ReadAllText(Path.Combine(SourceTree.Client, "MyProject.Web.Client.csproj"));
+        Assert.Contains("<WasmEnableExceptionHandling>false</WasmEnableExceptionHandling>", project, StringComparison.Ordinal);
+        Assert.Contains("<WasmEnableSIMD>true</WasmEnableSIMD>", project, StringComparison.Ordinal);
     }
 
     [Fact]

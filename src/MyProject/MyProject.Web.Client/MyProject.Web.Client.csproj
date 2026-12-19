@@ -35,6 +35,15 @@
     <EventSourceSupport>false</EventSourceSupport>
     <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
     <!--
+      相容瀏覽器關掉 JIT 的情況（0.10.78 起）：Edge 的「增強您在網路上的安全性」預設套用在不常去的網站（第一次開系統的電腦最常遇到），
+      會關掉 JIT、改用 WASM 直譯器，而直譯器不支援 .NET 11 預設的 WASM 例外處理（exnref），前端會停在載入卡片。
+      例外改由 JavaScript 處理（不要求 exnref），C# 的 try/catch 照常運作；使用者不必關閉瀏覽器的安全性。
+      ⚠️ 需要 wasm-tools 工作負載重新連結執行環境（建置機執行 dotnet workload install wasm-tools；部署主機不需要）。
+      SIMD 明確維持啟用，避免跟著例外處理開關改變 SDK 預設值。實機驗證見 scripts/e2e/jitless.mjs。
+    -->
+    <WasmEnableExceptionHandling>false</WasmEnableExceptionHandling>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <!--
       .NET 11 SDK 的 BL0014（for 迴圈變數被 lambda 捕捉）分析器在 Layout/ClientNavMenu.razor 的 BuildRenderTree 丟 NullReferenceException
       （AD0001，被 TreatWarningsAsErrors 升級成錯誤）；把那個檔的 @for 改成 foreach 就不會，但找不到確切的觸發寫法（0.10.14 實測）。
       目前四個 @for（ClientNavMenu、ClientSidebarMenuNode、ExceptionAiAnalysisModal、TokenUsageView）都沒有在 lambda 裡用到迴圈變數（人工確認）。

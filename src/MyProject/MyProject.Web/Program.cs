@@ -411,14 +411,21 @@ namespace MyProject.Web
                 app.Services.GetRequiredService<ExceptionContextAccessor>().Clear();
 
                 #region 註冊中介軟體
+                // 自動轉 https 與 HSTS 由同一個開關控制（0.10.78 起，Security:RedirectToHttps，預設 false）：
+                // 關閉時 http 與 https 各自都能開；開啟前要確認 https 憑證有效，否則用 http 開的人被轉過去也打不開（見 SecuritySettings）。
+                var redirectToHttps = app.Services.GetRequiredService<IOptions<SecuritySettings>>().Value.RedirectToHttps;
+
                 // Configure the HTTP request pipeline.
                 if (!app.Environment.IsDevelopment())
                 {
                     // 未處理的例外：API 回 500 ApiResult；其他（Google 登入的導向端點）把追蹤碼放進網址導到前端的 /Error?trace=…，
                     // 雙站台時導到 ClientSettings:BaseUrl 的錯誤頁。見 ErrorPageRedirect。
                     app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = ErrorPageRedirect.HandleAsync });
-                    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-                    app.UseHsts();
+                    if (redirectToHttps)
+                    {
+                        // HSTS 預設 30 天，只在 https 回應送出（瀏覽器對 localhost 與 IP 不採用），see https://aka.ms/aspnetcore-hsts.
+                        app.UseHsts();
+                    }
                 }
 
                 app.UseConfiguredForwardedHeaders();
@@ -432,7 +439,10 @@ namespace MyProject.Web
                 // API 路徑上沒有本文的錯誤狀態碼（找不到路由、方法不符…）補上 ApiResult（0.10.10 起；0.10.9 以前是重跑成 /not-found 頁）。
                 // 有本文的錯誤（JWT 的 401/403 事件、ApiExceptionFilter、ApiValidationFilter、HasPermissionAttribute、限流的 OnRejected）不受影響。
                 app.UseApiStatusCodePages();
-                app.UseHttpsRedirection();
+                if (redirectToHttps)
+                {
+                    app.UseHttpsRedirection();
+                }
 
                 app.UseConfiguredLocalization();
 

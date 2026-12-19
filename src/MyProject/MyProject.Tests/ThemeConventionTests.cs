@@ -62,7 +62,7 @@ public sealed class ThemeConventionTests
             "MyProject.Web.Client.styles.css",
             "_content/AntDesign/css/ant-design-blazor.css",
             "\"theme.css\"",
-            "fonts.googleapis.com/css?family=Material+Icons",
+            "lib/material-icons/material-icons.css",
         ];
 
         var positions = expectedOrder.Select(marker => (Marker: marker, Index: content.IndexOf(marker, StringComparison.Ordinal))).ToList();
