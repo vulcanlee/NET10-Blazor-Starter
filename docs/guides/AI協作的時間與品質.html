@@ -1,0 +1,441 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 協作的時間與品質</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f7f9; --border: #dfe2e6;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #e6e8eb;
+  --accent: #1f5fae; --note-bg: #fff8e6; --note-border: #f2a600; --ok-bg: #eaf7ef; --ok-border: #2f9e55;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-n: #b8bec6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #222426; --border: #3a3d41;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #33363a;
+    --accent: #6aa8f0; --note-bg: #2b2616; --note-border: #d28e05; --ok-bg: #18291e; --ok-border: #3fae66;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-n: #5b6168;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.75; font-size: 16px; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 24px 80px; }
+h1 { font-size: 30px; margin: 0 0 4px; }
+h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+h3 { font-size: 18px; margin: 28px 0 8px; }
+.meta { color: var(--text-secondary); font-size: 14px; }
+a { color: var(--accent); }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.92em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+blockquote { margin: 12px 0; padding: 12px 16px; background: var(--surface-2); border-left: 4px solid var(--series-n); white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-2); }
+.rules td:first-child { white-space: nowrap; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.summary { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.tile b { display: block; font-size: 26px; line-height: 1.3; }
+.tile span { color: var(--text-secondary); font-size: 14px; }
+.note { background: var(--note-bg); border-left: 4px solid var(--note-border); padding: 10px 14px; margin: 12px 0; }
+.ok { background: var(--ok-bg); border-left: 4px solid var(--ok-border); padding: 10px 14px; margin: 12px 0; }
+.toc ol { margin: 4px 0; }
+figure { margin: 16px 0; }
+figcaption { color: var(--text-secondary); font-size: 14px; }
+svg { width: 100%; height: auto; display: block; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .axis { fill: var(--text-secondary); font-size: 12px; }
+svg .lbl { fill: var(--text-primary); font-size: 13px; }
+svg .val { fill: var(--text-primary); font-size: 12px; }
+svg .s1 { fill: var(--series-1); } svg .s2 { fill: var(--series-2); } svg .s3 { fill: var(--series-3); } svg .s4 { fill: var(--series-4); } svg .sn { fill: var(--series-n); }
+svg [data-tip]:hover, svg [data-tip]:focus { opacity: 0.8; outline: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; color: var(--text-secondary); margin: 4px 0 8px; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sw.s1 { background: var(--series-1); } .sw.s2 { background: var(--series-2); } .sw.s3 { background: var(--series-3); } .sw.s4 { background: var(--series-4); } .sw.sn { background: var(--series-n); }
+details { margin: 8px 0; } summary { cursor: pointer; color: var(--accent); }
+.tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 13px; padding: 4px 8px; border-radius: 4px; display: none; z-index: 10; }
+.pending { color: var(--text-secondary); font-style: italic; }
+/* 流程圖 */
+.flow { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 16px 0; }
+.flow .node { border: 2px solid var(--series-1); border-radius: 8px; padding: 8px 14px; max-width: 620px; width: 100%; text-align: center; background: var(--surface-1); }
+.flow .node.start { border-radius: 24px; background: var(--surface-2); }
+.flow .node.dec { border-style: dashed; border-color: var(--series-2); text-align: left; }
+.flow .node.dec .q { font-weight: bold; display: block; text-align: center; }
+.flow .node small { display: block; color: var(--text-secondary); }
+.flow .arr { color: var(--text-secondary); font-size: 18px; line-height: 1.4; }
+.flows { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.chat { border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; margin: 10px 0; }
+.chat p { margin: 6px 0; }
+.chat .u::before { content: "你："; font-weight: bold; color: var(--accent); }
+.chat .a::before { content: "AI："; font-weight: bold; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>AI 協作的時間與品質</h1>
+<p class="meta">文件版本 1.0｜建立日期 2026/12/19｜系統版本 0.10.79（本次只改文件與規則，不升版）｜規則本文在 <code>CLAUDE.md</code>／<code>AGENTS.md</code>「請求的處理流程」</p>
+
+<div class="summary">
+<p><b>一句話：</b>每個請求的時間，大約四成花在「驗證」（品質關卡、實機回歸、其他建置與測試），而且品質關卡常常一個請求跑好幾次；真正改程式與改文件的動作只占幾個百分點。新的規則把<b>完整驗證集中在請求做完時跑一次</b>、<b>實機回歸只在改到畫面相關的地方時跑</b>、<b>大部分文件累積幾次再一起整理</b>，並讓你可以說「快速模式」把花時間的驗證延後，做完幾個需求後再說「補做延後的工作」一次補齊。</p>
+<div class="tiles">
+<div class="tile"><b>33 分</b><span>過去 56 個請求平均的 AI 工作時間（中位數 23.9 分）</span></div>
+<div class="tile"><b>42%</b><span>花在驗證的比例（778 分鐘）</span></div>
+<div class="tile"><b>1.46 次</b><span>品質關卡每個請求平均跑幾次；23 個請求跑了 2 次以上</span></div>
+<div class="tile"><b>47%</b><span>三個隨機 commit 重放：新規則比舊規則少花的驗證與文件時間</span></div>
+</div>
+</div>
+
+<nav class="toc"><b>目錄</b>
+<ol>
+<li><a href="#s1">起因：你的提問</a></li>
+<li><a href="#s2">時間花在哪裡（過去紀錄的分析）</a></li>
+<li><a href="#s3">為什麼要做這些事、有什麼好處</a></li>
+<li><a href="#s4">我的分析與建議</a></li>
+<li><a href="#s5">問答與決定</a></li>
+<li><a href="#s6">新的規則</a></li>
+<li><a href="#s7">流程圖</a></li>
+<li><a href="#s8">量測：隨機三個 commit 重放</a></li>
+<li><a href="#s9">改善結果與取捨</a></li>
+<li><a href="#s10">以後怎麼用（口令、延後與補做、提出修正建議）</a></li>
+<li><a href="#s11">限制與注意事項</a></li>
+<li><a href="#s12">本次請求的耗時</a></li>
+</ol></nav>
+
+<h2 id="s1">1. 起因：你的提問</h2>
+<p>前一個請求（修正發佈流程、0.10.79）做到一半時，你看到預計還要 30 分鐘，先問了一句：</p>
+<blockquote>這些工作都很花時間，可以平行或多 agent 來處理嗎?</blockquote>
+<p>我當時的回答重點：瓶頸在這台電腦的 CPU，品質關卡與發佈每一輪都會吃滿所有核心，同時跑好幾輪或開好幾個 agent 只會互相搶資源；而且那次要驗證的是<b>偶發</b>的問題，同時跑會改變要測的條件。能平行的是「驗證進行時先寫好文件草稿」，以及「最後不必再跑一次完整品質關卡」。</p>
+<p>那個請求提交之後，你提出這次的請求（2026/12/19 11:25，全文）：</p>
+<blockquote>測試 最近，我發現當我每次提出一個需求。 請你幫忙來做修改的時候 也許是新的需求或者是有問題要進行修正 每一個這樣的請求似乎都要花掉快20分鐘以上的時間。 有些時候，我就在觀察。 其實修改程式與理解需求，這一塊并沒有花很多時間 那麼花最多的時間是在哪幾塊 為什麼又要做這些事情呢 若每一次請求。 都要做這些所有的事情會得到什麼好處。 是不是有些工作，我可以手動的方式，請a i你幫我來做 而不用你每次自動來處理 又或者是可以在 請求發生了幾次之後再來。 執行這樣的一些檢查或驗證的工作。 我對這塊的理解以及想法并沒有很多 所以需要請你幫我來思考，我要怎麼樣來 讓我的工作在一定的時間內可以請你幫忙多做一些事情。 當然，并不是要你做出的事情寫出的程式碼以及系統品質不是很好，甚至於改完之後卻不能用 在時間效率與品質上要怎麼樣可以有一個均衡的做法 若我覺得這樣可行。 我要怎麼告訴你 以後不管在哪一臺電腦 隻要我切換到 這個倉庫之後。 就會依照我們等一下討論的結果來執行。 而不用我在不同電腦。 切換到同一個倉庫的時候。 我都還要反覆再跟你來進行討論。 這樣是有可能做得到的嗎 若有不清楚的地方 需要反覆與我提問討論 直到完全理解我的需求與目的。</blockquote>
+<p>歸納成五個問題：(1) 時間花在哪裡；(2) 為什麼要做、好處是什麼；(3) 哪些可以改成手動要求或累積幾次再做；(4) 怎麼在時間與品質之間取得平衡；(5) 怎麼讓任何一台電腦切到這個倉庫都照同一套規則做。</p>
+
+<h2 id="s2">2. 時間花在哪裡（過去紀錄的分析）</h2>
+<h3>方法</h3>
+<ul>
+<li>資料來源：這台電腦上本倉庫的 Claude Code 對話紀錄（9 份，2026/11/28～12/19）。每一筆工具呼叫都有時間戳記，可以算出每個呼叫從送出到結果回來花了多久。</li>
+<li>以「你送出一則訊息」到「下一則訊息」切成一個請求，共 123 個；只取 5 分鐘以上、而且不是大部分時間都在等你回答的 56 個請求。中間超過 10 分鐘完全沒有動作的空檔（例如你離開）不算。</li>
+<li>依指令內容分類：跑 <code>Invoke-QualityGate.ps1</code> 算「品質關卡」、跑 <code>scripts/e2e/</code> 腳本算「實機回歸」、其他 <code>dotnet build／test／publish／format</code> 算「其他建置與測試」、改 <code>docs/</code> 或 <code>.md</code> 算「改文件」、改其他檔案算「改程式」、等你回答問題算另外一類、其餘的讀檔、搜尋、試驗算「查程式碼、調查與實驗」；沒有任何工具在跑的時間算「思考與撰寫」（包含構思程式與撰寫文件內容）。同一秒有兩類重疊時只算一類（驗證優先）。</li>
+<li>分析腳本與原始數字留在當次工作階段的暫存區，沒有放進倉庫（數字可以照上面的方法重算）。</li>
+</ul>
+<figure>
+<div class="legend"><span><i class="sw s1"></i>驗證（品質關卡、實機回歸、其他建置與測試）</span><span><i class="sw sn"></i>其他工作</span></div><svg viewBox="0 0 640 246" role="img" aria-labelledby="c1t"><title id="c1t">各類工作占 AI 工作時間的分鐘數</title><line class="grid" x1="150" x2="150" y1="4" y2="218"/><text class="axis" x="150" y="234" text-anchor="middle">0</text><line class="grid" x1="216.66666666666666" x2="216.66666666666666" y1="4" y2="218"/><text class="axis" x="216.66666666666666" y="234" text-anchor="middle">100</text><line class="grid" x1="283.3333333333333" x2="283.3333333333333" y1="4" y2="218"/><text class="axis" x="283.3333333333333" y="234" text-anchor="middle">200</text><line class="grid" x1="350" x2="350" y1="4" y2="218"/><text class="axis" x="350" y="234" text-anchor="middle">300</text><line class="grid" x1="416.66666666666663" x2="416.66666666666663" y1="4" y2="218"/><text class="axis" x="416.66666666666663" y="234" text-anchor="middle">400</text><line class="grid" x1="483.33333333333337" x2="483.33333333333337" y1="4" y2="218"/><text class="axis" x="483.33333333333337" y="234" text-anchor="middle">500</text><line class="grid" x1="550" x2="550" y1="4" y2="218"/><text class="axis" x="550" y="234" text-anchor="middle">600</text><text class="lbl" x="142" y="27" text-anchor="end">查程式碼、調查與實驗</text><path class="sn" d="M150,13h367.3333333333333a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-367.3333333333333z" data-tip="查程式碼、調查與實驗：557 分鐘（30.1%）" tabindex="0"/><text class="val" x="527.3333333333333" y="27">557 分（30.1%）</text><text class="lbl" x="142" y="57" text-anchor="end">思考與撰寫</text><path class="sn" d="M150,43h266.66666666666663a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-266.66666666666663z" data-tip="思考與撰寫：406 分鐘（21.9%）" tabindex="0"/><text class="val" x="426.66666666666663" y="57">406 分（21.9%）</text><text class="lbl" x="142" y="87" text-anchor="end">品質關卡</text><path class="s1" d="M150,73h197.33333333333331a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-197.33333333333331z" data-tip="品質關卡：302 分鐘（16.3%）" tabindex="0"/><text class="val" x="357.3333333333333" y="87">302 分（16.3%）</text><text class="lbl" x="142" y="117" text-anchor="end">實機回歸</text><path class="s1" d="M150,103h182.66666666666666a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-182.66666666666666z" data-tip="實機回歸：280 分鐘（15.1%）" tabindex="0"/><text class="val" x="342.66666666666663" y="117">280 分（15.1%）</text><text class="lbl" x="142" y="147" text-anchor="end">其他建置與測試</text><path class="s1" d="M150,133h126.66666666666666a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-126.66666666666666z" data-tip="其他建置與測試：196 分鐘（10.6%）" tabindex="0"/><text class="val" x="286.66666666666663" y="147">196 分（10.6%）</text><text class="lbl" x="142" y="177" text-anchor="end">改文件</text><path class="sn" d="M150,163h34a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-34z" data-tip="改文件：57 分鐘（3.1%）" tabindex="0"/><text class="val" x="194" y="177">57 分（3.1%）</text><text class="lbl" x="142" y="207" text-anchor="end">改程式</text><path class="sn" d="M150,193h31.333333333333336a4,4 0 0 1 4,4v12a4,4 0 0 1 -4,4h-31.333333333333336z" data-tip="改程式：53 分鐘（2.9%）" tabindex="0"/><text class="val" x="191.33333333333334" y="207">53 分（2.9%）</text></svg>
+<figcaption>圖 1｜56 個請求、共 30.8 小時 AI 工作時間（不含等你回答的時間）的分布，橫軸單位是分鐘。滑鼠移到長條上可看數值。</figcaption>
+</figure>
+<details><summary>圖 1 的表格</summary>
+<table><thead><tr><th>類別</th><th>分鐘</th><th>占比</th></tr></thead><tbody>
+<tr><td>查程式碼、調查與實驗</td><td class="num">557</td><td class="num">30.1%</td></tr>
+<tr><td>思考與撰寫</td><td class="num">406</td><td class="num">21.9%</td></tr>
+<tr><td>品質關卡</td><td class="num">302</td><td class="num">16.3%</td></tr>
+<tr><td>實機回歸</td><td class="num">280</td><td class="num">15.1%</td></tr>
+<tr><td>其他建置與測試</td><td class="num">196</td><td class="num">10.6%</td></tr>
+<tr><td>改文件（工具動作本身）</td><td class="num">57</td><td class="num">3.1%</td></tr>
+<tr><td>改程式（工具動作本身）</td><td class="num">53</td><td class="num">2.9%</td></tr>
+<tr><td>提交與推送</td><td class="num">1</td><td class="num">0.1%</td></tr>
+</tbody></table>
+<p>另有等你回答問題的時間 439 分鐘，不列入上表。</p>
+</details>
+<figure>
+<svg viewBox="0 0 640 228" role="img" aria-labelledby="c2t"><title id="c2t">請求耗時的分布</title><line class="grid" x1="56" x2="616" y1="198" y2="198"/><text class="axis" x="50" y="202" text-anchor="end">0</text><line class="grid" x1="56" x2="616" y1="164" y2="164"/><text class="axis" x="50" y="168" text-anchor="end">5</text><line class="grid" x1="56" x2="616" y1="130" y2="130"/><text class="axis" x="50" y="134" text-anchor="end">10</text><line class="grid" x1="56" x2="616" y1="96" y2="96"/><text class="axis" x="50" y="100" text-anchor="end">15</text><line class="grid" x1="56" x2="616" y1="62" y2="62"/><text class="axis" x="50" y="66" text-anchor="end">20</text><line class="grid" x1="56" x2="616" y1="28" y2="28"/><text class="axis" x="50" y="32" text-anchor="end">25</text><path class="s1" d="M98,198v-145.6a4,4 0 0 1 4,-4h48a4,4 0 0 1 4,4v145.6z" data-tip="5～15 分：22 個請求" tabindex="0"/><text class="val" x="126" y="42.400000000000006" text-anchor="middle">22</text><text class="lbl" x="126" y="216" text-anchor="middle">5～15 分</text><path class="s1" d="M238,198v-84.4a4,4 0 0 1 4,-4h48a4,4 0 0 1 4,4v84.4z" data-tip="15～30 分：13 個請求" tabindex="0"/><text class="val" x="266" y="103.6" text-anchor="middle">13</text><text class="lbl" x="266" y="216" text-anchor="middle">15～30 分</text><path class="s1" d="M378,198v-84.4a4,4 0 0 1 4,-4h48a4,4 0 0 1 4,4v84.4z" data-tip="30～60 分：13 個請求" tabindex="0"/><text class="val" x="406" y="103.6" text-anchor="middle">13</text><text class="lbl" x="406" y="216" text-anchor="middle">30～60 分</text><path class="s1" d="M518,198v-50.4a4,4 0 0 1 4,-4h48a4,4 0 0 1 4,4v50.4z" data-tip="60 分以上：8 個請求" tabindex="0"/><text class="val" x="546" y="137.6" text-anchor="middle">8</text><text class="lbl" x="546" y="216" text-anchor="middle">60 分以上</text><text class="axis" x="56" y="12">請求數</text></svg>
+<figcaption>圖 2｜每個請求的 AI 工作時間分布：中位數 23.9 分鐘，有 8 個請求超過一小時。</figcaption>
+</figure>
+
+<h3>看到的事實</h3>
+<ul>
+<li><b>驗證占最大塊</b>：品質關卡、實機回歸、其他建置與測試合計 778 分鐘、42%。每個請求的中位數是 38.3%。</li>
+<li><b>品質關卡會重跑</b>：平均每個請求跑 1.46 次，23／56 個請求跑了 2 次以上（第一次沒過，修完再跑一次完整的）。最極端的是 12/18 的「http 與 https 第一次開啟都不失敗」：149 分鐘裡品質關卡跑了 11 次共 39 分鐘、實機回歸 35 分鐘、其他建置與測試 35 分鐘。</li>
+<li><b>文件動得多</b>：過去 26 個有升版的 commit，平均每個改 51.6 個檔案，其中 22.3 個是文件（43%）。改文件的「動作」只占 3%，但構思文件內容的時間算在「思考與撰寫」裡；以「第一次改文件到最後一次」量，有改 3 份以上文件的請求，文件階段的中位數約 13 分鐘（這個數字可能包含中間穿插的程式修正，是上限）。</li>
+<li><b>查程式碼與調查最多</b>（30%）：這是理解需求、找原因必要的部分，但也包含「發現範圍外的問題就一路查下去」。例如 0.10.79 那次，查發佈偶發失敗的原因花了超過 1 小時，而那不是你當次要求的事。</li>
+</ul>
+
+<h2 id="s3">3. 為什麼要做這些事、有什麼好處</h2>
+<table>
+<thead><tr><th>工作</th><th>每次耗時</th><th>為什麼要做</th><th>實際抓到過的問題</th></tr></thead>
+<tbody>
+<tr><td>品質關卡<br><code>Invoke-QualityGate.ps1</code></td><td>約 6 分鐘（建置 40～55 秒、格式 67 秒、測試與覆蓋率 3～3.5 分、弱點掃描 20 秒）</td><td>專案沒有 CI，這是唯一的自動把關。近 4,000 個測試裡大量是<b>守門測試</b>，保護 CLAUDE.md 那些「不要改壞」的規則。</td><td>0.10.79：新設定檔的註解寫了專案代號，被腳手架守門測試擋下；改一行程式卻讓另一頁的慣例被破壞這類問題，只有跑全部測試才看得到。</td></tr>
+<tr><td>實機回歸<br><code>scripts/e2e/</code></td><td><code>smoke-routes</code> 約 2.5 分；相關腳本 3～10 分；全部 24 分</td><td>用真瀏覽器操作畫面。單元測試看不到畫面沒重畫、按鈕按不到、版面擋住這類問題。</td><td>0.10.65：公告與提示詞存檔後清單沒有重畫（「設為作用中」按不到），是實機回歸發現的。</td></tr>
+<tr><td>同步文件</td><td>約 13 分鐘（中位數）</td><td>文件與程式一致；操作說明隨網站發佈給使用者看；變更紀錄記下為什麼這樣改。</td><td>文件落後時，下次改同一塊的人（或 AI）會照舊文件做錯。</td></tr>
+<tr><td>範圍外的問題</td><td>不一定，最長超過 1 小時</td><td>沒有規定，是 AI 自己的判斷。你認為很重要：可能影響系統品質或效能。</td><td>0.10.79 的發佈偶發失敗（MSBuild 節點重用），就是在別的請求中發現的。</td></tr>
+</tbody>
+</table>
+<p>結論：這些工作<b>都有價值</b>，問題不是「要不要做」，而是「什麼時候做、做幾次」：品質關卡跑一次就夠的不要跑三次；只改後端時不必開瀏覽器；文件可以幾個請求合併寫一次。</p>
+
+<h2 id="s4">4. 我的分析與建議（當時的回答）</h2>
+<p>先說結論：你的觀察是對的。寫程式和理解需求通常只占 3～5 分鐘，大部分時間花在「驗證」和「同步文件」，而且其中有不少是可以調整的。這個設定也可以做到「換任何一台電腦、切到這個倉庫就照同一套規則做」。</p>
+<p>當時列出的五項耗時（品質關卡、品質關卡重跑、實機回歸、同步文件、範圍外問題追到底），並說明最後一項是我自己的問題：「發現範圍外的事情時，我沒先問你就一路查下去。這不是規定要求的，最該先改。」</p>
+<p>調整方向：</p>
+<ol>
+<li>改程式的過程中只跑相關的測試（1～2 分鐘），完整的品質關卡在最後只跑一次。</li>
+<li>實機回歸依改的內容決定：只改後端、腳本或文件時不跑瀏覽器；全部跑改成你要求、或升級套件／SDK 時才做。</li>
+<li>可以累積幾次再驗證：連續幾個小需求時，你說「先不要驗證」，最後說「全部驗證」再一次跑完。</li>
+<li>範圍外的問題先回報、問你。</li>
+<li>規則寫進 <b>CLAUDE.md／AGENTS.md</b>：它們跟著倉庫走，任何電腦 clone 下來都會照做。AI 的「記憶」只存在這台電腦，換電腦就沒有了，所以不能放那裡。</li>
+</ol>
+
+<h2 id="s5">5. 問答與決定</h2>
+<h3>第一輪（11:26 提問，11:33 回答）</h3>
+<table>
+<thead><tr><th>問題</th><th>選項</th><th>你的回答</th></tr></thead>
+<tbody>
+<tr><td>完整的品質關卡（約 6 分鐘）什麼時候跑？</td><td>請求做完時跑一次（建議）／說 commit 時才跑／維持現狀</td><td><b>請求做完時跑一次</b></td></tr>
+<tr><td>實機回歸怎麼決定要不要跑？</td><td>依異動內容決定（建議）／全部改成你要求才跑／維持現狀</td><td><b>依異動內容決定</b></td></tr>
+<tr><td>文件同步怎麼處理？</td><td>照舊但精簡（建議）／累積幾次再一起整理／維持現狀</td><td><b>累積幾次再一起整理</b></td></tr>
+<tr><td>做的過程中發現範圍外的問題怎麼處理？</td><td>先回報、問你（建議，最多約 10 分鐘確認）／嚴重的才自己處理／照現在：查到底</td><td>自行輸入（全文如下）</td></tr>
+</tbody>
+</table>
+<blockquote>1 這次提出請你要做的事情 從我一開始送出的提示詞。 到你提出的建議和我們之間的對答 以及你的處理過程到最終結果。 例如速度是否有變得比較快等等。 也許你可以使用某一個commit來做測試。 整個過程做法，以及改善結果都要寫成1個文件記錄在docs目錄下。 這個文件產生html格式。 若是有圖表流程的方面。 內容也在這個文件詳細說明 讓我日後可以清楚遇到類似問題的時候該如何來進行修正與與你討論 我也可以透過這份報告觀察到以後做事情的時候 若時間很久 或品質不佳的時候。 該如何提出修正建議 對于你提到的這句話 "最後一項是我自己的問題：發現範圍外的事情時，我沒先問你就一路查下去。這不是規定要求的，最該先改。" 若通常這樣的過程不會花費很久的時間例如3分鐘左右。 那我覺得就保留下來。 若需要超過7-8分鐘以上。 我覺得就由你的建議最先改來處理。 畢竟找出此次請求范圍以外的問題 我覺得也是蠻重要的。 因為也許這個問題會造成系統的品質或執行效能不佳。</blockquote>
+
+<h3>第二輪（11:34 提問，11:37 回答）</h3>
+<table>
+<thead><tr><th>問題</th><th>選項</th><th>你的回答</th></tr></thead>
+<tbody>
+<tr><td>「累積幾次再整理」的範圍：三類文件當次就改——(1) 守門測試會擋的（例如新增頁面要有操作說明與手冊章節）、(2) CLAUDE.md／AGENTS.md 的規則、(3) <code>appsettings.json</code> 的版本號；其餘累積在倉庫裡的清單檔，你說「整理文件」時一次補齊。這樣可以嗎？</td><td>可以，這三類當次改（建議，累積到 5 筆時提醒）／可以，但不要提醒／連操作說明也累積</td><td><b>可以，這三類當次改</b>（因此既有頁面的操作說明與手冊調整也是當次改）</td></tr>
+<tr><td>範圍外問題的時間上限要設多少？（你說約 3 分鐘的照查、超過 7～8 分鐘就先問）</td><td>5 分鐘（建議）／8 分鐘</td><td><b>5 分鐘</b></td></tr>
+<tr><td>「改善前後的速度比較」怎麼量？</td><td>用過去的 commit 重放（建議）／下一個真實需求開始計時／兩者都做</td><td>自行輸入：「3 但是過去的 commit 重放，可以隨機挑選三個分別來測試」→ <b>兩者都做，重放隨機挑三個 commit</b></td></tr>
+<tr><td>HTML 報告放在哪裡？</td><td>docs/guides/（建議）／docs/operations/</td><td><b>docs/guides/</b></td></tr>
+</tbody>
+</table>
+
+<h3>第一次計畫被退回（11:40）</h3>
+<p>我把計畫送給你確認時，你補充了一個需求（全文）：</p>
+<blockquote>若有些工作會比較花時間。 當我提出一個請求的時候 我要怎麼告訴ai在這個請求處理過程中，不需要處理這一個工作。 那究竟有哪些工作是我可以決定告訴ai當我提出一個請求的時候暫時可以不處理 也許我一次處理完3個需求之後。 我再來告訴ai把剛剛最花時間的工作請他一次來做處理。 不知道這樣的想法是否可行 那麼，我又該怎麼跟a i來進行交談與交代，這些想法與做法呢？ 可以的話幫我寫在文件上 不行的話，也要在文件上看，我說明</blockquote>
+<p>可行。計畫補上了「可延後工作表」、口令（「這次先不要：…」「快速模式」「補做延後的工作」）、不能延後的工作與原因，見<a href="#s10">第 10 節</a>。</p>
+
+<h3>第三輪（11:41 提問，11:42 回答）</h3>
+<table>
+<thead><tr><th>問題</th><th>選項</th><th>你的回答</th></tr></thead>
+<tbody>
+<tr><td>延後驗證的請求，如果你在補做之前就說「commit / merge / push」，要怎麼處理？</td><td>可以 commit，push 前先提醒（建議）／commit 與 push 都照做／補做前不 push</td><td><b>可以 commit，push 前先提醒</b></td></tr>
+</tbody>
+</table>
+<p>11:42 計畫核准，開始實作。</p>
+
+<h2 id="s6">6. 新的規則</h2>
+<p>規則本文寫在 <code>CLAUDE.md</code> 與 <code>AGENTS.md</code> 的「請求的處理流程」（兩檔內容相同）。這兩個檔案在倉庫裡，<b>commit 並 push 之後</b>，任何一台電腦 pull 下來、在這個倉庫開 Claude Code（或其他讀 AGENTS.md 的 AI 工具），都會照這套規則做，不必再討論一次。</p>
+<table class="rules">
+<thead><tr><th>項目</th><th>以前</th><th>現在</th></tr></thead>
+<tbody>
+<tr><td>品質關卡</td><td>提交前跑；過程中常跑好幾次</td><td>修改過程只跑<b>相關測試</b>；<b>請求做完、回報前跑一次</b>完整關卡。沒過時只重跑失敗與受影響的測試，修正動到其他專案的程式才重跑完整關卡。回報後到 commit 之間沒再改就不再跑。</td></tr>
+<tr><td>實機回歸</td><td><code>smoke-routes</code> 每次都跑；共用元件、外框、登入、API 連線、資料存取層等大範圍異動全部跑（24 分鐘）</td><td>改到前端、路由、權限或登入、前端呼叫的 API 時才跑：<code>smoke-routes</code>＋對照表的相關腳本。只改後端內部、腳本、測試或文件時不跑。全部跑只在你要求（「全面回歸」）或套件、SDK 升級時；其他大範圍異動在回報裡建議何時跑。</td></tr>
+<tr><td>文件</td><td>每次都同步所有相關文件（變更紀錄、速查表、索引、各文件版本欄位、指南）</td><td>當次只改三類：守門測試會擋的與隨網站發佈的操作說明（含手冊）、CLAUDE.md／AGENTS.md、版本號。其餘寫一筆到 <code>docs/changelog/待整理.md</code>，累積到 5 筆時提醒；你說「整理文件」時一次補齊。</td></tr>
+<tr><td>範圍外的問題</td><td>沒有規定，常常查到底</td><td>3 分鐘內查得完的照常處理；<b>5 分鐘還沒結論就停下</b>，先完成原本的請求，回報時說明已知狀況並問你要不要繼續。</td></tr>
+<tr><td>回報</td><td>沒有固定附耗時</td><td>每次回報列出各階段的大約時間，同時寫進待整理清單那一筆。</td></tr>
+<tr><td>延後</td><td>沒有這個選項</td><td>你可以說「這次先不要：品質關卡／實機回歸」或「快速模式」；之後說「補做延後的工作」一次補齊。未驗證的 commit 標「（未驗證）」，push 前先提醒。</td></tr>
+</tbody>
+</table>
+<p>沒有改變的規則：有建置內容才 Patch +1、只改文件不升版；不會自動 commit；文件 UTF-8 含 BOM；其他程式慣例與守門測試照舊。</p>
+
+<h2 id="s7">7. 流程圖</h2>
+<h3>流程一：一般請求</h3>
+<div class="flow">
+<div class="node start">你提出請求</div><div class="arr">↓</div>
+<div class="node">理解需求<small>不清楚就先問（不能省略）</small></div><div class="arr">↓</div>
+<div class="node">修改程式＋跑<b>相關測試</b><small>只跑改到的那部分與相關的守門測試，約 1～2 分鐘</small></div><div class="arr">↓</div>
+<div class="node dec"><span class="q">途中發現範圍外的問題？</span>3 分鐘內查得完 → 照常處理<br>5 分鐘還沒結論 → 停下、記下已知狀況，回報時問你</div><div class="arr">↓</div>
+<div class="node dec"><span class="q">你說了「快速模式」或「這次先不要：…」？</span>是 → 跳過被延後的項目，待整理清單那一筆標「未驗證」<br>否 → 繼續下一步</div><div class="arr">↓</div>
+<div class="node"><b>品質關卡一次</b><small>沒過：修正後只重跑失敗與受影響的測試</small></div><div class="arr">↓</div>
+<div class="node dec"><span class="q">改到前端、路由、權限或登入、前端呼叫的 API？</span>是 → <code>smoke-routes</code>＋對照表的相關腳本（套件或 SDK 升級時全部）<br>否 → 不跑實機回歸</div><div class="arr">↓</div>
+<div class="node">改當次要改的文件<small>操作說明與手冊（守門測試會擋的）、CLAUDE.md／AGENTS.md、版本號</small></div><div class="arr">↓</div>
+<div class="node">在 <code>docs/changelog/待整理.md</code> 加一筆<small>改到的範圍、驗證狀態、要補的文件、耗時</small></div><div class="arr">↓</div>
+<div class="node start">回報（附各階段耗時；清單滿 5 筆時提醒「整理文件」）<small>不會自動 commit</small></div>
+</div>
+
+<h3>流程二：快速模式做幾個需求，再一次補做</h3>
+<div class="flow">
+<div class="node start">「快速模式：需求 1」</div><div class="arr">↓</div>
+<div class="node">理解、修改、相關測試、版本號<small>清單第 1 筆：未驗證（延後：品質關卡、實機回歸、操作說明）</small></div><div class="arr">↓</div>
+<div class="node start">「快速模式：需求 2」、「快速模式：需求 3」</div><div class="arr">↓</div>
+<div class="node">同上，清單第 2、3 筆：未驗證</div><div class="arr">↓</div>
+<div class="node start">「補做延後的工作」</div><div class="arr">↓</div>
+<div class="node">合併三筆改到的檔案<small>補寫延後的操作說明與手冊</small></div><div class="arr">↓</div>
+<div class="node"><b>品質關卡一次</b>＋三筆合起來的相關實機回歸</div><div class="arr">↓</div>
+<div class="node dec"><span class="q">有失敗？</span>是 → 依失敗的測試找出是哪一筆造成的，修正，只重跑失敗與受影響的<br>否 → 三筆標「已驗證」</div><div class="arr">↓</div>
+<div class="node">整理文件（見流程三），回報</div>
+</div>
+
+<h3>流程三：整理文件</h3>
+<div class="flow">
+<div class="node start">「整理文件」（或清單滿 5 筆時的提醒）</div><div class="arr">↓</div>
+<div class="node dec"><span class="q">清單裡還有「未驗證」的？</span>是 → 先補做（流程二），讓文件反映最後的程式<br>否 → 繼續</div><div class="arr">↓</div>
+<div class="node">依各筆「要補的文件」補齊<small>變更紀錄（可合併成一篇）、速查表、索引、各文件的版本欄位、指南</small></div><div class="arr">↓</div>
+<div class="node">刪掉已整理的那幾筆</div><div class="arr">↓</div>
+<div class="node">文件編碼檢查與讀文件的守門測試<small>只改文件時不必跑實機回歸</small></div><div class="arr">↓</div>
+<div class="node start">回報</div>
+</div>
+
+<h2 id="s8">8. 量測：隨機三個 commit 重放</h2>
+<h3>抽樣</h3>
+<ul>
+<li>候選：2026/12/10 之後、不是合併、有升版（有建置內容）的 commit，共 26 個。</li>
+<li>抽法：亂數種子 <code>20261219</code>（mulberry32 產生器＋Fisher-Yates 洗牌），取前三個：第 17、25、15 個候選。</li>
+<li>抽中：<code>413a14d7</code>（12/12，連不上伺服器時的連線狀態列，41 個檔案）、<code>4e4431a3</code>（12/10，弱點修補與套件更新，11 個檔案）、<code>c25e1901</code>（12/13，按鈕與視窗的「處理中」、上傳進度，42 個檔案）。剛好是兩個改畫面、一個升級套件。</li>
+</ul>
+<h3>怎麼比</h3>
+<p>寫程式那段沒辦法重做，但「驗證」可以在獨立的資料夾（git worktree）裡對當時的程式重跑並實際計時。每個 commit：</p>
+<table class="rules">
+<thead><tr><th>項目</th><th>舊規則</th><th>新規則</th><th>數字來源</th></tr></thead>
+<tbody>
+<tr><td>品質關卡</td><td>實測一次 × 過去平均每個請求跑的次數 1.46</td><td>實測一次</td><td>實測＋歷史平均</td></tr>
+<tr><td>相關測試</td><td>不另外跑</td><td>該 commit 改到的測試類別，用 <code>--filter</code> 跑</td><td>實測</td></tr>
+<tr><td>實機回歸</td><td>兩個改畫面的 commit 都動到共用元件或 API 連線，屬舊規則的「大範圍」→ 全部（當時有的 17 支）；套件升級 → 全部</td><td>改畫面的 → <code>smoke-routes</code>＋對照表相關的幾支；套件升級 → 全部（新規則也全部跑）</td><td>實測（舊 commit 沒有一次跑多支的工具，從目前倉庫複製 <code>Invoke-E2ERegression.ps1</code> 過去，只為了計時）</td></tr>
+<tr><td>文件</td><td>文件階段中位數約 13 分鐘</td><td>只算當次要改的（操作說明、手冊、版本號、清單一筆），依比例估算</td><td><b>估算</b>（依過去紀錄）</td></tr>
+</tbody>
+</table>
+<h3>結果</h3>
+<figure>
+<div class="legend"><span><i class="sw s1"></i>品質關卡</span><span><i class="sw s2"></i>實機回歸</span><span><i class="sw s3"></i>文件</span><span><i class="sw s4"></i>相關測試</span></div><svg viewBox="0 0 660 270" role="img" aria-labelledby="c3t"><title id="c3t">三個 commit 在舊規則與新規則下的驗證與文件耗時</title><line class="grid" x1="190" x2="190" y1="4" y2="240"/><text class="axis" x="190" y="256" text-anchor="middle">0</text><line class="grid" x1="266" x2="266" y1="4" y2="240"/><text class="axis" x="266" y="256" text-anchor="middle">10</text><line class="grid" x1="342" x2="342" y1="4" y2="240"/><text class="axis" x="342" y="256" text-anchor="middle">20</text><line class="grid" x1="418" x2="418" y1="4" y2="240"/><text class="axis" x="418" y="256" text-anchor="middle">30</text><line class="grid" x1="494" x2="494" y1="4" y2="240"/><text class="axis" x="494" y="256" text-anchor="middle">40</text><line class="grid" x1="570" x2="570" y1="4" y2="240"/><text class="axis" x="570" y="256" text-anchor="middle">50</text><text class="lbl" x="182" y="29" text-anchor="end">413a14d7 連線狀態列　舊規則</text><rect class="s1" x="190" y="13" width="69.0144" height="24" data-tip="413a14d7 連線狀態列 舊規則｜品質關卡：9.3 分" tabindex="0"/><rect class="s2" x="261.0144" y="13" width="163.93333333333334" height="24" data-tip="413a14d7 連線狀態列 舊規則｜實機回歸：21.8 分" tabindex="0"/><path class="s3" d="M426.94773333333336,13h93.28a4,4 0 0 1 4,4v16a4,4 0 0 1 -4,4h-93.28z" data-tip="413a14d7 連線狀態列 舊規則｜文件：12.8 分" tabindex="0"/><text class="val" x="530.2277333333334" y="29">44 分</text><text class="lbl" x="182" y="63" text-anchor="end">新規則</text><rect class="s1" x="190" y="47" width="46.64" height="24" data-tip="413a14d7 連線狀態列 新規則｜品質關卡：6.4 分" tabindex="0"/><rect class="s2" x="238.64" y="47" width="36.379999999999995" height="24" data-tip="413a14d7 連線狀態列 新規則｜實機回歸：5 分" tabindex="0"/><rect class="s3" x="277.02" y="47" width="45.656470588235294" height="24" data-tip="413a14d7 連線狀態列 新規則｜文件：6.3 分" tabindex="0"/><path class="s4" d="M324.67647058823525,47h6.7666666666666675a4,4 0 0 1 4,4v16a4,4 0 0 1 -4,4h-6.7666666666666675z" data-tip="413a14d7 連線狀態列 新規則｜相關測試：1.4 分" tabindex="0"/><text class="val" x="341.4431372549019" y="63">19.1 分</text><text class="lbl" x="182" y="111" text-anchor="end">c25e1901 處理中狀態　舊規則</text><rect class="s1" x="190" y="95" width="59.767733333333325" height="24" data-tip="c25e1901 處理中狀態 舊規則｜品質關卡：8.1 分" tabindex="0"/><rect class="s2" x="251.76773333333333" y="95" width="169.38" height="24" data-tip="c25e1901 處理中狀態 舊規則｜實機回歸：22.6 分" tabindex="0"/><path class="s3" d="M423.14773333333335,95h93.28a4,4 0 0 1 4,4v16a4,4 0 0 1 -4,4h-93.28z" data-tip="c25e1901 處理中狀態 舊規則｜文件：12.8 分" tabindex="0"/><text class="val" x="526.4277333333333" y="111">43.5 分</text><text class="lbl" x="182" y="145" text-anchor="end">新規則</text><rect class="s1" x="190" y="129" width="40.306666666666665" height="24" data-tip="c25e1901 處理中狀態 新規則｜品質關卡：5.6 分" tabindex="0"/><rect class="s2" x="232.30666666666667" y="129" width="49.17333333333333" height="24" data-tip="c25e1901 處理中狀態 新規則｜實機回歸：6.7 分" tabindex="0"/><rect class="s3" x="283.48" y="129" width="47.291428571428575" height="24" data-tip="c25e1901 處理中狀態 新規則｜文件：6.5 分" tabindex="0"/><path class="s4" d="M332.7714285714286,129h4.904666666666667a4,4 0 0 1 4,4v16a4,4 0 0 1 -4,4h-4.904666666666667z" data-tip="c25e1901 處理中狀態 新規則｜相關測試：1.2 分" tabindex="0"/><text class="val" x="347.6760952380953" y="145">20 分</text><text class="lbl" x="182" y="193" text-anchor="end">4e4431a3 套件更新　舊規則</text><rect class="s1" x="190" y="177" width="59.028" height="24" data-tip="4e4431a3 套件更新 舊規則｜品質關卡：8 分" tabindex="0"/><rect class="s2" x="251.028" y="177" width="166.65666666666667" height="24" data-tip="4e4431a3 套件更新 舊規則｜實機回歸：22.2 分" tabindex="0"/><path class="s3" d="M419.68466666666666,177h93.28a4,4 0 0 1 4,4v16a4,4 0 0 1 -4,4h-93.28z" data-tip="4e4431a3 套件更新 舊規則｜文件：12.8 分" tabindex="0"/><text class="val" x="522.9646666666666" y="193">43 分</text><text class="lbl" x="182" y="227" text-anchor="end">新規則</text><rect class="s1" x="190" y="211" width="39.8" height="24" data-tip="4e4431a3 套件更新 新規則｜品質關卡：5.5 分" tabindex="0"/><rect class="s2" x="231.8" y="211" width="166.65666666666667" height="24" data-tip="4e4431a3 套件更新 新規則｜實機回歸：22.2 分" tabindex="0"/><rect class="s3" x="400.4566666666667" y="211" width="5.6000000000000005" height="24" data-tip="4e4431a3 套件更新 新規則｜文件：1 分" tabindex="0"/><path class="s4" d="M408.05666666666673,211h3.6733333333333333a3.6733333333333333,3.6733333333333333 0 0 1 3.6733333333333333,3.6733333333333333v16.653333333333332a3.6733333333333333,3.6733333333333333 0 0 1 -3.6733333333333333,3.6733333333333333h-3.6733333333333333z" data-tip="4e4431a3 套件更新 新規則｜相關測試：1 分" tabindex="0"/><text class="val" x="421.4033333333334" y="227">29.7 分</text></svg>
+<figcaption>圖 3｜三個 commit 在舊規則與新規則下，驗證與文件的耗時（分鐘）。滑鼠移到各段可看數值。</figcaption>
+</figure>
+<details><summary>圖 3 的表格</summary>
+<table><thead><tr><th>commit</th><th>規則</th><th>品質關卡</th><th>實機回歸</th><th>文件</th><th>相關測試</th><th>合計</th></tr></thead><tbody><tr><td>413a14d7 連線狀態列</td><td>舊</td><td class="num">9.3</td><td class="num">21.8</td><td class="num">12.8</td><td class="num">0</td><td class="num"><b>44</b></td></tr><tr><td></td><td>新</td><td class="num">6.4</td><td class="num">5</td><td class="num">6.3</td><td class="num">1.4</td><td class="num"><b>19.1</b></td></tr><tr><td>c25e1901 處理中狀態</td><td>舊</td><td class="num">8.1</td><td class="num">22.6</td><td class="num">12.8</td><td class="num">0</td><td class="num"><b>43.5</b></td></tr><tr><td></td><td>新</td><td class="num">5.6</td><td class="num">6.7</td><td class="num">6.5</td><td class="num">1.2</td><td class="num"><b>20</b></td></tr><tr><td>4e4431a3 套件更新</td><td>舊</td><td class="num">8</td><td class="num">22.2</td><td class="num">12.8</td><td class="num">0</td><td class="num"><b>43</b></td></tr><tr><td></td><td>新</td><td class="num">5.5</td><td class="num">22.2</td><td class="num">1</td><td class="num">1</td><td class="num"><b>29.7</b></td></tr></tbody></table>
+</details>
+
+<h3>讀圖的方式</h3>
+<ul>
+<li><b>實測</b>：品質關卡（三個 commit 都通過：6.4 分、5.6 分、5.5 分）、相關測試（23 秒 194 個、10 秒 22 個；圖上另外加計建置時間，所以是 1～1.5 分）、兩個改畫面 commit 的實機回歸（全部 17 支：21.8 分、22.6 分；新規則：5 分、6.7 分，都含建置、同時跑 3 支）。</li>
+<li><b>以歷史紀錄推算</b>：舊規則的品質關卡＝實測一次 × 過去平均每個請求跑的 1.46 次。</li>
+<li><b>估算</b>：文件。舊規則用過去紀錄的文件階段中位數 12.8 分；新規則只算當次要改的文件（操作說明與手冊）占該 commit 全部文件的比例，再加 1 分鐘（版本號與清單一筆）。套件更新 <code>4e4431a3</code> 兩邊都跑全部實機回歸，取另外兩個 commit 實測的平均 22.2 分。</li>
+<li>舊 commit 搭配目前倉庫的回歸執行工具，跑全部時 <code>413a14d7</code> 有 3 支、<code>c25e1901</code> 有 1 支失敗；新規則那一輪 <code>c25e1901</code> 的 m03-crud、m07-ops 也各有 1 項失敗（第一輪 m07-ops 是通過的）。這是舊 commit 的腳本搭配目前的執行工具與環境時的不穩定，只影響通過與否，不影響計時比較；正式使用時失敗會先修正。</li>
+<li>新規則挑的腳本：<code>413a14d7</code>：smoke-routes、m02-shell、m03-crud；<code>c25e1901</code>：smoke-routes、m03-crud、m04-projects、m07-ops（依 e2e README 的對照表）。</li>
+</ul>
+
+<h2 id="s9">9. 改善結果與取捨</h2>
+
+<h3>速度</h3>
+<div class="ok">
+<p>三個 commit 的驗證與文件時間合計：<b>舊規則 130.5 分 → 新規則 68.8 分</b>，少了 47%。</p>
+<p>改畫面的請求（兩個）平均每個：<b>43.7 分 → 19.5 分</b>。省最多的是實機回歸（全部 22.2 分 → 相關的幾支約 5.9 分）、品質關卡不重跑（8.5 分 → 5.8 分）、文件（12.8 分 → 約 6 分）。</p>
+<p>升級套件的請求省得最少（43 分 → 29.7 分），只省在品質關卡不重跑與文件累積：套件升級影響範圍大，新規則一樣跑全部實機回歸，這是刻意保留的。</p>
+</div>
+<p>這只是驗證與文件這兩段；理解需求、查程式碼、思考與撰寫（過去占一半以上）不受影響，所以整個請求縮短的比例會比上面小。以過去平均每個請求 33 分來看，改畫面的請求大約可以少 24.2 分鐘。</p>
+<h3>快速模式（估算）</h3>
+<p>連續三個改畫面的小需求都用快速模式，最後再補做：每個需求只剩理解、修改、相關測試（約 1～1.5 分）與版本號；補做時品質關卡一次（約 5.8 分）、三個需求合起來的相關實機回歸（約 5.9～10 分）、文件合併整理一次（估算 15～20 分，變更紀錄可以合成一篇、索引與版本欄位只改一次）。和三個都照舊規則（驗證與文件約 3 × 43.7 ＝ 131.2 分）相比，大約省下一半以上；代價是補做之前，這三個需求都還沒經過完整驗證。</p>
+<h3>品質</h3>
+<p>新規則<b>沒有少做任何一種檢查</b>：每個請求做完時都跑完整品質關卡（近 4,000 個測試與所有守門測試），改到畫面時都跑實機回歸。少掉的是「重複跑」（品質關卡第二、三次）與「跟這次無關的」實機腳本。降低品質的情況只有你主動說延後的時候，而且延後的項目會記在清單上，直到補做。</p>
+<h3>放寬了什麼、風險怎麼補</h3>
+<table>
+<thead><tr><th>放寬的地方</th><th>可能的風險</th><th>怎麼補</th></tr></thead>
+<tbody>
+<tr><td>修改過程不跑完整品質關卡</td><td>中途改壞別處，到最後才知道</td><td>最後一定跑一次完整關卡才回報（除非你說延後）；相關測試仍然每次跑</td></tr>
+<tr><td>只改後端時不跑實機回歸</td><td>後端回應格式改變影響畫面</td><td>「前端呼叫的 API」也算要跑；API 合約另有整合測試在品質關卡裡</td></tr>
+<tr><td>大範圍異動不再自動全部跑</td><td>共用元件影響到沒想到的頁面</td><td>回報裡建議何時全部跑；你說「全面回歸」就跑；套件與 SDK 升級仍然全部跑</td></tr>
+<tr><td>文件累積</td><td>這段時間變更紀錄、速查表落後程式</td><td>操作說明與手冊仍當次改（給使用者看的不落後）；清單 5 筆提醒；清單跟著 commit，換電腦也看得到</td></tr>
+<tr><td>範圍外問題 5 分鐘就停</td><td>重要的問題晚處理</td><td>一定寫在回報裡並問你；3 分鐘內的照查</td></tr>
+<tr><td>快速模式（你決定時）</td><td>未驗證的程式被 commit 或 push</td><td>commit 訊息標「（未驗證）」；push 前列出未驗證的筆數並建議先補做，你說「照樣 push」才 push</td></tr>
+</tbody>
+</table>
+
+<h2 id="s10">10. 以後怎麼用</h2>
+<h3>10.1 哪些工作可以叫 AI 這次先不做</h3>
+<table>
+<thead><tr><th>工作</th><th>平常耗時</th><th>怎麼說</th><th>延後的風險</th></tr></thead>
+<tbody>
+<tr><td>完整品質關卡</td><td>約 6 分鐘</td><td>「這次先不要：品質關卡」</td><td>別處的測試被改壞，要到補做時才知道，而且要回頭找是哪個請求造成的</td></tr>
+<tr><td>實機回歸</td><td>2.5～10 分鐘</td><td>「這次先不要：實機回歸」</td><td>真瀏覽器才看得到的畫面問題晚發現</td></tr>
+<tr><td>操作說明與手冊（當次要改的文件）</td><td>3～5 分鐘</td><td>隨品質關卡一起延後</td><td>補做前品質關卡可能不過；網站上的說明暫時跟畫面不一致</td></tr>
+<tr><td>其他文件</td><td>約 13 分鐘</td><td>不用說，預設就累積</td><td>文件暫時落後程式</td></tr>
+<tr><td>範圍外問題的調查</td><td>不一定</td><td>「這次不要查範圍外的問題，只列出來」</td><td>問題晚處理</td></tr>
+</tbody>
+</table>
+<p><b>「快速模式」</b>＝前三項一起延後。</p>
+<div class="note"><b>不能延後的</b>（約 1～3 分鐘，少了改完可能根本不能用）：理解需求與必要的提問、程式能建置、改到那部分的相關測試、版本號、CLAUDE.md／AGENTS.md 的規則。就算你說「快速模式」，這幾項還是會做。</div>
+
+<h3>10.2 範例：一次做三個需求，最後再補做</h3>
+<div class="chat">
+<p class="u">快速模式：分類清單的匯出按鈕加上提示框</p>
+<p class="a">（改程式、跑相關測試、版本 +1）完成。相關測試通過。延後了品質關卡、實機回歸；待整理清單第 1 筆標「未驗證」。耗時：理解與修改 4 分、相關測試 1 分。</p>
+<p class="u">快速模式：團隊頁的搜尋框加上清除按鈕</p>
+<p class="a">完成，清單第 2 筆（未驗證）。耗時 5 分。</p>
+<p class="u">快速模式：專案清單每頁筆數改用共用設定</p>
+<p class="a">完成，清單第 3 筆（未驗證）。耗時 4 分。</p>
+<p class="u">補做延後的工作</p>
+<p class="a">合併三筆改到的檔案，補寫操作說明；品質關卡一次（6 分）通過；實機回歸跑 <code>smoke-routes</code>、<code>m03-crud</code>、<code>m04-projects</code>、<code>ux-tooltips</code>（約 5 分）通過；三筆標「已驗證」。接著整理文件：三筆合併寫一篇變更紀錄、更新速查表與索引（約 15 分），清單已清空。</p>
+<p class="u">commit / merge / push / delete local branch</p>
+</div>
+<p>同樣三個需求照舊規則：每個都跑品質關卡（平均 1.46 次）、實機回歸、同步文件；新做法把這三樣各合併成一次。補做時萬一失敗，AI 會依失敗的測試指出是哪一筆造成的，修正後只重跑失敗與受影響的。</p>
+
+<h3>10.3 還沒補做就要 commit 或 push</h3>
+<div class="chat">
+<p class="u">commit</p>
+<p class="a">已 commit，訊息標「（未驗證）」。</p>
+<p class="u">push</p>
+<p class="a">還有 2 筆未驗證（清單第 2、3 筆）。建議先說「補做延後的工作」再 push；要照樣推送請說「照樣 push」。</p>
+<p class="u">照樣 push</p>
+</div>
+
+<h3>10.4 口令總表</h3>
+<table>
+<thead><tr><th>你說</th><th>AI 會做</th></tr></thead>
+<tbody>
+<tr><td>（什麼都不說）</td><td>照「流程一」：相關測試、品質關卡一次、依異動內容決定實機回歸、當次要改的文件、清單加一筆、回報附耗時</td></tr>
+<tr><td>「這次先不要：品質關卡」</td><td>不跑完整品質關卡（相關測試照跑），清單那一筆標未驗證</td></tr>
+<tr><td>「這次先不要：實機回歸」</td><td>不跑實機回歸，清單那一筆標未驗證</td></tr>
+<tr><td>「快速模式」</td><td>品質關卡、實機回歸、操作說明與手冊一起延後</td></tr>
+<tr><td>「這次不要查範圍外的問題，只列出來」</td><td>發現範圍外的問題只記下來，在回報裡列出</td></tr>
+<tr><td>「補做延後的工作」</td><td>合併所有未驗證的請求，跑一次品質關卡與相關實機回歸，再整理文件</td></tr>
+<tr><td>「全部驗證」</td><td>只做驗證（不整理文件），清單標已驗證</td></tr>
+<tr><td>「整理文件」</td><td>先確認沒有未驗證的，再把清單裡要補的文件補齊，刪掉已整理的那幾筆</td></tr>
+<tr><td>「全面回歸」</td><td>實機回歸全部跑（<code>-All</code>，約 24 分鐘）</td></tr>
+<tr><td>「這次完整做」</td><td>照以前的完整流程：不延後，文件也當次全部同步</td></tr>
+<tr><td>「照樣 push」</td><td>有未驗證的 commit 也推送</td></tr>
+</tbody>
+</table>
+
+<h3>10.5 覺得太慢或品質不好時，怎麼提出修正建議</h3>
+<p>每次回報都會附各階段的耗時，例如：</p>
+<table>
+<thead><tr><th>理解與修改</th><th>相關測試</th><th>品質關卡</th><th>實機回歸</th><th>文件</th><th>合計</th></tr></thead>
+<tbody><tr><td class="num">6 分</td><td class="num">2 分</td><td class="num">12 分</td><td class="num">8 分</td><td class="num">3 分</td><td class="num">31 分</td></tr></tbody>
+</table>
+<p>先看哪一段特別長，再對照下表：</p>
+<table>
+<thead><tr><th>看到的狀況</th><th>可能的原因</th><th>可以這樣說</th></tr></thead>
+<tbody>
+<tr><td>品質關卡超過 6 分鐘</td><td>跑了不只一次（第一次沒過）</td><td>「品質關卡為什麼跑了兩次？第一次失敗的是什麼？」；常發生時：「把會讓品質關卡失敗的那類檢查（例如格式）加進相關測試，先在過程中跑」</td></tr>
+<tr><td>實機回歸很長</td><td>挑的腳本太多，或判定成大範圍</td><td>「這次只改了 OO，實機回歸只要跑 XX 就好」；要長期改：「把『改到 OO 只跑 XX』寫進 e2e README 的對照表」</td></tr>
+<tr><td>理解與修改很長</td><td>需求不夠明確、AI 在猜；或查了範圍外的問題</td><td>下次在請求裡寫清楚「要改哪一頁、改成什麼樣子、不要動哪裡」；「範圍外的問題這次不要查」</td></tr>
+<tr><td>文件很長</td><td>改到了很多頁面的操作說明與手冊</td><td>「這次快速模式」，或「操作說明之後整理時一起補」</td></tr>
+<tr><td>快速模式補做時常常失敗</td><td>延後太多筆、或改到共用的地方</td><td>「改到 Commons 或登入的請求不要用快速模式」，或少累積幾筆就補做</td></tr>
+<tr><td>交出去的東西不能用</td><td>相關測試沒涵蓋、或沒跑實機回歸</td><td>「改到 OO 的時候實機回歸一定要跑 XX」，請 AI 把它寫進規則；或「這次完整做」</td></tr>
+</tbody>
+</table>
+<p>要<b>永久</b>改變做法時，說「把這條規則寫進 CLAUDE.md：……」，AI 會同時改 <code>CLAUDE.md</code> 與 <code>AGENTS.md</code>。commit 並 push 之後，其他電腦 pull 下來就生效。</p>
+<p>要像這次一樣<b>重新檢討</b>時，可以說：「最近每個請求都很久，請用對話紀錄分析時間花在哪裡，並跟 docs/guides/AI協作的時間與品質.html 的結果比較」。</p>
+
+<h2 id="s11">11. 限制與注意事項</h2>
+<ul>
+<li><b>規則要 push 才會到其他電腦</b>：CLAUDE.md／AGENTS.md 與待整理清單都在倉庫裡，另一台電腦要先 pull。</li>
+<li><b>AI 的記憶不跨電腦</b>：<code>~/.claude</code> 底下的記憶只在這台電腦，所以規則一律寫在倉庫裡。</li>
+<li><b>過去紀錄只在這台電腦</b>：第 2 節的分析用的是這台電腦的對話紀錄；其他電腦上的請求沒有算進去。</li>
+<li><b>耗時是大約的</b>：回報的各階段時間是 AI 依工具執行時間估算，不是碼表；文件階段的時間在歷史分析裡可能包含中間穿插的程式修正。</li>
+<li><b>重放只量驗證與文件</b>：寫程式與理解需求的時間沒辦法重做，重放的比較只涵蓋驗證（實測）與文件（估算）。</li>
+<li><b>平行或多 agent 幫助有限</b>：建置、測試與實機回歸都吃同一台電腦的 CPU，同時跑會互相拖慢；實機回歸工具已經同時跑 3 支，再多容易逾時。</li>
+</ul>
+
+<h2 id="s12">12. 本次請求的耗時</h2>
+<p>這次是新規則第一次套用（只改文件與規則：沒有升版、不跑實機回歸、品質關卡在最後跑一次、變更紀錄與速查表延後到「整理文件」）。</p>
+<table><thead><tr><th>階段</th><th>時間</th><th>耗時</th><th>備註</th></tr></thead><tbody><tr><td>理解需求、分析與三輪問答（含等你回答約 13 分）</td><td>11:25～11:43</td><td class="num">18 分</td><td>前景</td></tr><tr><td>歷史紀錄分析、抽樣與重放準備</td><td>11:43～11:49</td><td class="num">約 5 分</td><td>前景</td></tr><tr><td>當次要改的文件：CLAUDE.md／AGENTS.md、待整理清單、e2e README、索引</td><td>11:45～11:50</td><td class="num">約 3 分</td><td>前景</td></tr><tr><td>HTML 報告撰寫、截圖檢查與修正</td><td>11:49～11:55、12:58～13:04</td><td class="num">約 11 分</td><td>前景</td></tr><tr><td>三個 commit 重放（只為這份報告的量測，平常的請求沒有這段）</td><td>11:44～12:58</td><td class="num">74 分</td><td>背景機器時間；前景在等</td></tr><tr><td>相關測試</td><td>—</td><td class="num">0 分</td><td>沒改程式</td></tr><tr><td>品質關卡（最後一次，3,914 個測試全過）</td><td>12:59～13:04</td><td class="num">5.6 分</td><td>背景</td></tr><tr><td>實機回歸</td><td>—</td><td class="num">0 分</td><td>只改文件與規則，依新規則不跑</td></tr></tbody></table><p>合計約 100 分鐘，其中 74 分鐘是為了量測而重放三個 commit 的機器時間（只有這次會有）。扣掉重放與等你回答，實際工作約 25 分鐘，其中驗證只有最後一次品質關卡；照以前的規則，這次還要寫變更紀錄、更新速查表與各文件的版本欄位（這些已記在待整理清單，等你說「整理文件」）。</p>
+
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+</div>
+<script>
+(() => {
+  const tip = document.getElementById('tip');
+  const show = (el, x, y) => { tip.textContent = el.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = (x + 12) + 'px'; tip.style.top = (y + 12) + 'px'; };
+  document.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mousemove', e => show(el, e.clientX, e.clientY));
+    el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    el.addEventListener('focus', () => { const r = el.getBoundingClientRect(); show(el, r.right, r.top); });
+    el.addEventListener('blur', () => { tip.style.display = 'none'; });
+  });
+})();
+</script>
+</body>
+</html>

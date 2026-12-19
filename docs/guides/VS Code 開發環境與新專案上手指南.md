@@ -1,8 +1,8 @@
 ﻿# VS Code 開發環境與新專案上手指南
 
-- 文件版本：3.27
+- 文件版本：3.28
 - 文件狀態：已實作
-- 現行系統版本：0.10.78
+- 現行系統版本：0.10.79
 - 首次實作版本：0.9.1
 - 最後核對日期：2026/12/19
 
@@ -134,7 +134,7 @@ dotnet run --project src/MyProject/MyProject.Web/MyProject.Web.csproj --launch-p
 | 檔案 | 作用 |
 |------|------|
 | `launch.json` | F5 偵錯設定。啟動 `src/MyProject/MyProject.Web/bin/Debug/net11.0/MyProject.Web.dll`（升級目標框架時這個路徑要跟著改），使用 **`https` profile**、自動開啟瀏覽器、`ASPNETCORE_ENVIRONMENT=Development` |
-| `tasks.json` | 提交前要跑的 `quality-gate`（品質關卡），以及單項任務 `build` / `format-check` / `test` / `docs-encoding` / `restore`（本專案沒有 CI，見 [§9](#9-更名後驗證清單)） |
+| `tasks.json` | 每個請求做完時跑一次的 `quality-gate`（品質關卡），以及單項任務 `build` / `format-check` / `test` / `docs-encoding` / `restore`（本專案沒有 CI，見 [§9](#9-更名後驗證清單)） |
 | `settings.json` | Markdown 預設存成 **UTF-8 含 BOM**（對應本專案不變量）、隱藏 `bin`/`obj`、指定預設方案檔 |
 | `extensions.json` | 建議安裝的擴充套件清單 |
 
