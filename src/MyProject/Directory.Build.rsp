@@ -1,0 +1,8 @@
+﻿# MSBuild 自動讀取的命令列參數（0.10.79 起）：dotnet build／test／publish 從本目錄以下的專案或方案建置時都會套用。
+#
+# 不重用建置節點：MSBuild 預設讓工作節點在建置結束後常駐約 15 分鐘，下一次建置直接沿用；節點裡的專案快取不分路徑大小寫，
+# 用不同大小寫的路徑接著建置（例如磁碟上是 C:\Vulcan\GitHub、終端機打 C:\Vulcan\Github；PowerShell 會換成磁碟上的大小寫）時，
+# 同一次建置裡有的專案沿用舊的大小寫，同一個專案被當成兩個各建置一次。前端發佈會重新連結 WASM 執行環境、另跑一次巢狀發佈，
+# 兩次的前端檔名指紋就可能對不上，被 Web 專案的 VerifyFrontendIndexHtml 擋下（偶發）。
+# 代價：每次建置多花幾秒啟動節點。FrontendPublishConventionTests 守門。⚠️ 不要拿掉。
+-nodeReuse:false
