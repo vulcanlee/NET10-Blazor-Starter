@@ -148,9 +148,9 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 
 ## 回歸要跑哪幾支 ⚠️
 
-改完程式後的實機回歸**只跑跟這次異動相關的腳本**，每支各用一台全新主機（`Start-E2EHost.ps1` 的隔離資料夾）：改到下表哪一列，就跑那一列的腳本；`smoke-routes.mjs` 每次都跑。修正後重跑只跑失敗的與受修正影響的腳本，不必整輪重來。用 `pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts <腳本,…>` 跑（見上方「執行」），預設同時跑 3 支。
+實機回歸**依異動內容決定**（`CLAUDE.md`「請求的處理流程」）：改到前端（`MyProject.Web.Client`）、路由、權限或登入、前端呼叫的 API 時，跑 `smoke-routes.mjs` 加上下表對應那一列的腳本；只改後端內部、腳本、測試或文件時不跑。每支各用一台全新主機（`Start-E2EHost.ps1` 的隔離資料夾）。修正後重跑只跑失敗的與受修正影響的腳本，不必整輪重來。用 `pwsh ./scripts/Invoke-E2ERegression.ps1 -Scripts <腳本,…>` 跑（見上方「執行」），預設同時跑 3 支。
 
-只有大範圍或高風險的異動才全部跑（`-All`）：`Commons/` 裡被多頁共用的元件、外框與版面、登入與權限、API 用戶端與連線、資料存取層、套件或 SDK 升級。挑了哪幾支、為什麼，寫在變更紀錄的「驗證」段。
+全部跑（`-All`，約 24 分鐘）只在使用者要求（「全面回歸」）或套件、SDK 升級時；`Commons/` 裡被多頁共用的元件、外框與版面、登入與權限、API 用戶端與連線、資料存取層這類大範圍異動，先跑相關的幾支，並在回報裡建議何時全部跑。挑了哪幾支、為什麼，寫在 `docs/changelog/待整理.md` 那一筆。
 
 「全部」是一般主機就能跑的 20 支：`smoke-routes`、`m01-tokens`、`m02-shell`、`m03-crud`、`m04-projects`、`m05-admin`、`m06-ops`、`m07-ops`、`m09-auth`、`explore-auth`、`explore-edge`、`explore-input`、`explore-lists`、`explore-ops`、`explore-perm`、`ux-data-freshness`、`ux-loading-pages`、`ux-tooltips`、`browser-reports`、`client-diagnostics`（腳本裡依耗時由長到短排，最久的先開始）。不在裡面的：
 - 要真的 AI 模型：`m06-ai`、`m08-agents`、`system-reports`（R13）。
@@ -160,7 +160,7 @@ pwsh ./scripts/Start-E2EHost.ps1 -SupportPassword '<暫時密碼>'
 
 | 改到的地方 | 要跑的腳本 |
 |---|---|
-| 每次都跑 | `smoke-routes.mjs` |
+| 改到前端、路由、權限或登入、前端呼叫的 API 時必跑 | `smoke-routes.mjs` |
 | 外框、選單、頂欄、通知與公告橫幅、操作說明窗、個人資料 | `m02-shell.mjs` |
 | 分類、團隊，以及清單的共用寫法（搜尋、排序、分頁、顯示已刪除、匯出） | `m03-crud.mjs`、`explore-lists.mjs` |
 | 專案、附件上傳與下載 | `m04-projects.mjs` |
