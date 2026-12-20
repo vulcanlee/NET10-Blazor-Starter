@@ -1,10 +1,10 @@
 ﻿# changelog — 變更紀錄
 
-- 文件版本：6.169
+- 文件版本：6.170
 - 文件狀態：維護中
-- 現行系統版本：0.10.79
+- 現行系統版本：0.10.80
 - 首次實作版本：0.4.23
-- 最後核對日期：2026/12/19
+- 最後核對日期：2026/12/20
 
 本目錄收納改版與變更紀錄。每篇對應一次功能或機制異動，標題含版本號；能力現況以 [prd/](../prd/README.md) 為準。
 
@@ -12,6 +12,7 @@
 
 | 變更（版本）| 文件 |
 |------|------|
+| 套件升級：SQLite 原生程式庫 3.53.4 → 3.55.0（`MyProject.AccessDatas` 直接參考固定版本）、MailKit 4.18.2 → 5.1.1（不再帶入 BouncyCastle）、Markdig 1.7.1、QRCoder 1.10.0；PDFsharp 帶入的 Pkcs 弱點改由 `MyProject.Tests` 直接參考修補版；PDF 套件替代品調查後維持 PDFsharp-MigraDoc 6.2.4；與升級前逐項對照，功能一致、效能沒有慢 10% 以上（0.10.80） | [2026-12-20-套件升級SQLite與MailKit5](2026-12-20-套件升級SQLite與MailKit5.md) |
 | 請求的時間與品質取得平衡（不升版）：品質關卡在請求做完時跑一次、實機回歸依異動內容、大部分文件累積到「整理文件」時補齊（新增待整理清單）、範圍外問題 5 分鐘上限、回報附耗時；可說「快速模式」延後、「補做延後的工作」一次補齊；隨機重放三個 commit，驗證與文件時間少 47% | [2026-12-19-請求的時間與品質.md](2026-12-19-請求的時間與品質.md) |
 | 路徑大小寫不同也能第一次發佈成功：`src/MyProject/Directory.Build.rsp` 設 `-nodeReuse:false`（關閉 MSBuild 節點重用）；磁碟上是 `C:\Vulcan\GitHub`、終端機打 `C:\Vulcan\Github` 時，品質關卡後直接發佈不再偶發「前端檔名指紋對不上」（0.10.79） | [2026-12-19-路徑大小寫不同也能發佈](2026-12-19-路徑大小寫不同也能發佈.md) |
 | 用 http 或 https、第一次開都不會失敗：前端建置改用 JavaScript 處理例外（`WasmEnableExceptionHandling=false`，Edge 增強安全性關掉 JIT 時也能啟動，新增 `scripts/e2e/jitless.mjs`）；自動轉 https 與 HSTS 改由 `Security:RedirectToHttps` 控制、預設關閉；Material Icons 字型自帶、不再連 Google Fonts；新增連線問題排查手冊、部署清單「http 與 https」（0.10.78） | [2026-12-19-http與https首次開啟相容性](2026-12-19-http與https首次開啟相容性.md) |
