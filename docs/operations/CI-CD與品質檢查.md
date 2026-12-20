@@ -1,10 +1,10 @@
 ﻿# CI-CD 與品質檢查
 
-- 文件版本：1.24
+- 文件版本：1.25
 - 文件狀態：已實作（本機品質關卡）
-- 現行系統版本：0.10.76
+- 現行系統版本：0.10.80
 - 首次實作版本：0.2.8
-- 最後核對日期：2026/12/17
+- 最後核對日期：2026/12/20
 
 > ⚠️ **腳手架沒有 CI。** 原本的 GitHub Actions 工作流程已於 **2026-09-20** 移除，repo 根目錄沒有 `.github/` 資料夾。
 > **沒有任何機制會自動擋下違規**，品質關卡全靠提交前在本機執行 `scripts/Invoke-QualityGate.ps1`（0.9.89 起，見 §1）。
@@ -153,6 +153,7 @@ $stale = @($allowed | Where-Object { $found -notcontains $_ })        # 非空 �
 > 允許清單不需變動。
 > 2026-10-13 起 `MimeKit` 遞移帶入的 `System.Security.Cryptography.Pkcs` 10.0.0 出現弱點諮詢，
 > 0.9.126 以直接參考修補版處理，允許清單仍不需變動（見 §4.3）；0.9.164 起 MimeKit 4.18.2 改相依修補版，直接參考已移除。
+> 0.10.80 起 `MailKit` 5.1.1 改相依 `MimeKit.Core`，不再帶入 `BouncyCastle.Cryptography` 與較新的 Pkcs；`PDFsharp-MigraDoc` 帶入的舊版 Pkcs 因此露出來，處置見 §4.6。
 
 它與 restore/build 階段的 `NU1903` 稽核警告仍是兩條獨立路徑。
 
@@ -208,6 +209,10 @@ AntDesign 改用預覽版 `1.6.3-dotnet11.rc3`（唯一替 net11.0 編譯的版�
 0.10.55 另把 ASP.NET Core／EF Core（含 Redis 快取）升到 11.0.1、QRCoder 1.9.0、Microsoft.NET.Test.Sdk 18.13.0、coverlet.collector 10.1.1、xunit.runner.visualstudio 4.0.2；
 `MailKit` 5.x（主版號升級，只多 IMAP 功能）與 `AntDesign`（還沒有 .NET 11 正式版）維持不變。見[變更紀錄](../changelog/2026-12-10-弱點修補與套件更新.md)。
 
+0.10.80 升 `MailKit` 5.1.1（5.1.1 是安全修正版、4.x 停止維護、不再相依 BouncyCastle；程式只補 `using MailKit;`）、`Markdig` 1.7.1、`QRCoder` 1.10.0，並以直接參考把 SQLite 原生程式庫固定在 3.55.0（EF Core 只要求 `>= 3.53.4`，不直接參考就停在 3.53.4）。
+`PDFsharp-MigraDoc` 仍停在 6.2.4：同一次調查了替代品，不需要商業授權又被大量使用的只有 6.2.4 本身與無頭瀏覽器轉 PDF（`Microsoft.Playwright`），使用者決定維持；6.2.4 出現修不了的問題時，備案是 Playwright 把報告 HTML 轉成 PDF。
+兩版逐項對照的結果見 [套件升級測試報告](../migration/測試報告/套件升級-SQLite3.55與MailKit5.md)。
+
 ### 4.5 已解決：GHSA-jhxf-6qff-p2jg（0.10.55）
 
 | 項目 | 內容 |
@@ -218,6 +223,16 @@ AntDesign 改用預覽版 `1.6.3-dotnet11.rc3`（唯一替 net11.0 編譯的版�
 | 為何升主套件不夠 | JwtBearer 11.0.1 仍相依 IdentityModel 8.19.2；IdentityModel 最新 8.25.0 也仍相依 10.0.2 |
 | 處置 | `Directory.Packages.props` 加 `Microsoft.Bcl.Cryptography` 11.0.1，由 `MyProject.Web.csproj` **直接參考**覆蓋（同 §4.3 的做法，不啟用全域 `CentralPackageTransitivePinningEnabled`）；同時把 ASP.NET Core／EF Core 升到 11.0.1。部署主機的執行環境也要升到 11.0.1 以上 |
 | 移除條件 | IdentityModel 改相依 `>= 10.0.16` 或 `11.0.1` 之後，`PackageVersion` 與 `PackageReference` 一起拿掉 |
+
+### 4.6 已解決：PDFsharp 帶入的 Pkcs 8.0.1（0.10.80）
+
+| 項目 | 內容 |
+|------|------|
+| 套件 | `System.Security.Cryptography.Pkcs` 8.0.1（同 §4.3 的兩則諮詢 GHSA-2fmv-rv2c-59x7、GHSA-846f-f764-76mx） |
+| 引入來源 | `PDFsharp-MigraDoc` 6.2.4 **遞移**引入。以前 `MailKit` 4 → `MimeKit` 4 帶入的較新版本把它蓋過；0.10.80 升 `MailKit` 5.1.1（改相依 `MimeKit.Core`）後露出來 |
+| 受影響的專案 | 只有 `MyProject.Tests`。`MyProject.Web` 用的是 ASP.NET Core 共用框架內建的 Pkcs，在 Web 直接參考套件版反而報 `NU1510`（NuGet 會剪掉這個參考） |
+| 處置 | `Directory.Packages.props` 加 `System.Security.Cryptography.Pkcs` 11.0.1，由 `MyProject.Tests.csproj` **直接參考**覆蓋 |
+| 移除條件 | `PDFsharp-MigraDoc` 改相依 Pkcs `>= 8.0.2`（或不再相依）之後，`PackageVersion` 與 `PackageReference` 一起拿掉 |
 
 ---
 

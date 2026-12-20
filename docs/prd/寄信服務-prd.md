@@ -1,10 +1,10 @@
 ﻿# 寄信服務 PRD
 
-- 文件版本：1.16
+- 文件版本：1.17
 - 文件狀態：已實作
-- 現行系統版本：0.10.76
+- 現行系統版本：0.10.80
 - 首次實作版本：0.9.59
-- 最後核對日期：2026/12/17
+- 最後核對日期：2026/12/20
 
 ## 一、目標與範圍
 
@@ -131,7 +131,7 @@
 - 崩潰（不是正常關機）時，記憶體交接區裡還沒存進資料庫的那幾毫秒的信會遺失；正常關機時會先存進資料庫。
 - 系統健康監控的測試信直接寄出（`EmailTestService` → `IEmailSender`），不經佇列、不記寄信紀錄。
 - 不支援 CC／BCC、多收件者（附件 0.10.40 起支援，上限 8 MB，見 §4.3）。
-- 套件相依：0.9.126～0.9.163 曾由 `MyProject.Web` 直接參考修補版 `System.Security.Cryptography.Pkcs` 10.0.13，覆蓋 `MimeKit` 遞移帶入的弱點版；0.9.164 升到 `MailKit` 4.18.2（`MimeKit` 改相依 10.0.13）後已移除，見 [CI-CD 與品質檢查 §4.3](../operations/CI-CD與品質檢查.md)。
+- 套件相依：0.9.126～0.9.163 曾由 `MyProject.Web` 直接參考修補版 `System.Security.Cryptography.Pkcs` 10.0.13，覆蓋 `MimeKit` 遞移帶入的弱點版；0.9.164 升到 `MailKit` 4.18.2（`MimeKit` 改相依 10.0.13）後已移除，見 [CI-CD 與品質檢查 §4.3](../operations/CI-CD與品質檢查.md)。0.10.80 起 `MailKit` 5.1.1（改相依 `MimeKit.Core`，不再帶入 BouncyCastle）：`SmtpClient.SendAsync` 是擴充方法（`using MailKit;`）；收件位址沒有網域（例如 `admin`）時 MailKit 丟 `ParseException`、`EmailFailureClassifier` 判定不重試——網站的使用者資料、寄信設定與測試信都先經 `MailAddress.TryCreate` 檢查，這種位址存不進去。寄信情境、重試判定與實際寄出的信件內容與 4.18.2 相同，見 [套件升級測試報告 A.5](../migration/測試報告/套件升級-SQLite3.55與MailKit5.md)。
 
 **規劃中需求**
 
